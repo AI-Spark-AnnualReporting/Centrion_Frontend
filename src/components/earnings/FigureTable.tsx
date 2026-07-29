@@ -1,19 +1,15 @@
 import { useMemo } from 'react';
 import type { EarningsFigure } from '@/types/earnings';
-import { isFlagged, confidenceTier, formatFigureValue, formatDelta, deltaTone } from '@/pages/earnings/helpers';
-import { ConfidenceBadge } from './ConfidenceBadge';
+import { isFlagged, confidenceTier } from '@/pages/earnings/helpers';
 import { EditableValueCell } from './EditableValueCell';
 import { INK, MUTED, FAINT, ACCENT } from './tokens';
 
 // Fixed column widths (sum 100%) → even, predictable spacing regardless of content.
 const COLS = [
-  { key: 'metric', label: 'Metric', width: '20%', align: 'left' as const },
-  { key: 'value', label: 'Value', width: '15%', align: 'left' as const },
-  { key: 'prior', label: 'Prior', width: '12%', align: 'right' as const },
-  { key: 'delta', label: 'Δ / YoY', width: '12%', align: 'right' as const },
-  { key: 'period', label: 'Period', width: '11%', align: 'left' as const },
-  { key: 'source', label: 'Source', width: '15%', align: 'left' as const },
-  { key: 'confidence', label: 'Confidence', width: '15%', align: 'right' as const },
+  { key: 'metric', label: 'Metric', width: '28%', align: 'left' as const },
+  { key: 'value', label: 'Value', width: '21%', align: 'left' as const },
+  { key: 'period', label: 'Period', width: '20%', align: 'left' as const },
+  { key: 'source', label: 'Source', width: '31%', align: 'left' as const },
 ];
 
 const TH: React.CSSProperties = {
@@ -31,8 +27,6 @@ const TH: React.CSSProperties = {
 const TD: React.CSSProperties = { padding: '11px 16px', color: INK, fontSize: 13, verticalAlign: 'top' };
 const EDGE_L: React.CSSProperties = { paddingLeft: 24 };
 const EDGE_R: React.CSSProperties = { paddingRight: 24 };
-
-const DELTA_COLOR: Record<'up' | 'down' | 'flat', string> = { up: '#16A34A', down: '#DC2626', flat: MUTED };
 
 function sourceText(f: EarningsFigure): string {
   if (f.is_derived) return `Derived · ${f.derivation ?? 'formula'}`;
@@ -80,11 +74,6 @@ export function FigureTable({
                     ...(i === 0 ? EDGE_L : {}),
                     ...(i === COLS.length - 1 ? EDGE_R : {}),
                   }}
-                  title={
-                    c.key === 'confidence'
-                      ? 'How confident the AI extraction is that this figure was read correctly from your source documents (0–100%).'
-                      : undefined
-                  }
                 >
                   {c.label}
                 </th>
@@ -109,25 +98,9 @@ export function FigureTable({
                   <td style={{ ...TD }}>
                     <EditableValueCell figure={f} onSave={(v) => onSaveValue(f.id, v)} />
                   </td>
-                  <td style={{ ...TD, textAlign: 'right', color: MUTED }}>
-                    {formatFigureValue(f.prior_value, f.unit)}
-                  </td>
-                  <td style={{ ...TD, textAlign: 'right', fontWeight: 700 }}>
-                    {(() => {
-                      const tone = deltaTone(f.change_pct, f.comparative_status);
-                      return (
-                        <span style={{ color: tone ? DELTA_COLOR[tone] : MUTED }}>
-                          {formatDelta(f.change_pct, f.comparative_status)}
-                        </span>
-                      );
-                    })()}
-                  </td>
                   <td style={{ ...TD, color: MUTED }}>{f.period ?? '—'}</td>
-                  <td style={{ ...TD, color: MUTED, fontStyle: f.is_derived ? 'italic' : 'normal', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <td style={{ ...TD, ...EDGE_R, color: MUTED, fontStyle: f.is_derived ? 'italic' : 'normal', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {sourceText(f)}
-                  </td>
-                  <td style={{ ...TD, ...EDGE_R, textAlign: 'right' }}>
-                    <ConfidenceBadge confidence={f.confidence} flag={f.flag} />
                   </td>
                 </tr>
               );
