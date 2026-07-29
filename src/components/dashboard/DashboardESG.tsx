@@ -1546,9 +1546,9 @@ export function CoverageByReportChart({ reports, title = 'Coverage by Report' }:
                   x={cx}
                   y={VB_H + 2}
                   textAnchor="middle"
-                  fontSize={8}
-                  fontWeight={700}
-                  fill="#9BA3C4"
+                  fontSize={10}
+                  fontWeight={800}
+                  fill="#5A6080"
                   letterSpacing="0.4"
                 >
                   {p.period.replace(/^FY-/, "'")}
@@ -1564,8 +1564,9 @@ export function CoverageByReportChart({ reports, title = 'Coverage by Report' }:
             gap: 14,
             marginTop: 8,
             flexWrap: 'wrap',
-            fontSize: 10,
-            color: '#5A6080',
+            fontSize: 11,
+            fontWeight: 600,
+            color: '#3A3F58',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
