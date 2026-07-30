@@ -247,7 +247,7 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
                 <h1 style={{ fontSize: 42, fontWeight: 700, color: '#3535B5', letterSpacing: '-.6px', lineHeight: 1.12, margin: 0, overflowWrap: 'break-word' }}>
                   {company?.name || companyName}
                 </h1>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12, fontSize: 12.5, fontWeight: 500, color: 'rgba(0,0,0,.72)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12, fontSize: 12.5, fontWeight: 500, color: 'rgba(0,0,0,.85)' }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#4ADE80', boxShadow: '0 0 0 3px rgba(74,222,128,.25)', flexShrink: 0 }} />
                   <span>{subline}</span>
                 </div>
@@ -277,7 +277,7 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
                         return (
                           <div key={f.label} style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                             <span style={{ width: 7, height: 7, borderRadius: '50%', background: DOT_COLORS[idx % DOT_COLORS.length], boxShadow: `0 0 0 3px ${DOT_COLORS[idx % DOT_COLORS.length]}40`, flexShrink: 0 }} />
-                            <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(0,0,0,.45)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
+                            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(0,0,0,.6)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
                             <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1A1D2E', whiteSpace: 'nowrap' }}>{f.value}</span>
                           </div>
                         );
@@ -306,7 +306,7 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
                   {rightFacts.map((f, i) => (
                     <div key={f.label} style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                       <span style={{ width: 7, height: 7, borderRadius: '50%', background: DOT_COLORS[i % DOT_COLORS.length], boxShadow: `0 0 0 3px ${DOT_COLORS[i % DOT_COLORS.length]}40`, flexShrink: 0 }} />
-                      <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(0,0,0,.45)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
+                      <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(0,0,0,.6)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
                       <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1A1D2E', whiteSpace: 'nowrap' }}>{f.value}</span>
                     </div>
                   ))}
