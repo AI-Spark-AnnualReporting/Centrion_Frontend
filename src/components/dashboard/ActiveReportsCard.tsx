@@ -34,7 +34,7 @@ const TYPE_LABEL: Record<string, string> = {
   quarterly: 'Quarterly Report',
   esg: 'ESG / Sustainability',
   board_pack: 'Board Pack',
-  ir_briefing: 'IR Briefing',
+  ir_briefing: 'IR Updates',
 };
 
 function typeLabel(t?: string | null): string {

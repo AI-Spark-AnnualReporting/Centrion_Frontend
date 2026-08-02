@@ -1,0 +1,582 @@
+Content is user-generated and unverified.
+
+
+4
+Learn how to customize
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Centriyon · IR Update Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --violet:#3C0866;--violet-2:#5A1E8A;--violet-3:#7B3FB0;--cyan:#5BC9E2;--cyan-deep:#2A9EBC;
+    --ink:#1A1526;--mute:#7A7290;--paper:#FAF8FC;--card:#FFFFFF;--line:#E7E0F0;--line-2:#D8CDE8;
+    --amber:#C77A12;--amber-bg:#FBF0DC;--green:#1B7F3B;--green-bg:#E0F0E4;--red:#C8402E;--red-bg:#F6E0DC;
+    --live-bg:#E0F5FA;--live-fg:#1E7E96;--comp-bg:#EEE6F7;--comp-fg:#5A1E8A;--sys-bg:#E3F0E7;--sys-fg:#1B7F3B;
+    --illus-bg:#F1EEF5;--illus-fg:#8A7FA0;--prior-bg:#FBF0DC;--prior-fg:#B06A0C;
+    --shadow:0 1px 2px rgba(60,8,102,.04),0 8px 28px rgba(60,8,102,.07);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'DM Sans',system-ui,sans-serif;background:var(--paper);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+  .mono{font-family:'JetBrains Mono',monospace}
+  .app{max-width:1120px;margin:0 auto;padding:0 20px 60px}
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:18px 0 16px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:12px}
+  .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--violet),var(--violet-3));display:grid;place-items:center;color:#fff;font-family:'Fraunces',serif;font-weight:600;font-size:19px}
+  .brand-name{font-family:'Fraunces',serif;font-weight:600;font-size:19px}
+  .brand-sub{font-size:11px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+  .subject{font-size:13px;color:var(--mute)}.subject b{color:var(--ink)}
+
+  /* tabs */
+  .tabs{display:flex;gap:6px;margin:20px 0 22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px}
+  .tab{flex:1;text-align:center;padding:11px 8px;border-radius:9px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--mute);transition:.15s;position:relative}
+  .tab:hover{color:var(--ink)}
+  .tab.active{background:var(--violet);color:#fff}
+  .tab .tn{font-family:'JetBrains Mono',monospace;font-size:10px;display:block;opacity:.7}
+
+  .view{display:none;animation:fade .25s ease}
+  .view.show{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:24px 26px;margin-bottom:16px}
+  .card h2{font-family:'Fraunces',serif;font-weight:600;font-size:20px;letter-spacing:-.01em}
+  .card .sub{color:var(--mute);font-size:13px;margin-top:4px}
+  .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan-deep);font-weight:700;margin-bottom:8px}
+
+  .chip{display:inline-flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:600;padding:2px 6px;border-radius:5px;text-transform:uppercase;vertical-align:middle;white-space:nowrap}
+  .chip::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+  .c-live{background:var(--live-bg);color:var(--live-fg)}.c-comp{background:var(--comp-bg);color:var(--comp-fg)}
+  .c-sys{background:var(--sys-bg);color:var(--sys-fg)}.c-illus{background:var(--illus-bg);color:var(--illus-fg)}
+  .c-illus::before{border-radius:0}.c-prior{background:var(--prior-bg);color:var(--prior-fg)}
+
+  /* screen 1 inputs */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .field-lbl{font-size:12.5px;font-weight:700;margin-bottom:8px}
+  .opts{display:flex;gap:8px;flex-wrap:wrap}
+  .opt{border:1.5px solid var(--line-2);border-radius:10px;padding:9px 14px;cursor:pointer;font-size:13px;font-weight:600;color:var(--mute);transition:.15s;background:#fff}
+  .opt:hover{border-color:var(--violet-3)}
+  .opt.sel{border-color:var(--violet);color:var(--violet);background:#faf6ff;box-shadow:0 0 0 3px rgba(60,8,102,.08)}
+  .opt .osub{display:block;font-size:10.5px;font-weight:500;color:var(--mute);margin-top:2px}
+  .opt.sel .osub{color:var(--violet-3)}
+  .field-hint2{font-size:11.5px;color:var(--mute);font-weight:400;margin:-4px 0 8px}
+
+  .drop{border:1.5px dashed var(--line-2);border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:.15s;background:#fff;margin-bottom:10px}
+  .drop:hover{border-color:var(--violet-3);background:#fdfbff}
+  .drop.filled{border-style:solid;border-color:var(--green);background:var(--green-bg)}
+  .drop .dic{width:40px;height:40px;border-radius:10px;background:var(--comp-bg);display:grid;place-items:center;color:var(--violet-2);flex:0 0 auto}
+  .drop.filled .dic{background:#fff;color:var(--green)}
+  .drop .dmain{flex:1;min-width:0}
+  .drop .dt{font-size:13.5px;font-weight:600}
+  .drop .dd{font-size:11.5px;color:var(--mute);margin-top:1px}
+  .drop .dfile{font-size:11.5px;color:var(--green);font-weight:600;margin-top:3px;font-family:'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .drop .dtype{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;color:var(--violet-2);background:var(--comp-bg);padding:3px 7px;border-radius:5px;flex:0 0 auto}
+  .drop.filled .dtype{color:var(--green);background:#fff}
+  .drop input[type=file]{display:none}
+
+  /* screen 2 editable sections */
+  .sec{border:1px solid var(--line);border-radius:13px;margin-bottom:12px;overflow:hidden;transition:.15s}
+  .sec.off{opacity:.5}
+  .sec-head{display:flex;align-items:center;gap:11px;padding:12px 16px;background:#faf8fc;border-bottom:1px solid var(--line)}
+  .sec.off .sec-head{border-bottom:none}
+  .sec-id{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--cyan-deep)}
+  .sec-title{font-family:'Fraunces',serif;font-size:15.5px;font-weight:600}
+  .sec-src{font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:600;color:var(--cyan-deep);background:var(--live-bg);padding:2px 7px;border-radius:5px;margin-left:auto;margin-right:2px;white-space:nowrap}
+  .sec-src.nosrc{color:var(--amber);background:var(--amber-bg)}
+  .sec-src.gen{color:var(--comp-fg);background:var(--comp-bg)}
+  .sec-join{font-size:11px;color:var(--mute);padding:0 16px 8px;font-style:italic}
+  .sec.off .sec-join{display:none}
+  .aud-line{font-size:12.5px;color:var(--mute);margin-bottom:12px}
+  .aud-line b{color:var(--violet-2)}
+  .sec-auto{font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:600;color:var(--mute);background:var(--illus-bg);padding:3px 8px;border-radius:5px}
+  .toggle{position:relative;width:38px;height:22px;border-radius:12px;background:var(--line-2);cursor:pointer;transition:.15s;flex:0 0 auto}
+  .toggle.on{background:var(--green)}
+  .toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .toggle.on::after{left:18px}
+  .sec-body{padding:10px 16px 14px}
+  .sec.off .sec-body{display:none}
+  .line{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .line input.txt{flex:1;border:1px solid transparent;border-radius:7px;padding:7px 10px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--ink);background:#fff;transition:.12s}
+  .line input.txt:hover{border-color:var(--line)}
+  .line input.txt:focus{outline:none;border-color:var(--violet-3);background:#fdfbff;box-shadow:0 0 0 3px rgba(60,8,102,.06)}
+  .line .rm{width:24px;height:24px;border-radius:6px;border:none;background:transparent;color:var(--mute);cursor:pointer;font-size:16px;flex:0 0 auto;line-height:1}
+  .line .rm:hover{background:var(--red-bg);color:var(--red)}
+  .addln{font-size:12px;font-weight:600;color:var(--violet-2);background:none;border:1px dashed var(--line-2);border-radius:7px;padding:5px 11px;cursor:pointer;margin-top:2px}
+  .addln:hover{border-color:var(--violet-3);background:#fdfbff}
+  .edit-hint{font-size:12.5px;color:var(--mute);background:var(--comp-bg);border-radius:9px;padding:10px 14px;margin-bottom:14px;display:flex;gap:8px;align-items:center}
+
+  /* screen 3 comparative */
+  .basis{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700;padding:10px 12px;border-bottom:1.5px solid var(--line-2)}
+  th.r,td.r{text-align:right}
+  td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  td.metric{font-weight:600}
+  td.num{font-family:'JetBrains Mono',monospace;font-weight:600}
+  .delta{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:12.5px;padding:3px 9px;border-radius:6px;display:inline-block}
+  .d-up{background:var(--green-bg);color:var(--green)}.d-down{background:var(--red-bg);color:var(--red)}
+  .d-flat{background:var(--illus-bg);color:var(--mute)}.d-new{background:var(--comp-bg);color:var(--violet-2)}
+  .note{font-size:12px;color:var(--mute);margin-top:14px;padding:11px 14px;background:var(--paper);border-radius:9px}
+
+  /* screen 4 output */
+  .report{border:1px solid var(--line-2);border-radius:14px;overflow:hidden}
+  .rpt-banner{background:var(--amber-bg);color:var(--amber);font-size:11.5px;font-weight:600;padding:8px 20px;border-bottom:1px solid var(--line)}
+  .rpt-head{background:linear-gradient(135deg,var(--violet),var(--violet-2));color:#fff;padding:26px 28px}
+  .rpt-head .re{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);font-weight:700}
+  .rpt-head h2{font-family:'Fraunces',serif;font-weight:600;font-size:26px;margin:6px 0 12px}
+  .rpt-meta{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12px;color:rgba(255,255,255,.85)}.rpt-meta b{color:#fff}
+  .rpt-body{padding:8px 28px 24px}
+  .snap{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 8px}
+  .snap-c{border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:#fff}
+  .snap-c .sl{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);font-weight:700}
+  .snap-c .sv{font-family:'Fraunces',serif;font-size:18px;font-weight:600;margin-top:3px;letter-spacing:-.01em}
+  .snap-c .sd{font-size:11px;margin-top:2px;font-weight:600}
+  .snap-c .sd.up{color:var(--green)}.snap-c .sd.down{color:var(--red)}.snap-c .sd.flat{color:var(--mute)}
+  .rtable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+  .rtable th{text-align:left;font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);font-weight:700;padding:7px 10px;border-bottom:1.5px solid var(--line-2)}
+  .rtable th.r,.rtable td.r{text-align:right}
+  .rtable td{padding:8px 10px;border-bottom:1px solid var(--line)}
+  .rtable tr:last-child td{border-bottom:none}
+  .rtable td.num{font-family:'JetBrains Mono',monospace;font-weight:600}
+  .rtable td.metric{font-weight:600}
+  .rsec{padding:16px 0;border-bottom:1px solid var(--line)}.rsec:last-child{border-bottom:none}
+  .rsec-h{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+  .rsec-h .id{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:var(--cyan-deep)}
+  .rsec-h h3{font-family:'Fraunces',serif;font-size:16.5px;font-weight:600}
+  .rsec ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+  .rsec li{font-size:13px;padding-left:16px;position:relative}
+  .rsec li::before{content:'';position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--cyan)}
+  .omit{background:var(--illus-bg);border-radius:10px;padding:11px 15px;font-size:12.5px;color:var(--mute)}.omit b{color:var(--ink)}
+
+  .foot{display:flex;align-items:center;justify-content:space-between;margin-top:18px}
+  .foot-status{font-size:12.5px;color:var(--mute)}
+  .btn{font-family:'DM Sans',sans-serif;font-size:13.5px;font-weight:600;padding:10px 20px;border-radius:10px;cursor:pointer;border:1.5px solid var(--line-2);background:#fff;color:var(--ink);transition:.15s}
+  .btn:hover{border-color:var(--violet-3)}
+  .btn-p{background:var(--violet);border-color:var(--violet);color:#fff}.btn-p:hover{background:var(--violet-2)}
+  .nav{display:flex;gap:10px}
+
+  @media print{
+    body *{visibility:hidden}
+    #view-out,#view-out *{visibility:visible}
+    #view-out{position:absolute;left:0;top:0;width:100%}
+    .rpt-banner,.foot{display:none}
+  }
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}.tab .tn{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><div class="mark">C</div>
+      <div><div class="brand-name">Centriyon</div><div class="brand-sub">IR Update Builder</div></div>
+    </div>
+    <div class="subject">Building: <b>Saudi Aramco</b> · IR Update</div>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <!-- SCREEN 1: INPUTS -->
+  <div class="view show" id="view-in">
+    <div class="card">
+      <div class="eyebrow">Screen 1 — Inputs</div>
+      <h2>Set the scope</h2>
+      <div class="sub">Bind the update to a window and an as-of date. No source report is selected — an IR update is assembled from many sources below.</div>
+      <div style="height:16px"></div>
+      <div class="grid2">
+        <div><div class="field-lbl">Reporting frequency</div>
+          <div class="field-hint2">How often you run this — and what each report compares against.</div>
+          <div class="opts" data-g="period">
+          <div class="opt">Monthly<span class="osub">vs last month</span></div>
+          <div class="opt sel">Quarterly · Q2 2026<span class="osub">vs last quarter</span></div>
+          <div class="opt">One-off<span class="osub">you pick the dates</span></div></div></div>
+        <div><div class="field-lbl">Data as-of</div>
+          <div class="field-hint2">The date every market figure is snapped to.</div>
+          <div class="opts" data-g="asof">
+          <div class="opt sel mono">24 Jul 2026</div></div></div>
+        <div><div class="field-lbl">Audience variant</div>
+          <div class="field-hint2">Who reads it — sets which sections appear.</div>
+          <div class="opts" data-g="aud">
+          <div class="opt sel">Board</div><div class="opt">Shareholder</div><div class="opt">Internal</div></div></div>
+        <div><div class="field-lbl">Tone</div>
+          <div class="field-hint2">Voice of the written narrative.</div>
+          <div class="opts" data-g="tone">
+          <div class="opt sel">Factual-neutral</div><div class="opt">Confident</div><div class="opt">Cautious</div></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Screen 1 — Inputs</div>
+      <h2>Add the source documents</h2>
+      <div class="sub">Click each to attach a file. The tag on the right is the document type the pipeline expects.</div>
+      <div style="height:16px"></div>
+      <div id="drops"></div>
+    </div>
+
+    <div class="foot">
+      <div class="foot-status" id="in-status">0 of 7 sources attached · financials auto-loaded from system</div>
+      <div class="nav"><button class="btn btn-p" onclick="nav('sec')">Continue to sections →</button></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: EDITABLE SECTIONS -->
+  <div class="view" id="view-sec">
+    <div class="card">
+      <div class="eyebrow">Screen 2 — Sections (editable)</div>
+      <h2>Review and edit each section</h2>
+      <div class="sub">The registry outline, filled from your sources. Edit any line, add or remove lines, or switch a section off — everything flows to the output.</div>
+      <div style="height:14px"></div>
+      <div class="edit-hint">✎ Every line is editable. The tag on the right is the source document that feeds the section. Toggle a section off to omit it.</div>
+      <div class="aud-line" id="aud-line"></div>
+      <div id="sections"></div>
+    </div>
+    <div class="foot">
+      <div class="foot-status"><span id="sec-count"></span> sections included</div>
+      <div class="nav"><button class="btn" onclick="nav('in')">← Back</button>
+        <button class="btn btn-p" onclick="nav('cmp')">Continue to comparative →</button></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: COMPARATIVE -->
+  <div class="view" id="view-cmp">
+    <div class="card">
+      <div class="eyebrow">Screen 3 — Comparative</div>
+      <h2>What moved since last period</h2>
+      <div class="sub">The current snapshot diffed against a stored baseline. Switch the basis to compare against a different point. Material changes write the Highlights.</div>
+      <div style="height:16px"></div>
+      <div class="field-lbl">Compare against</div>
+      <div class="basis" data-g="basis">
+        <div class="opt sel" data-v="q1">Prior quarter · Q1 2026</div>
+        <div class="opt" data-v="q2ly">Prior year · Q2 2025</div>
+        <div class="opt" data-v="pstart">Period start · 1 Apr 2026</div>
+      </div>
+      <table>
+        <thead><tr><th>Metric</th><th class="r" id="cmp-prior-h">Q1 2026</th><th class="r">Current · 24 Jul</th><th class="r">Change</th></tr></thead>
+        <tbody id="cmp-body"></tbody>
+      </table>
+      <div class="note">◆ Deltas vs the prior <b>quarter</b> use the stored Q1 2026 snapshot (real). Prior-year and period-start bases are illustrative here — a live build reads them from stored snapshots for each date.</div>
+    </div>
+    <div class="foot">
+      <div class="foot-status">Material changes flow into IR02 Highlights</div>
+      <div class="nav"><button class="btn" onclick="nav('sec')">← Back</button>
+        <button class="btn btn-p" onclick="nav('out')">Generate output →</button></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: OUTPUT -->
+  <div class="view" id="view-out">
+    <div id="report-mount"></div>
+    <div class="foot">
+      <div class="foot-status">Rendered from your edits · figures provenance-tagged · snapshot stored for next diff</div>
+      <div class="nav"><button class="btn" onclick="nav('sec')">← Edit sections</button>
+        <button class="btn btn-p" onclick="window.print()">Print / Save PDF</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------------- state ---------------- */
+const S = {
+  scope:{period:'Quarterly · Q2 2026', asof:'24 Jul 2026', aud:'Board', tone:'Factual-neutral'},
+  sources:{}, // key -> filename
+  basis:'q1',
+  sections:[
+    {id:'IR01', title:'Cover & header', src:'Generated', gen:true, auto:true, on:true, aud:['Board','Shareholder','Internal'], lines:[
+      {t:'Saudi Aramco · Investor Relations Update · Q2 2026 · data as-of 24 Jul 2026 · prepared for the Board.', c:'sys'} ]},
+    {id:'IR02', title:'Highlights', src:'Change detection', gen:true, on:true, aud:['Board','Shareholder','Internal'], join:'Written from the comparative — no source document of its own.', lines:[
+      {t:'Shares closed SAR 26.84, in the lower half of the 52-week range (23.04–27.96); period return −2.1% vs TASI +1.4%.', c:'live'},
+      {t:'Consensus stays Buy — 18 analysts (9 / 9 / 0); average target SAR 29.49, +9.9% implied, raised from SAR 28.26.', c:'prior'},
+      {t:'Q1 2026 beat — net income $32.5bn (+25.1% YoY); adjusted $33.6bn; EPS beat consensus by ~22%.', c:'sys'},
+      {t:'$3.0bn buyback (18 months) authorised 10 Mar 2026; base dividend maintained, yield ~5.0%.', c:'live'},
+      {t:'No shareholder crossings of the 5% disclosure threshold this period.', c:'live'} ]},
+    {id:'IR03', title:'Share price & trading', src:'Market data CSV', on:true, aud:['Board','Shareholder','Internal'], lines:[
+      {t:'Closing price SAR 26.84 · day range 26.56–26.84 · 52-week range 23.04–27.96.', c:'live'},
+      {t:'Market capitalisation ~SAR 6.50tn (~$1.73tn).', c:'comp'},
+      {t:'Period return −2.1% · YTD +3.6% · relative to TASI −3.5 pp.', c:'illus'} ]},
+    {id:'IR04', title:'Valuation & multiples', src:'Market data × System', on:true, aud:['Board','Shareholder','Internal'], join:'Join: P/E = market price ÷ stored EPS (earnings pipeline reused).', lines:[
+      {t:'Dividend yield ~5.0% · quarterly DPS SAR 0.34.', c:'comp'},
+      {t:'P/E (trailing) ~16x · P/B illustrative.', c:'illus'} ]},
+    {id:'IR05', title:'Ownership', src:'Register (Edaa)', on:true, aud:['Board','Shareholder','Internal'], join:'+ filings for threshold crossings.', lines:[
+      {t:'State ownership ~98% (Ministry of Energy + PIF) · free float ~1.5%.', c:'live'},
+      {t:'No 5% threshold crossings this period · institutional/foreign split illustrative.', c:'illus'} ]},
+    {id:'IR06', title:'Analyst coverage & consensus', src:'Broker research', on:true, aud:['Board','Shareholder','Internal'], lines:[
+      {t:'18 covering analysts · 9 Buy / 9 Hold / 0 Sell · consensus Buy.', c:'live'},
+      {t:'Average target SAR 29.49 (range 26.5–35.0) · implied upside +9.9%.', c:'comp'},
+      {t:'Consensus FY2026 EPS ~$0.52 · two new initiations this period, both Buy.', c:'prior'} ]},
+    {id:'IR07', title:'Earnings recap · Q1 2026', src:'System financials', on:true, aud:['Board','Shareholder','Internal'], join:'+ consensus for beat/miss.', lines:[
+      {t:'Revenue SAR 433.1bn (~$115bn) · net income $32.5bn (+25.1%) · adjusted $33.6bn.', c:'sys'},
+      {t:'Free cash flow $18.6bn · ROACE 20.7% · EPS surprise +21.9%.', c:'sys'} ]},
+    {id:'IR08', title:'Guidance & outlook', src:'System / release', on:true, aud:['Board','Shareholder','Internal'], lines:[
+      {t:'FY2026 capital investment guidance $50–55bn; disclosed outlook reaffirmed at Q1 results.', c:'sys'},
+      {t:'Consensus FY2026 EPS ~$0.52; downstream normalization framed within guidance.', c:'live'} ]},
+    {id:'IR09', title:'Dividend & capital returns', src:'Filings × System', on:true, aud:['Board','Shareholder','Internal'], join:'+ system (payout base) + market data (yield).', lines:[
+      {t:'Base dividend $21.9bn (+3.5% YoY) · yield ~5.0%.', c:'sys'},
+      {t:'Share buyback up to $3.0bn over 18 months.', c:'live'} ]},
+    {id:'IR10', title:'Corporate actions & events', src:'Filings (Tadawul)', on:true, aud:['Board','Shareholder','Internal'], lines:[
+      {t:'$3.0bn buyback programme (18 months) authorised by the Board on 10 Mar 2026.', c:'live'},
+      {t:'No capital raises, splits, or index-weight changes this period.', c:'live'} ]},
+    {id:'IR11', title:'Engagement activity', src:'IR CRM (internal)', on:true, aud:['Board','Internal'], lines:[
+      {t:'Q2 engagement (illustrative): 3 conferences, ~28 investor meetings, 1 non-deal roadshow (London).', c:'illus'},
+      {t:'Targeting focused on global long-only and regional funds; perception study pending.', c:'illus'} ]},
+    {id:'IR12', title:'ESG updates', src:'ESG rating providers', on:true, aud:['Board','Shareholder','Internal'], join:'+ company ESG disclosures.', lines:[
+      {t:'MSCI ESG rating unchanged this period (illustrative).', c:'illus'},
+      {t:'No new ESG controversies flagged; disclosure alignment with IFRS S2 / GRI (illustrative).', c:'illus'} ]},
+    {id:'IR13', title:'Regulatory & disclosure', src:'Filings / CMA', on:true, aud:['Board','Internal'], lines:[
+      {t:'All material announcements filed within Tadawul/CMA disclosure windows this period.', c:'live'},
+      {t:'No open regulatory matters or board/committee changes disclosed this period.', c:'illus'} ]},
+    {id:'IR14', title:'Debt & credit profile', src:'Rating agencies', on:true, aud:['Board','Shareholder','Internal'], join:'+ market (spreads) + system (leverage).', lines:[
+      {t:'Credit rating investment grade, outlook stable (illustrative).', c:'illus'},
+      {t:'Leverage low; maturity profile well-spread; no near-term refinancing pressure (illustrative).', c:'illus'} ]},
+    {id:'IR15', title:'Peer benchmarking', src:'— no source —', nosrc:true, on:false, aud:['Board','Internal'], lines:[
+      {t:'Peer set vs regional/global integrated majors — no peer-data source supplied this run.', c:'illus'} ]},
+    {id:'IR16', title:'IR calendar', src:'IR website / release', on:true, aud:['Board','Shareholder','Internal'], lines:[
+      {t:'H1 2026 results — 4 Aug 2026 · Q3 2026 results — 3 Nov 2026.', c:'live'} ]},
+    {id:'IR17', title:'Risk / disclaimer', src:'Generated', gen:true, on:true, aud:['Board','Shareholder','Internal'], lines:[
+      {t:'Reflects publicly disclosed information as-of the stated date; contains forward-looking statements subject to risk.', c:'sys'} ]},
+    {id:'IR18', title:'Sources & as-of', src:'Provenance log', gen:true, auto:true, on:true, aud:['Board','Internal'], lines:[
+      {t:'Per-figure source and as-of timestamp; market-data provider; consensus contributors; snapshot stored for next diff.', c:'sys'} ]},
+    {id:'IR19', title:'IR contacts', src:'Company', gen:true, on:true, aud:['Board','Shareholder','Internal'], lines:[
+      {t:'Investor Relations — ir@example.com · +966 · investor-relations webpage.', c:'sys'} ]}
+  ]
+};
+const SRC = [
+  {k:'marketData', name:'Market data', desc:'Daily close, volume, market cap, 52-week, TASI index', type:'.CSV', accept:'.csv'},
+  {k:'register', name:'Shareholder register', desc:'Free float, top holders, threshold movements', type:'EDAA', accept:'.xlsx,.csv,.pdf'},
+  {k:'research', name:'Broker research', desc:'Ratings, target prices, consensus estimates', type:'PDF ×N', accept:'.pdf'},
+  {k:'ratings', name:'Rating actions', desc:'MSCI ESG score, credit rating & outlook', type:'PDF', accept:'.pdf'},
+  {k:'filings', name:'Filings bundle', desc:'Corporate actions, disclosures (Tadawul)', type:'PDF', accept:'.pdf'},
+  {k:'crm', name:'IR CRM export', desc:'Meetings, roadshows, engagement log', type:'CSV', accept:'.csv,.xlsx'}
+];
+const CMP = {
+  q1:   {label:'Q1 2026',   price:27.42, mcap:6.63, target:28.26, analysts:16, bhs:'8 / 8 / 0', yield:4.9, buyback:'—'},
+  q2ly: {label:'Q2 2025',   price:24.10, mcap:5.83, target:27.00, analysts:14, bhs:'7 / 7 / 0', yield:5.3, buyback:'—'},
+  pstart:{label:'1 Apr 2026',price:26.10, mcap:6.31, target:28.60, analysts:17, bhs:'9 / 8 / 0', yield:5.2, buyback:'—'}
+};
+const CUR = {price:26.84, mcap:6.50, target:29.49, analysts:18, bhs:'9 / 9 / 0', yield:5.0, buyback:'$3.0bn'};
+const CHIP = {live:'c-live',comp:'c-comp',sys:'c-sys',illus:'c-illus',prior:'c-prior'};
+const CHIP_LBL = {live:'Live',comp:'Computed',sys:'System',illus:'Illustrative',prior:'Δ vs prior'};
+function chip(c){return `<span class="chip ${CHIP[c]}">${CHIP_LBL[c]}</span>`;}
+
+/* ---------------- tabs / nav ---------------- */
+const TABS=[['in','Inputs'],['sec','Sections'],['cmp','Comparative'],['out','Output']];
+const tabsEl=document.getElementById('tabs');
+TABS.forEach((t,i)=>{const d=document.createElement('div');d.className='tab'+(i===0?' active':'');
+  d.dataset.v=t[0];d.innerHTML=`<span class="tn">0${i+1}</span>${t[1]}`;d.onclick=()=>nav(t[0]);tabsEl.appendChild(d);});
+function nav(v){
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('show'));
+  document.getElementById('view-'+v).classList.add('show');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.v===v));
+  if(v==='cmp') renderComp();
+  if(v==='out') renderReport();
+  if(v==='sec') renderSections();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ---------------- screen 1: option groups + file inputs ---------------- */
+document.querySelectorAll('.opts[data-g]').forEach(g=>{
+  g.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{
+    g.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));o.classList.add('sel');
+    const key=g.dataset.g; if(S.scope[key]!==undefined) S.scope[key]=(o.childNodes[0].textContent||o.textContent).trim();
+  });
+});
+const dropsEl=document.getElementById('drops');
+SRC.forEach(s=>{
+  const w=document.createElement('label');w.className='drop';w.id='drop-'+s.k;
+  w.innerHTML=`<div class="dic">▤</div>
+    <div class="dmain"><div class="dt">${s.name}</div><div class="dd">${s.desc}</div>
+      <div class="dfile" style="display:none"></div></div>
+    <div class="dtype">${s.type}</div>
+    <input type="file" accept="${s.accept}" multiple>`;
+  const inp=w.querySelector('input');
+  inp.onchange=()=>{
+    if(!inp.files.length) return;
+    const names=[...inp.files].map(f=>f.name);
+    S.sources[s.k]=names.join(', ');
+    w.classList.add('filled');
+    const f=w.querySelector('.dfile');f.style.display='block';
+    f.textContent='✓ '+(names.length>1?names.length+' files · '+names[0]:names[0]);
+    w.querySelector('.dic').textContent='✓';
+    updateInStatus();
+  };
+  dropsEl.appendChild(w);
+});
+function updateInStatus(){
+  const n=Object.keys(S.sources).length;
+  document.getElementById('in-status').textContent=`${n} of 7 sources attached · financials auto-loaded from system`;
+}
+
+/* ---------------- screen 2: editable sections ---------------- */
+function audInc(sec){return sec.aud.includes(S.scope.aud);}
+function renderSections(){
+  const wrap=document.getElementById('sections');wrap.innerHTML='';
+  const shown=S.sections.filter(audInc);
+  const al=document.getElementById('aud-line');
+  if(al) al.innerHTML=`Showing <b>${shown.length}</b> of 19 sections for the <b>${S.scope.aud}</b> variant. `+
+    (S.scope.aud==='Shareholder'?'Internal-only sections (engagement, regulatory detail, peer, provenance log) are hidden.':'Full detail — all sections shown.');
+  S.sections.forEach((sec,si)=>{
+    if(!audInc(sec)) return;
+    const box=document.createElement('div');box.className='sec'+(sec.on?'':' off');
+    const srcCls = sec.nosrc?'nosrc':(sec.gen?'gen':'');
+    const ctrl = sec.auto
+      ? `<span class="sec-auto">auto → ${sec.id==='IR01'?'header':'footer'}</span>`
+      : `<div class="toggle ${sec.on?'on':''}"></div>`;
+    box.innerHTML=`<div class="sec-head">
+        <span class="sec-id">${sec.id}</span>
+        <span class="sec-title">${sec.title}</span>
+        <span class="sec-src ${srcCls}">${sec.src}</span>
+        ${ctrl}
+      </div>
+      ${sec.join?`<div class="sec-join">${sec.join}</div>`:''}
+      <div class="sec-body"></div>`;
+    const body=box.querySelector('.sec-body');
+    sec.lines.forEach((ln,li)=>body.appendChild(lineEl(si,li,ln)));
+    const add=document.createElement('button');add.className='addln';add.textContent='+ Add line';
+    add.onclick=()=>{sec.lines.push({t:'',c:'illus'});renderSections();};
+    body.appendChild(add);
+    const tg=box.querySelector('.toggle');
+    if(tg) tg.onclick=()=>{sec.on=!sec.on;renderSections();};
+    wrap.appendChild(box);
+  });
+  renderSecCount();
+}
+function lineEl(si,li,ln){
+  const row=document.createElement('div');row.className='line';
+  const inp=document.createElement('input');inp.className='txt';inp.value=ln.t;
+  inp.oninput=()=>{S.sections[si].lines[li].t=inp.value;};
+  const c=document.createElement('span');c.innerHTML=chip(ln.c);
+  const rm=document.createElement('button');rm.className='rm';rm.textContent='×';
+  rm.onclick=()=>{S.sections[si].lines.splice(li,1);renderSections();};
+  row.appendChild(inp);row.appendChild(c.firstChild);row.appendChild(rm);
+  return row;
+}
+function renderSecCount(){
+  const n=S.sections.filter(s=>audInc(s)&&s.on&&!s.auto).length;
+  const el=document.getElementById('sec-count');if(el)el.textContent=n;
+}
+
+/* ---------------- screen 3: comparative ---------------- */
+document.querySelectorAll('.basis .opt').forEach(o=>o.onclick=()=>{
+  document.querySelectorAll('.basis .opt').forEach(x=>x.classList.remove('sel'));
+  o.classList.add('sel');S.basis=o.dataset.v;renderComp();
+});
+function pct(cur,prv){const d=(cur/prv-1)*100;return (d>=0?'+':'')+d.toFixed(1)+'%';}
+function dcls(cur,prv){return cur>prv?'d-up':cur<prv?'d-down':'d-flat';}
+function arrow(cur,prv){return cur>prv?'▲ ':cur<prv?'▼ ':'= ';}
+function renderComp(){
+  const p=CMP[S.basis];
+  document.getElementById('cmp-prior-h').textContent=p.label;
+  const rows=[
+    ['Share price', p.price.toFixed(2), CUR.price.toFixed(2), 'num', pct(CUR.price,p.price), dcls(CUR.price,p.price), arrow(CUR.price,p.price)],
+    ['Market cap (SAR tn)', p.mcap.toFixed(2), CUR.mcap.toFixed(2), 'num', pct(CUR.mcap,p.mcap), dcls(CUR.mcap,p.mcap), arrow(CUR.mcap,p.mcap)],
+    ['Consensus target', p.target.toFixed(2), CUR.target.toFixed(2), 'num', pct(CUR.target,p.target), dcls(CUR.target,p.target), arrow(CUR.target,p.target)],
+    ['Covering analysts', p.analysts, CUR.analysts, 'num', (CUR.analysts-p.analysts>=0?'+':'')+(CUR.analysts-p.analysts), dcls(CUR.analysts,p.analysts), arrow(CUR.analysts,p.analysts)],
+    ['Buy / Hold / Sell', p.bhs, CUR.bhs, '', p.bhs===CUR.bhs?'no change':'shifted', p.bhs===CUR.bhs?'d-flat':'d-up', ''],
+    ['Dividend yield (%)', p.yield.toFixed(1), CUR.yield.toFixed(1), 'num', (CUR.yield-p.yield>=0?'+':'')+(CUR.yield-p.yield).toFixed(1)+' pp', dcls(CUR.yield,p.yield), arrow(CUR.yield,p.yield)],
+    ['Buyback programme', p.buyback, CUR.buyback, '', p.buyback===CUR.buyback?'—':'new', p.buyback===CUR.buyback?'d-flat':'d-new', '']
+  ];
+  document.getElementById('cmp-body').innerHTML=rows.map(r=>`
+    <tr><td class="metric">${r[0]}</td>
+      <td class="r ${r[3]}">${r[1]}</td>
+      <td class="r ${r[3]}">${r[2]}</td>
+      <td class="r"><span class="delta ${r[5]}">${r[6]}${r[4]}</span></td></tr>`).join('');
+}
+
+/* ---------------- screen 4: output ---------------- */
+function renderReport(){
+  const sc=S.scope;
+  const secs=S.sections.filter(s=>audInc(s)&&s.on&&!s.auto).map(sec=>`
+    <div class="rsec">
+      <div class="rsec-h"><span class="id">${sec.id}</span><h3>${sec.title}</h3></div>
+      <ul>${sec.lines.filter(l=>l.t.trim()).map(l=>`<li>${escapeHtml(l.t)} ${chip(l.c)}</li>`).join('')}</ul>
+    </div>`).join('');
+  const omitted=S.sections.filter(s=>audInc(s)&&(s.nosrc||!s.on)&&!s.auto);
+  const omitHtml=omitted.length?`
+    <div class="rsec"><div class="omit">◇ <b>Omitted this run:</b> ${omitted.map(s=>s.id+' '+s.title+(s.nosrc?' (no source supplied)':' (switched off)')).join(' · ')} — flagged, not left blank (fallback-to-OMIT).</div></div>`:'';
+
+  // ---- at-a-glance snapshot band ----
+  const upside=((CUR.target/CUR.price-1)*100);
+  const snap=[
+    ['Share price','SAR '+CUR.price.toFixed(2),'Period −2.1%','down'],
+    ['Market cap','SAR '+CUR.mcap.toFixed(2)+'tn','~$1.73tn','flat'],
+    ['Dividend yield',CUR.yield.toFixed(1)+'%','DPS SAR 0.34','flat'],
+    ['P/E (trailing)','~16x','—','flat'],
+    ['Consensus target','SAR '+CUR.target.toFixed(2),(upside>=0?'+':'')+upside.toFixed(1)+'% upside',upside>=0?'up':'down'],
+    ['Rating','Buy',CUR.bhs+' (B/H/S)','flat'],
+    ['Covering analysts',String(CUR.analysts),'consensus Buy','flat'],
+    ['Buyback',CUR.buyback,'18 months','up']
+  ].map(s=>`<div class="snap-c"><div class="sl">${s[0]}</div><div class="sv">${s[1]}</div><div class="sd ${s[3]}">${s[2]}</div></div>`).join('');
+
+  // ---- key financials table (Q1 2026) ----
+  const fin=[
+    ['Revenue','SAR 433.1bn (~$115bn)'],
+    ['Net income','$32.5bn (+25.1% YoY)'],
+    ['Adjusted net income','$33.6bn'],
+    ['Free cash flow','$18.6bn'],
+    ['ROACE','20.7%'],
+    ['EPS surprise','+21.9% vs consensus'],
+    ['Base dividend','$21.9bn (+3.5% YoY)']
+  ].map(r=>`<tr><td class="metric">${r[0]}</td><td class="r num">${r[1]}</td></tr>`).join('');
+
+  // ---- period-over-period comparative ----
+  const p=CMP[S.basis];
+  const cmpRows=[
+    ['Share price',p.price.toFixed(2),CUR.price.toFixed(2),pct(CUR.price,p.price),dcls(CUR.price,p.price)],
+    ['Market cap (SAR tn)',p.mcap.toFixed(2),CUR.mcap.toFixed(2),pct(CUR.mcap,p.mcap),dcls(CUR.mcap,p.mcap)],
+    ['Consensus target',p.target.toFixed(2),CUR.target.toFixed(2),pct(CUR.target,p.target),dcls(CUR.target,p.target)],
+    ['Covering analysts',String(p.analysts),String(CUR.analysts),(CUR.analysts-p.analysts>=0?'+':'')+(CUR.analysts-p.analysts),dcls(CUR.analysts,p.analysts)],
+    ['Dividend yield (%)',p.yield.toFixed(1),CUR.yield.toFixed(1),(CUR.yield-p.yield>=0?'+':'')+(CUR.yield-p.yield).toFixed(1)+'pp',dcls(CUR.yield,p.yield)]
+  ].map(r=>`<tr><td class="metric">${r[0]}</td><td class="r num">${r[1]}</td><td class="r num">${r[2]}</td>
+      <td class="r"><span class="delta ${r[4]}">${r[3]}</span></td></tr>`).join('');
+
+  document.getElementById('report-mount').innerHTML=`
+    <div class="report">
+      <div class="rpt-banner">◆ Illustrative sample — headline figures from live data (as-of ${sc.asof}); period deltas and some ESG/credit fields illustrative.</div>
+      <div class="rpt-head">
+        <div class="re">Investor Relations Update — ${sc.aud} variant</div>
+        <h2>Saudi Aramco — ${sc.period.replace('Quarterly · ','')}</h2>
+        <div class="rpt-meta">
+          <span>Tadawul <b>2222</b></span><span>ISIN <b>SA14TG012N13</b></span><span>Sector <b>Energy</b></span>
+          <span>As-of <b>${sc.asof}</b></span><span>Audience <b>${sc.aud}</b></span><span>Tone <b>${sc.tone}</b></span>
+        </div>
+      </div>
+      <div class="rpt-body">
+        <div class="rsec" style="border:none;padding-bottom:0">
+          <div class="rsec-h"><span class="id">◆</span><h3>At a glance</h3></div>
+          <div class="snap">${snap}</div>
+        </div>
+        ${secs}
+        <div class="rsec">
+          <div class="rsec-h"><span class="id">IR07</span><h3>Key financials — Q1 2026 ${chip('sys')}</h3></div>
+          <table class="rtable"><thead><tr><th>Metric</th><th class="r">Value</th></tr></thead><tbody>${fin}</tbody></table>
+        </div>
+        <div class="rsec">
+          <div class="rsec-h"><span class="id">IR02</span><h3>Period-over-period — vs ${p.label} ${chip('prior')}</h3></div>
+          <table class="rtable"><thead><tr><th>Metric</th><th class="r">${p.label}</th><th class="r">Current</th><th class="r">Change</th></tr></thead><tbody>${cmpRows}</tbody></table>
+        </div>
+        ${omitHtml}
+        <div class="rsec">
+          <div class="rsec-h"><span class="id">IR18</span><h3>Sources & as-of</h3></div>
+          <ul>
+            <li>Market data — vendor CSV, as-of ${sc.asof} ${chip('live')}</li>
+            <li>Ownership — shareholder register (Edaa), latest available ${chip('live')}</li>
+            <li>Analyst coverage — broker research / consensus aggregator ${chip('live')}</li>
+            <li>Financials — Centriyon system, Q1 2026 reported ${chip('sys')}</li>
+            <li>Period deltas — computed against the stored ${p.label} snapshot ${chip('comp')}</li>
+            <li>Snapshot stored for the next period-over-period diff.</li>
+          </ul>
+        </div>
+      </div>
+    </div>`;
+}
+function escapeHtml(s){return s.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));}
+
+/* init */
+renderSections();
+</script>
+</body>
+</html>

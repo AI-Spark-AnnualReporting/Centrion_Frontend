@@ -89,6 +89,14 @@ import type {
   EarningsReportsListResponse,
 } from "@/types/earnings";
 import type {
+  CreateIrBriefingReportPayload,
+  CreateIrBriefingReportResponse,
+  IrBriefingReportsListResponse,
+  IrBriefingFilingType,
+  UploadIrBriefingSourceResponse,
+  IrBriefingSourcesResponse,
+} from "@/types/ir-briefing";
+import type {
   CreateMeetingBody,
   MeetingListResponse,
   MeetingResponse,
@@ -2609,6 +2617,68 @@ export const earnings = {
     a.remove();
     URL.revokeObjectURL(url);
   },
+};
+
+// ---------------------------------------------------------------------------
+// IR Briefing — Part 1 (Foundation & Sources). See
+// .claude/specs/IRUpdates/Part1-Foundation-Sources-FRONTEND-spec.md.
+// Polling for async uploads reuses the generic `agentRuns` below (same
+// GET /agent_runs/{run_id} every other pipeline uses) — no IR-Briefing-
+// specific poller here.
+// ---------------------------------------------------------------------------
+
+export const irBriefing = {
+  // Create the draft. JSON body (not multipart). A 409 (an active draft
+  // already exists for this company+period) is surfaced as ApiError for the
+  // caller to read `err.body.detail.existing_report_id` and offer "resume".
+  createReport: (payload: CreateIrBriefingReportPayload): Promise<CreateIrBriefingReportResponse> =>
+    request<CreateIrBriefingReportResponse>(`/api/v1/ir-briefing/reports`, {
+      method: "POST",
+      body: payload,
+    }),
+
+  // Dashboard — this company's IR Briefing drafts/reports (newest first).
+  listReports: (
+    companyId?: string,
+    opts?: { status?: string; limit?: number },
+    signal?: AbortSignal,
+  ): Promise<IrBriefingReportsListResponse> =>
+    request<IrBriefingReportsListResponse>(`/api/v1/ir-briefing/reports`, {
+      query: {
+        ...(companyId ? { company_id: companyId } : {}),
+        ...(opts?.status ? { status: opts.status } : {}),
+        ...(opts?.limit != null ? { limit: opts.limit } : {}),
+      },
+      signal,
+    }),
+
+  // Upload one source file into a report-scoped tile. `type` is always
+  // supplied by the caller — no auto-detect. Omit `period` for a
+  // current-period upload; pass the report's `prior_period` for a comparison
+  // upload. 202 → { run_id, poll_url, ... }; poll with agentRuns.getByPollUrl.
+  uploadSource: (
+    reportId: string,
+    files: File[],
+    type: IrBriefingFilingType,
+    period?: string,
+  ): Promise<UploadIrBriefingSourceResponse> => {
+    const fd = new FormData();
+    files.forEach((f) => fd.append("files", f));
+    fd.append("type", type);
+    if (period) fd.append("period", period);
+    return request<UploadIrBriefingSourceResponse>(
+      `/api/v1/ir-briefing/reports/${encodeURIComponent(reportId)}/sources/upload`,
+      { method: "POST", form: fd },
+    );
+  },
+
+  // What's been uploaded so far — used to drive tile status after an upload
+  // and to rehydrate tiles when resuming an existing draft.
+  getSources: (reportId: string, signal?: AbortSignal): Promise<IrBriefingSourcesResponse> =>
+    request<IrBriefingSourcesResponse>(
+      `/api/v1/ir-briefing/reports/${encodeURIComponent(reportId)}/sources`,
+      { signal },
+    ),
 };
 
 // ---------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 const REPORT_CHILDREN: { key: string; label: string; path?: string; external?: boolean; end?: boolean }[] = [
   { key: 'quarterly', label: 'Quarterly', path: '/reports/quarterly' },
   { key: 'earnings', label: 'Earnings', path: '/earnings/setup' },
+  { key: 'irBriefing', label: 'IR Updates', path: '/ir-briefing/setup' },
   // Annual: admins manage cycles in-app at /annual-report; PMs/departments
   // still go to the external workspace app (routed by role in goAnnual()).
   { key: 'annual', label: 'Annual', path: '/annual-report', external: true },
@@ -103,7 +104,9 @@ export function Sidebar() {
   // Excludes the bare '/reports' path — that's ESG Validator's route, now
   // under "Reports Validator" below — but still covers /reports/quarterly.
   const reportsActive =
-    location.pathname.startsWith('/reports/') || location.pathname.startsWith('/earnings');
+    location.pathname.startsWith('/reports/') ||
+    location.pathname.startsWith('/earnings') ||
+    location.pathname.startsWith('/ir-briefing');
   const [reportsOpen, setReportsOpen] = useState(reportsActive);
 
   const validationActive =
