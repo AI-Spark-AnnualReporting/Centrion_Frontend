@@ -507,9 +507,16 @@ export default function IrBriefingSetupPage() {
             <button
               type="button"
               className="btn bp"
-              disabled
-              title="Sections isn't available yet — coming soon"
-              style={{ padding: '11px 24px', fontSize: 13, fontWeight: 700, opacity: 0.55, cursor: 'not-allowed' }}
+              disabled={!currentWorkbookReady || !sessionReportId}
+              title={currentWorkbookReady ? undefined : 'Upload the current-period workbook first'}
+              onClick={() => sessionReportId && navigate(`/ir-briefing/${sessionReportId}/figures`)}
+              style={{
+                padding: '11px 24px',
+                fontSize: 13,
+                fontWeight: 700,
+                opacity: !currentWorkbookReady || !sessionReportId ? 0.55 : 1,
+                cursor: !currentWorkbookReady || !sessionReportId ? 'not-allowed' : 'pointer',
+              }}
             >
               Continue to sections →
             </button>

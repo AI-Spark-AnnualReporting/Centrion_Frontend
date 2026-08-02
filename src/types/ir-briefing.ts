@@ -101,6 +101,52 @@ export interface IrBriefingSourcesResponse {
   sources: IrBriefingSource[];
 }
 
+// ─── IR Briefing figure resolution — Part 2 ───────────────────────────────────
+// Contracts from .claude/specs/IRUpdates/Part2-Figure-Resolution-FRONTEND-spec.md:
+//   GET  /api/v1/ir-briefing/reports/{id}/figures            → resolves (lazily) + returns
+//   POST /api/v1/ir-briefing/reports/{id}/figures/reresolve  → re-parses after a replacement upload
+//   PATCH /api/v1/ir-briefing/reports/{id}/figures/{figure_id} → manual correction
+// Scalar KPI figures only (IR03/IR04/IR07/IR09/IR14) — no ownership/analyst
+// coverage/rating actions/corporate actions/IR calendar yet (those are lists,
+// no read endpoint until Part 4).
+export type IrBriefingFigureSourceType = 'uploaded' | 'system' | 'computed' | (string & {});
+
+export interface IrBriefingFigure {
+  id: string;
+  report_id: string;
+  section_code: string; // 'IR03' | 'IR04' | 'IR07' | 'IR09' | 'IR14' today
+  metric_key: string;
+  label: string;
+  value: number | null;
+  unit: string | null;
+  period: string | null;
+  source_type: IrBriefingFigureSourceType;
+  selected_reason: string | null;
+  source_document_id: string | null;
+  edited: boolean;
+  original_value: number | null;
+  edited_by: string | null;
+  edited_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IrBriefingFiguresResponse {
+  report_id: string;
+  total: number;
+  // Non-empty means some workbook rows couldn't be read — surface it, don't
+  // treat it as a hard failure; the figures that DID parse are still valid.
+  parse_errors: string[];
+  figures: IrBriefingFigure[];
+}
+
+// PATCH .../figures/{figure_id} body. An edited figure is sticky — a later
+// reresolve will NOT overwrite it.
+export interface PatchIrBriefingFigurePayload {
+  value: number;
+  unit?: string | null;
+}
+
 // ─── IR Briefing dashboard — report list ──────────────────────────────────────
 //   GET /api/v1/ir-briefing/reports?company_id&status&limit → { reports: [...] }
 export interface IrBriefingReportSummary {

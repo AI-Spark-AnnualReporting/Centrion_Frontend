@@ -95,6 +95,9 @@ import type {
   IrBriefingFilingType,
   UploadIrBriefingSourceResponse,
   IrBriefingSourcesResponse,
+  IrBriefingFigure,
+  IrBriefingFiguresResponse,
+  PatchIrBriefingFigurePayload,
 } from "@/types/ir-briefing";
 import type {
   CreateMeetingBody,
@@ -2678,6 +2681,35 @@ export const irBriefing = {
     request<IrBriefingSourcesResponse>(
       `/api/v1/ir-briefing/reports/${encodeURIComponent(reportId)}/sources`,
       { signal },
+    ),
+
+  // Part 2 — figure resolution. First call resolves (parse + compute) and
+  // persists; every call after that just reads back what's stored. Safe to
+  // call more than once.
+  getFigures: (reportId: string, signal?: AbortSignal): Promise<IrBriefingFiguresResponse> =>
+    request<IrBriefingFiguresResponse>(
+      `/api/v1/ir-briefing/reports/${encodeURIComponent(reportId)}/figures`,
+      { signal },
+    ),
+
+  // Call after a REPLACEMENT workbook upload — GET only auto-resolves when
+  // the figures table is empty, so a second upload needs this explicitly.
+  reresolveFigures: (reportId: string): Promise<IrBriefingFiguresResponse> =>
+    request<IrBriefingFiguresResponse>(
+      `/api/v1/ir-briefing/reports/${encodeURIComponent(reportId)}/figures/reresolve`,
+      { method: "POST" },
+    ),
+
+  // Manual correction of a single figure. Sticky — a later reresolve will not
+  // overwrite it.
+  patchFigure: (
+    reportId: string,
+    figureId: string,
+    payload: PatchIrBriefingFigurePayload,
+  ): Promise<IrBriefingFigure> =>
+    request<IrBriefingFigure>(
+      `/api/v1/ir-briefing/reports/${encodeURIComponent(reportId)}/figures/${encodeURIComponent(figureId)}`,
+      { method: "PATCH", body: payload },
     ),
 };
 

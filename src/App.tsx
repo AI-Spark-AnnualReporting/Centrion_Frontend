@@ -35,6 +35,7 @@ import EarningsExtractPage from "./pages/earnings/EarningsExtractPage";
 import EarningsOutlinePage from "./pages/earnings/EarningsOutlinePage";
 import EarningsPreviewPage from "./pages/earnings/EarningsPreviewPage";
 import IrBriefingSetupPage from "./pages/ir-briefing/IrBriefingSetupPage";
+import IrBriefingFiguresPage from "./pages/ir-briefing/IrBriefingFiguresPage";
 
 // Admin Console pages — code-split (recharts etc. stay off the main bundle).
 // They render inside AppLayout so the main sidebar drives navigation.
@@ -136,6 +137,7 @@ const App = () => (
               draft uses ?reportId= on this same route — no Screen 2+ exists
               yet to route a param-based URL to. */}
           <Route path="/ir-briefing/setup" element={<IrBriefingSetupPage />} />
+          <Route path="/ir-briefing/:reportId/figures" element={<IrBriefingFiguresPage />} />
           <Route path="/kpi" element={<KPIPage />} />
           <Route path="/compliance" element={<ComplianceSetupPage />} />
           {/* The 30–60s wait after POST /runs gets its own screen so the run is
