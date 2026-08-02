@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { irBriefing, agentRuns, ApiError } from '@/lib/api';
+import { toIsoDate } from '@/lib/calendar';
 import type {
   IrBriefingCadence,
   IrBriefingAudience,
@@ -9,16 +10,13 @@ import type {
   IrBriefingSource,
   IrBriefingComparisonNeeds,
   IrBriefingReportSummary,
-  ReportTone,
 } from '@/types/ir-briefing';
-import { DEFAULT_IR_BRIEFING_AUDIENCE, DEFAULT_IR_BRIEFING_TONE } from '@/types/ir-briefing';
+import { DEFAULT_IR_BRIEFING_AUDIENCE, AUDIENCE_TONE_LABEL } from '@/types/ir-briefing';
 import { IrBriefingScopeCards } from '@/components/ir-briefing/IrBriefingScopeCards';
 import { IrBriefingSourceTile, type TileStatus } from '@/components/ir-briefing/IrBriefingSourceTile';
-import { IrBriefingStepper } from '@/components/ir-briefing/IrBriefingStepper';
 import { IrBriefingReportCard } from '@/components/ir-briefing/IrBriefingReportCard';
-import { ToneSelector } from '@/components/earnings/ToneSelector';
 import { Spinner } from '@/components/shared/Spinner';
-import { INK, MUTED, ACCENT, FAINT } from '@/components/earnings/tokens';
+import { INK, MUTED, ACCENT } from '@/components/earnings/tokens';
 
 const POLL_INTERVAL_MS = 2000; // spec: "poll every ~2s"
 
@@ -103,9 +101,8 @@ export default function IrBriefingSetupPage() {
   const companyId = user?.company_id ?? null;
 
   const [cadence, setCadence] = useState<IrBriefingCadence | null>(null);
-  const [asOfDate, setAsOfDate] = useState('');
+  const [asOfDate, setAsOfDate] = useState(() => toIsoDate(new Date()));
   const [audience, setAudience] = useState<IrBriefingAudience>(DEFAULT_IR_BRIEFING_AUDIENCE);
-  const [tone, setTone] = useState<ReportTone>(DEFAULT_IR_BRIEFING_TONE);
 
   const [formOpen, setFormOpen] = useState(true);
   const [sessionReportId, setSessionReportId] = useState<string | null>(resumeReportId);
@@ -131,7 +128,7 @@ export default function IrBriefingSetupPage() {
       throw new Error('Choose the reporting frequency and as-of date first.');
     }
     const p = irBriefing
-      .createReport({ company_id: companyId, cadence, as_of_date: asOfDate, audience, tone })
+      .createReport({ company_id: companyId, cadence, as_of_date: asOfDate, audience })
       .then((res) => {
         setSessionReportId(res.report_id);
         setPeriod(res.period);
@@ -146,11 +143,11 @@ export default function IrBriefingSetupPage() {
       });
     createInFlightRef.current = p;
     return (await p).report_id;
-  }, [sessionReportId, companyId, cadence, asOfDate, audience, tone]);
+  }, [sessionReportId, companyId, cadence, asOfDate, audience]);
 
   // Resume an existing draft from ?reportId= — rehydrate period + sources,
   // skip the scope form entirely (no single-draft GET exists to re-fetch
-  // cadence/audience/tone in Part 1).
+  // cadence/audience in Part 1).
   useEffect(() => {
     if (!resumeReportId) return;
     let cancelled = false;
@@ -283,7 +280,15 @@ export default function IrBriefingSetupPage() {
   const workbookState = tileState('ir_data_workbook', false);
   const filingsState = tileState('ir_filings_tadawul', false);
   const workbookComparisonState = tileState('ir_data_workbook', true);
-  const showComparisonPrompt = needsWorkbookComparison(needsComparison) || Boolean(sessionReportId && sources.some((s) => s.filing_type === 'ir_data_workbook' && s.is_comparison));
+  // Once a draft exists, offer the comparison upload for the domains that
+  // need it. On a fresh create, `needsComparison` (from the create-draft
+  // response) says exactly which domains are missing prior-period data. On a
+  // RESUMED draft we never re-receive that response — Part 1 has no GET to
+  // re-fetch it — so default to offering it: comparison uploads are
+  // "nice-to-have, not blocking" per the spec, so over-offering is the safe
+  // default rather than silently hiding it because we lost track of the flag.
+  const showComparisonPrompt =
+    Boolean(sessionReportId) && (needsComparison ? needsWorkbookComparison(needsComparison) : true);
 
   return (
     <div>
@@ -293,8 +298,6 @@ export default function IrBriefingSetupPage() {
           Bind the update to a window and an as-of date, then attach the source documents it draws from.
         </p>
       </div>
-
-      <IrBriefingStepper activeStep={1} />
 
       {resuming ? (
         <Spinner pad={40} />
@@ -340,7 +343,7 @@ export default function IrBriefingSetupPage() {
                   </div>
                   <div>
                     <div style={{ fontSize: 14, fontWeight: 800, color: INK }}>Set the scope</div>
-                    <div style={{ fontSize: 11, color: MUTED }}>Reporting frequency, as-of date, audience &amp; tone</div>
+                    <div style={{ fontSize: 11, color: MUTED }}>Reporting frequency, as-of date &amp; audience</div>
                   </div>
                 </div>
                 <svg
@@ -372,10 +375,9 @@ export default function IrBriefingSetupPage() {
 
                   <Block n={3} title="Audience variant">
                     <IrBriefingScopeCards value={audience} onChange={(v) => setAudience(v)} options={AUDIENCE_OPTIONS} />
-                  </Block>
-
-                  <Block n={4} title="Tone">
-                    <ToneSelector value={tone} onChange={setTone} />
+                    <div style={{ fontSize: 11, color: MUTED, marginTop: 8 }}>
+                      Tone: <strong style={{ color: INK }}>{AUDIENCE_TONE_LABEL[audience] ?? '—'}</strong> — set automatically from the audience above.
+                    </div>
                   </Block>
                 </div>
               )}
@@ -415,19 +417,33 @@ export default function IrBriefingSetupPage() {
             />
 
             {showComparisonPrompt && (
-              <IrBriefingSourceTile
-                label="Prior-period workbook (comparison)"
-                description={`For ${priorPeriod ?? 'the prior period'} — needed to show period-over-period changes on Screen 3.`}
-                filingType="ir_data_workbook"
-                accept={['.xlsx', '.csv']}
-                status={workbookComparisonState.status}
-                filename={workbookComparisonState.filename}
-                errorMessage={workbookComparisonState.errorMessage}
-                disabled={tilesDisabled || !priorPeriod}
-                disabledReason={tilesDisabledReason}
-                isComparison
-                onPick={(file) => handleTilePick('ir_data_workbook', file, true)}
-              />
+              <div style={{ marginTop: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '16px 0 10px' }}>
+                  <div style={{ flex: 1, height: 1, background: '#ECEEF8' }} />
+                  <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.5px', textTransform: 'uppercase', color: MUTED, whiteSpace: 'nowrap' }}>
+                    Comparison period{priorPeriod ? ` · ${priorPeriod}` : ''}
+                  </span>
+                  <div style={{ flex: 1, height: 1, background: '#ECEEF8' }} />
+                </div>
+                <div style={{ fontSize: 11, color: MUTED, marginBottom: 10, lineHeight: 1.5 }}>
+                  We don't have prior-period data yet for one or more sections. Upload the same workbook for{' '}
+                  {priorPeriod ?? 'the prior period'} to unlock period-over-period comparisons on Screen 3 — optional,
+                  you can continue without it.
+                </div>
+                <IrBriefingSourceTile
+                  label="Prior-period workbook (comparison)"
+                  description={`For ${priorPeriod ?? 'the prior period'} — needed to show period-over-period changes on Screen 3.`}
+                  filingType="ir_data_workbook"
+                  accept={['.xlsx', '.csv']}
+                  status={workbookComparisonState.status}
+                  filename={workbookComparisonState.filename}
+                  errorMessage={workbookComparisonState.errorMessage}
+                  disabled={tilesDisabled || !priorPeriod}
+                  disabledReason={tilesDisabledReason}
+                  isComparison
+                  onPick={(file) => handleTilePick('ir_data_workbook', file, true)}
+                />
+              </div>
             )}
           </div>
 
@@ -501,34 +517,34 @@ export default function IrBriefingSetupPage() {
         </>
       )}
 
-      <div style={{ marginTop: 28 }}>
-        <div style={{ marginBottom: 12 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 800, color: INK, margin: 0 }}>Your IR Updates</h2>
-          <p style={{ margin: '2px 0 0', fontSize: 12, color: MUTED }}>Open an existing draft to resume it.</p>
-        </div>
+      {/* Hidden entirely once we know there's nothing to show — no dead
+          heading/empty-card when this company has no IR Updates yet. */}
+      {(reportsLoading || reportsError || reports.length > 0) && (
+        <div style={{ marginTop: 28 }}>
+          <div style={{ marginBottom: 12 }}>
+            <h2 style={{ fontSize: 15, fontWeight: 800, color: INK, margin: 0 }}>Your IR Updates</h2>
+            <p style={{ margin: '2px 0 0', fontSize: 12, color: MUTED }}>Open an existing draft to resume it.</p>
+          </div>
 
-        {reportsLoading ? (
-          <Spinner pad={40} />
-        ) : reportsError ? (
-          <div className="card" role="alert" style={{ padding: '14px 18px', fontSize: 12.5, color: '#DC2626' }}>
-            {reportsError}
-          </div>
-        ) : reports.length === 0 ? (
-          <div className="card" style={{ padding: '28px 20px', textAlign: 'center', fontSize: 12.5, color: FAINT }}>
-            No IR Updates yet. Fill in the scope above and attach a source document to get started.
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
-            {reports.map((r) => (
-              <IrBriefingReportCard
-                key={r.report_id}
-                report={r}
-                onOpen={(rep) => navigate(`/ir-briefing/setup?reportId=${rep.report_id}`)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+          {reportsLoading ? (
+            <Spinner pad={40} />
+          ) : reportsError ? (
+            <div className="card" role="alert" style={{ padding: '14px 18px', fontSize: 12.5, color: '#DC2626' }}>
+              {reportsError}
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
+              {reports.map((r) => (
+                <IrBriefingReportCard
+                  key={r.report_id}
+                  report={r}
+                  onOpen={(rep) => navigate(`/ir-briefing/setup?reportId=${rep.report_id}`)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

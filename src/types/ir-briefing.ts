@@ -16,7 +16,20 @@ export type IrBriefingCadence = 'monthly' | 'quarterly';
 export type IrBriefingAudience = 'board' | 'internal' | 'shareholder' | (string & {});
 
 export const DEFAULT_IR_BRIEFING_AUDIENCE: IrBriefingAudience = 'board';
-export const DEFAULT_IR_BRIEFING_TONE: ReportTone = 'formal_corporate';
+
+// Tone is no longer a Screen 1 input — the backend derives it server-side
+// from `audience` alone (board → formal_corporate, shareholder →
+// investor_focused, internal → executive_summary) and returns the derived
+// value on the response for display only. POST /ir-briefing/reports no
+// longer accepts a `tone` field at all (a sent value is simply ignored), so
+// it's dropped from the create payload entirely below — kept only on the
+// response types further down. This local label map mirrors the backend's
+// mapping so the UI can preview the derived tone before a draft even exists.
+export const AUDIENCE_TONE_LABEL: Record<string, string> = {
+  board: 'Formal corporate',
+  shareholder: 'Investor-focused',
+  internal: 'Executive summary',
+};
 
 // POST /api/v1/ir-briefing/reports request body (JSON, not multipart).
 export interface CreateIrBriefingReportPayload {
@@ -24,7 +37,6 @@ export interface CreateIrBriefingReportPayload {
   cadence: IrBriefingCadence;
   as_of_date: string; // ISO date, e.g. "2026-07-31"
   audience?: IrBriefingAudience;
-  tone?: ReportTone;
 }
 
 // true → that domain's prior-period data wasn't found; a comparison upload is
