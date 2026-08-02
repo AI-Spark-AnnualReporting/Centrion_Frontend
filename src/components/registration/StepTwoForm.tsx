@@ -112,7 +112,7 @@ export function StepTwoForm({
               <path d="M12 2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6z" stroke="#4040C8" strokeWidth="1.5" strokeLinejoin="round" />
               <path d="M12 2v4h4" stroke="#4040C8" strokeWidth="1.5" strokeLinejoin="round" />
             </svg>
-            <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</div>
+            <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={file.name}>{file.name}</div>
             <button type="button" onClick={() => inputRef.current?.click()} style={{ fontSize: 11, fontWeight: 700, color: '#4040C8', background: 'transparent', border: 'none', cursor: 'pointer' }}>Replace</button>
           </div>
         ) : (

@@ -1451,6 +1451,7 @@ export default function QuarterlyReportForm({
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                           }}
+                          title={file.name}
                         >
                           {file.name}
                         </div>
@@ -1594,7 +1595,7 @@ export default function QuarterlyReportForm({
                     }}
                   >
                     <div style={{ minWidth: 0, paddingRight: 16 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={file.name}>
                         {file.name}
                       </div>
                       <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 2 }}>{formatBytes(file.size)}</div>

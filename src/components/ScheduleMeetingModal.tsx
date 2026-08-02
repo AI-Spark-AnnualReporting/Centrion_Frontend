@@ -371,6 +371,7 @@ export default function ScheduleMeetingModal({
                           whiteSpace: 'nowrap',
                           maxWidth: 200,
                         }}
+                        title={org ? `${label} (${org})` : label}
                       >
                         {label}
                         {org ? (
@@ -583,6 +584,7 @@ export default function ScheduleMeetingModal({
                                 textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
                               }}
+                              title={m.email}
                             >
                               {m.email}
                             </span>

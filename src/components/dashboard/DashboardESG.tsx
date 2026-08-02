@@ -1019,6 +1019,7 @@ function FrameworkCatalogue({ scopes }: FrameworkCatalogueProps) {
                   whiteSpace: 'nowrap',
                   minWidth: 0,
                 }}
+                title={row.label}
               >
                 {row.label}
               </span>

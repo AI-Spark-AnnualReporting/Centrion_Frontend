@@ -245,7 +245,10 @@ function ThreadRow({
         </div>
         <div style={{ fontSize: 12.5, color: '#5A6080', marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           {last_message ? (
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span
+              style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              title={`${last_message.is_you ? 'You' : last_message.sender_full_name}: ${last_message.preview}`}
+            >
               <span style={{ fontWeight: 700, color: '#1A1D2E' }}>
                 {last_message.is_you ? 'You' : last_message.sender_full_name}:
               </span>{' '}
@@ -3123,7 +3126,7 @@ function DraftsMenu({ onOpen, refreshKey }: { onOpen: (id: string) => void; refr
                     fontFamily: 'inherit',
                   }}
                 >
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={d.subject || 'Untitled draft'}>
                     {d.subject || 'Untitled draft'}
                   </div>
                   <div style={{ fontSize: 11.5, color: '#9BA3C4', marginTop: 2 }}>

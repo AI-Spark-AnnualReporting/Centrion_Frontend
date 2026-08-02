@@ -150,6 +150,7 @@ function ResumeCard({ run, onDismiss }: { run: RunListItem; onDismiss: () => voi
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
+          title={runTitle(run.title) || 'Validation run'}
         >
           {runTitle(run.title) || 'Validation run'}
         </div>

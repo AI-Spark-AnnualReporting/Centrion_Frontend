@@ -92,7 +92,7 @@ function UploadRow({
           <span style={{ fontSize: 14, fontWeight: 700, color: '#1A1D2E' }}>{row.title}</span>
           {row.required && <span className="ob-req">Required</span>}
         </div>
-        <div style={{ fontSize: 11.5, color: '#9BA3C4', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: 11.5, color: '#9BA3C4', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={file ? file.name : row.desc}>
           {file ? file.name : row.desc}
         </div>
         <StatusLine state={state} docType={row.docType} />

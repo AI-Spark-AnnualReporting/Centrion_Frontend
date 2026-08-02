@@ -75,7 +75,7 @@ export function BoardMeetingsCard() {
                 <div style={{ fontSize: 8, fontWeight: 800, color: '#4040C8', textTransform: 'uppercase', letterSpacing: '.4px', marginTop: 2 }}>{month}</div>
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 2 }}>{m.title}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 2 }} title={m.title}>{m.title}</div>
                 <div style={{ fontSize: 10.5, color: '#9BA3C4', marginBottom: 5 }}>
                   {formatTime(m.meeting_time)}
                   {m.participants.length > 0 && ` · ${m.participants.length} ${m.participants.length === 1 ? 'attendee' : 'attendees'}`}

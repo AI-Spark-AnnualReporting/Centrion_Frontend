@@ -129,7 +129,7 @@ export function ActiveReportsCard() {
             <div key={r.id} style={{ display: 'flex', gap: 11, alignItems: 'center', padding: '11px 0', borderTop: i ? '1px solid #F4F5FA' : 'none' }}>
               <span style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: ACCENT, background: 'rgba(64,64,200,.1)' }}>{initials(r.report_type)}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title || typeLabel(r.report_type)}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.title || typeLabel(r.report_type)}>{r.title || typeLabel(r.report_type)}</div>
                 <div style={{ fontSize: 10.5, color: '#9BA3C4', marginTop: 1 }}>{typeLabel(r.report_type)} · {(r.period || '').replace('-', ' ')}</div>
                 {pct != null && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
@@ -164,7 +164,7 @@ export function ActiveReportsCard() {
                 >
                   <span style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: ACCENT, background: 'rgba(64,64,200,.1)' }}>AR</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.cycle_name || c.name || `Annual Report ${c.fiscal_year}`}</div>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.cycle_name || c.name || `Annual Report ${c.fiscal_year}`}>{c.cycle_name || c.name || `Annual Report ${c.fiscal_year}`}</div>
                     <div style={{ fontSize: 10.5, color: '#9BA3C4', marginTop: 1 }}>Reporting Cycle · FY {c.fiscal_year}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
                       <div style={{ flex: 1 }}><ProgressBar pct={pct} width="100%" /></div>

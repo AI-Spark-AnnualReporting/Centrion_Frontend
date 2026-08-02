@@ -183,7 +183,7 @@ export function ReportingFrameworksCard() {
           : rows.map((r) => (
               <div key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: r.color, flexShrink: 0 }} />
-                <span style={{ width: 220, flexShrink: 0, fontSize: 12, fontWeight: 600, color: '#3A3F58', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</span>
+                <span style={{ width: 220, flexShrink: 0, fontSize: 12, fontWeight: 600, color: '#3A3F58', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.label}>{r.label}</span>
                 <div style={{ flex: 1, minWidth: 0, height: 6, borderRadius: 999, background: '#EEF0F6', overflow: 'hidden' }}>
                   <div style={{ width: `${Math.max(3, Math.round((r.count / maxCount) * 100))}%`, height: '100%', background: r.color, borderRadius: 999 }} />
                 </div>

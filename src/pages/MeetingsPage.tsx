@@ -689,7 +689,7 @@ export default function MeetingsPage() {
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: 10, color: '#9BA3C4', marginBottom: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{ fontSize: 10, color: '#9BA3C4', marginBottom: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={meetingMeta(m)}>
                         {meetingMeta(m)}
                       </div>
                       {m.participants.length > 0 && (

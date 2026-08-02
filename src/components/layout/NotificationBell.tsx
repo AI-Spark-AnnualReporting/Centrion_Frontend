@@ -370,6 +370,7 @@ export function NotificationBell() {
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                           }}
+                          title={n.title}
                         >
                           {n.title}
                         </span>
@@ -395,6 +396,7 @@ export function NotificationBell() {
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                           }}
+                          title={n.body}
                         >
                           {n.body}
                         </div>

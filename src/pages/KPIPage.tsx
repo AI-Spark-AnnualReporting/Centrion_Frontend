@@ -200,6 +200,7 @@ function ReportPicker({ reports, activeReportId, onSelect }: ReportPickerProps) 
             overflow: 'hidden',
             textOverflow: 'ellipsis',
           }}
+          title={triggerLabel}
         >
           {triggerLabel}
         </span>
@@ -306,6 +307,7 @@ function ReportPicker({ reports, activeReportId, onSelect }: ReportPickerProps) 
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                       }}
+                      title={reportTabLabel(r)}
                     >
                       {reportTabLabel(r)}
                     </span>
@@ -1318,6 +1320,7 @@ export default function KPIPage() {
                                   fontWeight: 500,
                                   cursor: 'pointer',
                                 }}
+                                title={row.indicator_label ?? row.source_code ?? undefined}
                               >
                                 {row.indicator_label ?? row.source_code ?? '—'}
                               </td>
@@ -1339,6 +1342,7 @@ export default function KPIPage() {
                               <td
                                 onClick={() => toggleCell(refKey)}
                                 style={{ ...truncatedStyle(160, refOpen), color: '#5A6080', cursor: 'pointer' }}
+                                title={evidenceFrameworkRef(row) || undefined}
                               >
                                 {evidenceFrameworkRef(row)}
                               </td>
@@ -1348,6 +1352,7 @@ export default function KPIPage() {
                               <td
                                 onClick={() => toggleCell(docKey)}
                                 style={{ ...truncatedStyle(180, docOpen), color: '#5A6080', cursor: 'pointer' }}
+                                title={docName ?? undefined}
                               >
                                 {docName ?? '—'}
                               </td>
@@ -1359,6 +1364,7 @@ export default function KPIPage() {
                                   fontStyle: quote ? 'italic' : 'normal',
                                   cursor: 'pointer',
                                 }}
+                                title={quote || undefined}
                               >
                                 {quote ? `“${quote}”` : '—'}
                               </td>

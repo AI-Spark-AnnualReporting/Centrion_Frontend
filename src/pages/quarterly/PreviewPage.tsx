@@ -157,6 +157,7 @@ function RailItem({
             overflow: 'hidden',
             textOverflow: 'ellipsis',
           }}
+          title={section.title}
         >
           {section.title}
         </div>
@@ -642,7 +643,7 @@ function FileField({ file, onFileChange, disabled }: { file: File | null; onFile
           <path d="M12 2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6z" stroke={ACCENT} strokeWidth="1.5" strokeLinejoin="round" />
           <path d="M12 2v4h4" stroke={ACCENT} strokeWidth="1.5" strokeLinejoin="round" />
         </svg>
-        <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 600, color: DARK, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 600, color: DARK, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={file.name}>{file.name}</span>
         <button type="button" onClick={() => onFileChange(null)} aria-label="Remove file" style={{ background: 'transparent', border: 0, cursor: 'pointer', color: MUTED, lineHeight: 0, padding: 0 }}>
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
         </button>

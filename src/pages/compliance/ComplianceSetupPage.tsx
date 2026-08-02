@@ -440,6 +440,7 @@ function UploadPanel({
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
                   }}
+                  title={file.name}
                 >
                   {file.name}
                 </div>
@@ -538,6 +539,7 @@ function SubjectRow({
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
+          title={subject.title}
         >
           {subject.title}
         </div>

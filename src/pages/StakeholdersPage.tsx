@@ -476,6 +476,7 @@ export default function StakeholdersPage() {
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                       }}
+                      title={fullName(p)}
                     >
                       {fullName(p)}
                     </div>

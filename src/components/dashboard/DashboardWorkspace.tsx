@@ -277,7 +277,7 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
                         return (
                           <div key={f.label} style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                             <span style={{ width: 7, height: 7, borderRadius: '50%', background: DOT_COLORS[idx % DOT_COLORS.length], boxShadow: `0 0 0 3px ${DOT_COLORS[idx % DOT_COLORS.length]}40`, flexShrink: 0 }} />
-                            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(0,0,0,.6)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
+                            <span style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(0,0,0,.6)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
                             <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1A1D2E', whiteSpace: 'nowrap' }}>{f.value}</span>
                           </div>
                         );
@@ -306,7 +306,7 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
                   {rightFacts.map((f, i) => (
                     <div key={f.label} style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                       <span style={{ width: 7, height: 7, borderRadius: '50%', background: DOT_COLORS[i % DOT_COLORS.length], boxShadow: `0 0 0 3px ${DOT_COLORS[i % DOT_COLORS.length]}40`, flexShrink: 0 }} />
-                      <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(0,0,0,.6)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
+                      <span style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(0,0,0,.6)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
                       <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1A1D2E', whiteSpace: 'nowrap' }}>{f.value}</span>
                     </div>
                   ))}
@@ -478,9 +478,9 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
             </div>
             {isAdmin && <button type="button" onClick={() => navigate('/admin-console/departments')} style={{ fontSize: 14, fontWeight: 700, color: ACCENT, background: 'transparent', border: 'none', cursor: 'pointer' }}>Manage →</button>}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10, marginTop: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10, marginTop: 14 }}>
             {departments.map((d, i) => (
-              <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #ECEEF8', borderRadius: 10, padding: '11px 13px' }}>
+              <div key={d.id} title={d.department_name} style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #ECEEF8', borderRadius: 10, padding: '11px 13px' }}>
                 <span style={{ fontSize: 10, fontWeight: 800, color: AGENT_COLORS[i % AGENT_COLORS.length], background: `${AGENT_COLORS[i % AGENT_COLORS.length]}14`, padding: '3px 7px', borderRadius: 6, flexShrink: 0 }}>
                   {(d.department_code || d.department_name || '?').slice(0, 3).toUpperCase()}
                 </span>

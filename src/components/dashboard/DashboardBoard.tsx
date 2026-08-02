@@ -411,6 +411,7 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
                           fontSize: 12, fontWeight: 700, color: '#1A1D2E', marginBottom: 2,
                           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                         }}
+                        title={mtg.title}
                       >
                         {mtg.title}
                       </div>
@@ -502,6 +503,7 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
                               fontSize: 11, fontWeight: 700, color: '#1A1D2E',
                               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                             }}
+                            title={m.full_name || m.email}
                           >
                             {m.full_name || m.email}
                           </div>
@@ -510,6 +512,7 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
                               fontSize: 10, color: '#9BA3C4',
                               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                             }}
+                            title={m.title || m.email}
                           >
                             {m.title || m.email}
                           </div>
@@ -622,6 +625,7 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
                             fontSize: 12, color: '#1A1D2E', lineHeight: 1.4,
                             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                           }}
+                          title={`${typeLabel} scheduled — ${m.title}`}
                         >
                           <b>{typeLabel}</b> scheduled — {m.title}
                         </div>
