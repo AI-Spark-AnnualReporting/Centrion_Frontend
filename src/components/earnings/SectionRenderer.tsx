@@ -7,6 +7,7 @@ import {
   isReconciliationMode,
   isSourcesMode,
   readCoverValues,
+  readHeadingProse,
   tryParseJson,
   isRecord,
 } from '@/pages/earnings/preview-helpers';
@@ -14,7 +15,7 @@ import { SectionTable } from './SectionTable';
 import { ReconciliationTable } from './ReconciliationTable';
 import { QuoteBlock } from './QuoteBlock';
 import { SourcesList } from './SourcesList';
-import { MUTED } from './tokens';
+import { BRAND, MUTED } from './tokens';
 
 // Prose block — split on blank lines into justified paragraphs, never a JSON blob.
 function Prose({ text }: { text: string }) {
@@ -37,6 +38,40 @@ function Prose({ text }: { text: string }) {
           {p}
         </p>
       ))}
+    </>
+  );
+}
+
+// A discrete list of points (an array-shaped narrative) — one bullet per
+// item, not justified paragraph blocks.
+function Bullets({ items }: { items: string[] }) {
+  return (
+    <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+      {items.map((item, i) => (
+        <li
+          key={i}
+          style={{
+            display: 'flex', gap: 10, alignItems: 'flex-start',
+            marginTop: i === 0 ? 0 : 10, fontSize: 14, lineHeight: 1.75, color: '#2A2E47',
+          }}
+        >
+          <span style={{ flexShrink: 0, marginTop: 10, width: 5, height: 5, borderRadius: '50%', background: BRAND }} />
+          <span style={{ whiteSpace: 'pre-wrap' }}>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// {heading, content}/{heading, analysis} envelope — a caption + narrative,
+// not a table.
+function HeadingProseBlock({ heading, paragraphs, items }: { heading?: string; paragraphs?: string; items?: string[] }) {
+  return (
+    <>
+      {heading && (
+        <h3 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: BRAND }}>{heading}</h3>
+      )}
+      {items ? <Bullets items={items} /> : paragraphs && <Prose text={paragraphs} />}
     </>
   );
 }
@@ -105,10 +140,21 @@ export function SectionRenderer({
     );
   }
 
+  const parsed = tryParseJson(content);
+
+  // A {heading, content}/{heading, analysis} envelope (e.g. a disclaimer's
+  // caption + narrative) — detect by shape before any table dispatch, since
+  // it isn't a real table and would otherwise fall into SectionTable's
+  // generic key/value fallback and print "heading"/"content" as literal rows.
+  const headingProse = readHeadingProse(parsed);
+  if (headingProse) {
+    return <HeadingProseBlock {...headingProse} />;
+  }
+
   if (isTableMode(section)) {
     // Table mode but non-JSON content → treat the string as prose; otherwise render
     // the metric/value table.
-    if (tryParseJson(content) === undefined) return <Prose text={content} />;
+    if (parsed === undefined) return <Prose text={content} />;
     return <SectionTable content={content} />;
   }
 
@@ -117,7 +163,6 @@ export function SectionRenderer({
   // objects) even though their mode isn't a known tabular one. Render that as a
   // label/value table rather than dumping raw JSON. Plain prose never JSON-parses
   // to an object/array, so it still falls through to <Prose>.
-  const parsed = tryParseJson(content);
   if (parsed !== undefined && (Array.isArray(parsed) || isRecord(parsed))) {
     return <SectionTable content={content} />;
   }

@@ -80,6 +80,31 @@ export function normalizeTables(parsed: unknown): NormTable[] {
   return [];
 }
 
+// A section can carry a heading + narrative in one JSON payload — {heading,
+// content} or {heading, analysis} — rather than a real table (e.g. a
+// disclaimer with a caption line). Detected by shape, not by mode, since the
+// backend emits this envelope under modes that would otherwise be treated as
+// tabular and fall into normalizeTables()'s "plain object → key/value rows"
+// fallback, printing "heading"/"content" as literal table rows.
+export interface HeadingProse {
+  heading?: string;
+  paragraphs?: string; // single prose string → justified paragraphs
+  items?: string[]; // array of discrete points → bullets
+}
+
+export function readHeadingProse(parsed: unknown): HeadingProse | null {
+  if (!isRecord(parsed)) return null;
+  if (Array.isArray(parsed.rows) || Array.isArray(parsed.tables) || Array.isArray(parsed.entries)) return null;
+  const heading = asString(parsed.heading);
+  const narrative = parsed.content ?? parsed.analysis;
+  const items = Array.isArray(narrative)
+    ? narrative.filter((p): p is string => typeof p === 'string' && p.trim() !== '')
+    : undefined;
+  const paragraphs = typeof narrative === 'string' && narrative.trim() ? narrative : undefined;
+  if (!heading && !paragraphs && !(items && items.length)) return null;
+  return { heading, paragraphs, items: items && items.length ? items : undefined };
+}
+
 // ─── content-shape dispatch ───────────────────────────────────────────────────
 export function isCoverMode(section: Pick<EarningsProducedSection, 'section_code' | 'mode'>): boolean {
   return section.mode === 'cover' || /cover/i.test(section.section_code);
