@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { BankDocument, ReportGroup, ReportCategory } from '@/types/report';
+import { UnreadPagesNote } from './UnreadPagesNote';
 
 // The Document Bank's presentation layer — category pill tabs, an expandable
 // card per report group, and a document row with a Download button.
@@ -300,6 +301,7 @@ export function DocumentRow({ doc }: { doc: BankDocument }) {
         <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 2 }}>
           {formatBytes(doc.file_size_bytes)} · Uploaded {formatDate(doc.created_at)}
         </div>
+        <UnreadPagesNote pages={doc.unread_pages} />
       </div>
       {doc.download_url ? (
         <a
