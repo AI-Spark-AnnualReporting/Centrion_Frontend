@@ -30,4 +30,7 @@ export interface RegisterResponse {
   user_id: string;
   email_sent: boolean;
   email_message: string;
+  // false on an on-premises install: the account is active straight away and no code is sent.
+  // Absent (undefined) on the cloud, which means a code is required, as before.
+  verification_required?: boolean;
 }
