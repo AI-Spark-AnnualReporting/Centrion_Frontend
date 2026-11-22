@@ -317,6 +317,13 @@ export function SignupPage() {
         company_id: companyId,
       });
 
+      // The backend says so when no code is needed (on-premises installs have no email server):
+      // the account is already active, so show sign-in instead of a code box nobody can fill.
+      if (res.verification_required === false) {
+        navigate('/login', { state: { registered: true, email: stepOne.email } });
+        return;
+      }
+
       navigate('/verify-email', {
         state: { email: stepOne.email, emailSent: res.email_sent, emailMessage: res.email_message },
       });
