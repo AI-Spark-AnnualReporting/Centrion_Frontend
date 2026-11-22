@@ -123,6 +123,8 @@ export interface BankDocument {
   file_type: string;            // ".pdf" / "pdf" — strip leading dot for the badge
   file_size_bytes: number | null;
   extraction_status: string;
+  // Page numbers the extractor could not read; null/absent when nothing was recorded.
+  unread_pages?: number[] | null;
   created_at: string;
   download_url: string | null;
   download_expires_at: string | null;
