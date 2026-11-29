@@ -1585,3 +1585,17 @@ button.xlive-row:focus-visible { outline: 2px solid #4040C8; outline-offset: -2p
 @media (prefers-reduced-motion: reduce) {
   .err-pop-backdrop, .err-pop, .err-pop-icon { animation: none; }
 }
+
+/* ─── Create Reporting Cycle: field errors (the list itself is a toast) ─── */
+/* A red field keeps a red focus ring too (the blue one would hide the error). */
+.cf-form .inp-error:focus { box-shadow: 0 0 0 3px rgba(229, 72, 77, .15); }
+@keyframes cf-err-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.cf-field-err {
+  display: flex; align-items: flex-start; gap: 6px; margin-top: 6px;
+  font-size: 11.5px; line-height: 1.45; font-weight: 500; color: #C2272D;
+  animation: cf-err-in .18s ease-out both;
+}
+.cf-field-err svg { flex-shrink: 0; margin-top: 1.5px; }
+@media (prefers-reduced-motion: reduce) {
+  .cf-field-err { animation: none; }
+}

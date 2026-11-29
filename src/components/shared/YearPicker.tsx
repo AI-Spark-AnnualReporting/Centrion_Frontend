@@ -81,12 +81,18 @@ export function YearPicker({
   id,
   placeholder = 'Select year',
   ariaLabel = 'Fiscal year',
+  invalid = false,
+  describedBy,
 }: {
   value: number | null;
   onChange: (year: number) => void;
   id?: string;
   placeholder?: string;
   ariaLabel?: string;
+  /** Draws the red error border (the form shows the message itself). */
+  invalid?: boolean;
+  /** id of the element holding this field's error message. */
+  describedBy?: string;
 }) {
   const years = getYearRange();
   const thisYear = new Date().getFullYear();
@@ -129,9 +135,11 @@ export function YearPicker({
         <button
           id={id}
           type="button"
-          className="inp"
+          className={invalid ? 'inp inp-error' : 'inp'}
           aria-label={value !== null ? `${ariaLabel}, ${value}` : ariaLabel}
           aria-haspopup="dialog"
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={describedBy}
           style={{
             display: 'flex',
             alignItems: 'center',
