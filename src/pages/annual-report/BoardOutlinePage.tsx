@@ -36,6 +36,7 @@ import {
 } from './board-helpers';
 import { BoardStepShell, StepActions } from './board-shell';
 import { useBoardReport } from './useBoardReport';
+import { useRememberBoardStep } from './board-resume';
 import { useFitFrame } from './useFitFrame';
 import {
   ACCENT,
@@ -78,6 +79,7 @@ type DragRef = { sectionCode: string; index: number };
 
 export default function BoardOutlinePage() {
   const { reportId = '' } = useParams<{ reportId: string }>();
+  useRememberBoardStep(reportId, 'outline');
   const navigate = useNavigate();
   const { locked, period, error: reportError } = useBoardReport(reportId);
 
