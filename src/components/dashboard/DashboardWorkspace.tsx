@@ -296,18 +296,20 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Top row — company hero (left, ~60%) + disclosure timeline (right, ~40%) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)', gap: 20, alignItems: 'stretch' }}>
+      {/* Stacks to one column below 1280px so the hero never gets squeezed. */}
+      <div data-testid="dashboard-top-row" className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-5 items-stretch">
         {/* Hero — company workspace masthead (reshaped: narrower + taller, stacked) */}
         <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 18, padding: '26px 28px', color: '#fff', background: 'linear-gradient(135deg, #4A47D4 0%, #3736AE 55%, #2E2D93 100%)', boxShadow: '0 18px 40px rgba(53,53,181,.28)' }}>
           {/* Soft depth glows */}
           <div style={{ position: 'absolute', top: -70, right: -50, width: 260, height: 260, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,.16), transparent 70%)' }} />
           <div style={{ position: 'absolute', bottom: -100, left: -30, width: 240, height: 240, borderRadius: '50%', background: 'radial-gradient(circle, rgba(124,58,237,.4), transparent 70%)' }} />
           {/* Split: identity (left) · metadata list + pills as a right-aligned block */}
-          <div style={{ position: 'relative', display: 'flex', height: '100%', gap: 28, alignItems: 'flex-start' }}>
+          {/* Wraps: when the card is narrow, the facts drop below the name instead of overlapping it. */}
+          <div data-testid="hero-split" style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', height: '100%', columnGap: 28, rowGap: 22, alignItems: 'flex-start' }}>
             {/* Left — identity: name, status, website */}
-            <div style={{ flex: '0 0 40%', minWidth: 0 }}>
+            <div style={{ flex: '1 1 240px', minWidth: 0 }}>
               <div>
-                <h1 style={{ fontSize: 32, fontWeight: 800, letterSpacing: '-.6px', lineHeight: 1.12, margin: 0, textShadow: '0 2px 12px rgba(15,15,50,.2)', overflowWrap: 'break-word' }}>
+                <h1 style={{ fontSize: 'clamp(24px, 2.2vw, 32px)', fontWeight: 800, letterSpacing: '-.6px', lineHeight: 1.12, margin: 0, textShadow: '0 2px 12px rgba(15,15,50,.2)', overflowWrap: 'break-word' }}>
                   {company?.name || companyName}
                 </h1>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12, fontSize: 12.5, fontWeight: 500, opacity: 0.92 }}>
@@ -340,8 +342,8 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
                         return (
                           <div key={f.label} style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                             <span style={{ width: 7, height: 7, borderRadius: '50%', background: DOT_COLORS[idx % DOT_COLORS.length], boxShadow: `0 0 0 3px ${DOT_COLORS[idx % DOT_COLORS.length]}40`, flexShrink: 0 }} />
-                            <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(255,255,255,.45)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
-                            <span style={{ fontSize: 12.5, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap' }}>{f.value}</span>
+                            <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(255,255,255,.45)', minWidth: 110, flexShrink: 1 }}>{f.label}</span>
+                            <span data-testid="hero-fact-value" style={{ fontSize: 12.5, fontWeight: 600, color: '#fff', minWidth: 0, overflowWrap: 'anywhere' }}>{f.value}</span>
                           </div>
                         );
                       })}
@@ -363,14 +365,14 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
 
             {/* Right — remaining facts, right-aligned single column */}
             {rightFacts.length > 0 && (
-              <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}>
+              <div style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}>
                 {/* Start the list around the vertical middle of the company name. */}
-                <div style={{ display: 'flex', flexDirection: 'column', rowGap: 11, marginTop: 18 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', rowGap: 11, marginTop: 18, minWidth: 0 }}>
                   {rightFacts.map((f, i) => (
                     <div key={f.label} style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                       <span style={{ width: 7, height: 7, borderRadius: '50%', background: DOT_COLORS[i % DOT_COLORS.length], boxShadow: `0 0 0 3px ${DOT_COLORS[i % DOT_COLORS.length]}40`, flexShrink: 0 }} />
-                      <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(255,255,255,.45)', minWidth: 130, flexShrink: 0 }}>{f.label}</span>
-                      <span style={{ fontSize: 12.5, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap' }}>{f.value}</span>
+                      <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: '.4px', textTransform: 'uppercase', color: 'rgba(255,255,255,.45)', minWidth: 110, flexShrink: 1 }}>{f.label}</span>
+                      <span data-testid="hero-fact-value" style={{ fontSize: 12.5, fontWeight: 600, color: '#fff', minWidth: 0, overflowWrap: 'anywhere' }}>{f.value}</span>
                     </div>
                   ))}
                 </div>

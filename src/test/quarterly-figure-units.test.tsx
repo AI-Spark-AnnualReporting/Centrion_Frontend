@@ -60,10 +60,16 @@ describe('agreeing on one unit for a table', () => {
     expect(deriveUnits(['SAR 100M', 'SAR 5M', 'USD 9M', 'USD 3M'])).toBeNull();
   });
 
-  it('declines on mixed scales even when one is the clear majority', () => {
-    // bareFigure strips the scale letter with the code, so captioning this in
-    // millions would print 5B as "5" — the figure wrong by a factor of a thousand.
-    expect(deriveUnits(['SAR 100M', 'SAR 5M', 'SAR 2M', 'SAR 9B'])).toBeNull();
+  it('names the majority unit when scales are mixed, and only that scale is stripped', () => {
+    // The odd cell keeps its full text, so "SAR 9B" can never read as 9 million and
+    // an EPS of "SAR 0.51" never as 0.51 million.
+    const units = deriveUnits(['SAR 100M', 'SAR 5M', 'SAR 2M', 'SAR 9B', 'SAR 0.51']);
+    expect(units).toEqual({ currency: 'SAR', scale: 'M' });
+    expect(bareFigure('SAR 100M', 'SAR', units!.scale)).toBe('100');
+    expect(bareFigure('(SAR 5M)', 'SAR', units!.scale)).toBe('(5)');
+    expect(bareFigure('SAR 9B', 'SAR', units!.scale)).toBe('SAR 9B');
+    expect(bareFigure('SAR 0.51', 'SAR', units!.scale)).toBe('SAR 0.51');
+    expect(bareFigure('$42.4B', 'SAR', units!.scale)).toBe('$42.4B');
   });
 });
 
@@ -242,5 +248,26 @@ describe('money written into a sentence', () => {
     // report_export.canonical_money_in_text produces exactly this.
     expect(canonicalMoneyInText('Free cash flow was 76,280 SAR_million.'))
       .toBe('Free cash flow was SAR 76,280 million.');
+  });
+});
+
+describe('a rate row compared with last year', () => {
+  it('shows the change in percentage points, an amount in percent', () => {
+    const section = {
+      section_code: 'key', title: 'Key Measures', display_order: 1,
+      source_type: 'Extraction', mode: 'table', status: 'produced', feeder_status: 'ready',
+      content: JSON.stringify({
+        title: 'Key Measures',
+        rows: [
+          { label: 'Gearing', role: 'line', indent: 0, current_display: '(7.6%)', prior_display: '6.7%',
+            change_pct: -14.3, change_unit: 'pp', change_direction: 'down' },
+          { label: 'Net income', role: 'line', indent: 0, current_display: 'SAR 122,188M',
+            prior_display: 'SAR 159,115M', change_pct: -23.2, change_unit: '%', change_direction: 'down' },
+        ],
+      }),
+    } as ProducedSection;
+    render(<SectionContent section={section} />);
+    expect(screen.getByText(/14\.3 pp/)).toBeInTheDocument();
+    expect(screen.getByText(/23\.2%/)).toBeInTheDocument();
   });
 });

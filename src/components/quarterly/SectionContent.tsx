@@ -529,6 +529,7 @@ function TableBlock({ table, showTitle }: { table: NormTable; showTitle: boolean
           currentLabel={table.currentLabel}
           matrixColumns={table.matrixColumns}
           currency={units?.currency}
+          scale={units?.scale}
         />
       ) : (
         <GenericTable rows={rows} columns={table.columns} />
@@ -574,6 +575,7 @@ function FinancialTable({
   currentLabel,
   matrixColumns,
   currency,
+  scale,
 }: {
   rows: LooseRow[];
   comparePeriods?: ComparePeriod[];
@@ -582,6 +584,8 @@ function FinancialTable({
   // Set only for a grid whose cells agree on one currency — the caption above the
   // table then states it, and each cell drops it.
   currency?: string;
+  // The caption's scale letter: only cells in exactly that unit drop it.
+  scale?: string;
 }) {
   // A grid wins over a comparison: eight categories times two periods is not a table
   // anyone can read, and a section printed as a grid is not comparing.
@@ -669,7 +673,7 @@ function FinancialTable({
                     ...cellPad, textAlign: 'right', fontFamily: MONO, color: BRAND,
                     fontWeight: isTotal ? 700 : 400, borderTop: topBorder,
                   }}>
-                    {gridValue(cellFor(r, c.key), currency)}
+                    {gridValue(cellFor(r, c.key), currency, scale)}
                   </td>
                 ))}
               {hasCompare
@@ -683,7 +687,7 @@ function FinancialTable({
                         {stringifyCell(c ? c.prior_display : null) || '—'}
                       </td>,
                       <td key={`c-${p.key}`} style={{ ...cellPad, textAlign: 'right', borderTop: topBorder }}>
-                        <ChangeCell value={c ? c.change_pct : null} dir={c ? c.change_direction : null} />
+                        <ChangeCell value={c ? c.change_pct : null} dir={c ? c.change_direction : null} unit={c ? c.change_unit : null} />
                       </td>,
                     ];
                   })
@@ -697,7 +701,7 @@ function FinancialTable({
                     ) : null,
                     showChange ? (
                       <td key="change" style={{ ...cellPad, textAlign: 'right', borderTop: topBorder }}>
-                        <ChangeCell value={cell(r, 'change_pct', 'change')} dir={cell(r, 'change_direction', 'direction')} />
+                        <ChangeCell value={cell(r, 'change_pct', 'change')} dir={cell(r, 'change_direction', 'direction')} unit={cell(r, 'change_unit')} />
                       </td>
                     ) : null,
                   ]}
@@ -820,14 +824,15 @@ function GenericTable({ rows: given, columns }: { rows: LooseRow[]; columns?: st
   );
 }
 
-function ChangeCell({ value, dir }: { value: unknown; dir: unknown }) {
+function ChangeCell({ value, dir, unit }: { value: unknown; dir: unknown; unit?: unknown }) {
   const pct = typeof value === 'number' ? value : typeof value === 'string' ? parseFloat(value) : null;
   if (pct == null || Number.isNaN(pct)) return <span style={{ color: MUTED }}>—</span>;
   const color = dir === 'up' ? GREEN : dir === 'down' ? RED : MUTED;
   const arrow = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '';
   return (
     <span style={{ color, fontFamily: MONO, fontWeight: 600 }}>
-      {arrow} {Math.abs(pct).toFixed(1)}%
+      {/* A rate row changes in percentage points ("pp"), not a % of a %. */}
+      {arrow} {Math.abs(pct).toFixed(1)}{unit === 'pp' ? ' pp' : '%'}
     </span>
   );
 }

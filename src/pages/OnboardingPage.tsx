@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Info, ShieldAlert, Sparkles } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { TooltipPortal } from '@radix-ui/react-tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { OnboardingPayload } from '@/types/auth';
 import type { Company, Sector } from '@/types/company';
 import type { BrandColors, ExtractedGuideline, PickedLogo } from '@/types/brand';
@@ -121,35 +125,333 @@ const LEFT_CARDS: Record<'intel' | 'review' | 'brand' | 'departments' | 'upload'
 };
 
 // Field label + a red "*" when required. `ai` adds the small AI-picked chip.
-const FieldLabel = ({ children, required, ai }: { children: React.ReactNode; required?: boolean; ai?: boolean }) => (
-  <label style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-    {children}
-    {required && <span style={{ color: '#E5484D', fontWeight: 700 }}>*</span>}
-    {ai && <span className="ai-chip">AI</span>}
-  </label>
-);
+// `info` is drawn BESIDE the <label>, never inside it: a button inside a label
+// is "clicked" whenever the label text is clicked, so the help box would pop
+// open every time someone clicked the field name.
+const FieldLabel = ({
+  children,
+  required,
+  ai,
+  htmlFor,
+  info,
+}: {
+  children: React.ReactNode;
+  required?: boolean;
+  ai?: boolean;
+  htmlFor?: string;
+  info?: React.ReactNode;
+}) => {
+  const label = (
+    <label htmlFor={htmlFor} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: info ? 0 : undefined }}>
+      {children}
+      {required && <span style={{ color: '#E5484D', fontWeight: 700 }}>*</span>}
+      {ai && <AiChip />}
+    </label>
+  );
+  if (!info) return label;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
+      {label}
+      {info}
+    </div>
+  );
+};
+
+// Hover text for every "AI" mark on the Review step.
+const AI_CHIP_TIP = 'Filled by AI. AI can make mistakes, so please check this.';
+const AI_BADGE_TIP = 'Some fields were filled by AI. AI can make mistakes, so please check them.';
+
+// A small tag with a dark hover note. Used for the "AI" chip on field labels
+// and the "AI extracted" badge. Own TooltipProvider because the app has no
+// global one. Rendered in a portal: the chip sits inside a field <label>, which
+// is uppercase, so an in-place tooltip would shout in capitals. z-[10002]: the
+// portal is at the end of <body>, behind onboarding's fixed full-screen layer
+// (.auth, z-index 100) unless lifted above it.
+function AiHint({ className, label, tip }: { className: string; label: string; tip: string }) {
+  return (
+    <TooltipProvider delayDuration={500}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className={className} style={{ cursor: 'help' }}>{label}</span>
+        </TooltipTrigger>
+        <TooltipPortal>
+          <TooltipContent side="top" sideOffset={6} collisionPadding={12} className="ob-ai-tip z-[10002]">
+            {tip}
+          </TooltipContent>
+        </TooltipPortal>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+/** The small "AI" chip on a field label. */
+function AiChip() {
+  return <AiHint className="ai-chip" label="AI" tip={AI_CHIP_TIP} />;
+}
+
+// Shown under the tagline in the blue left panel on every onboarding step:
+// everything entered here is what the rest of the product is built on.
+function OnboardingReviewNotice() {
+  return (
+    <div className="ob-notice" role="note">
+      <ShieldAlert className="ob-notice-icon" size={16} aria-hidden="true" />
+      <div>
+        <div className="ob-notice-title">Please review everything carefully</div>
+        <div className="ob-notice-body">
+          These details set up your workspace. Your departments, reports and AI-written
+          content are all built from them.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Review-step fields that can be filled by AI (website scrape at signup, or the
+// company profile document uploaded on step 1).
+type AiField =
+  | 'description' | 'sector' | 'employees' | 'founded' | 'hqCity'
+  | 'fiscalYear' | 'currency' | 'language' | 'exchange';
+
+// Which of the company row's values came from the signup scrape. The DB keeps
+// no record of this, so it is inferred, and we only claim "AI" when sure:
+//  - currency / language have DB defaults (SAR / en), so only a non-default
+//    value can be from the AI; the default could be either.
+//  - a Spark-created company (created_by set) may have had its sector picked
+//    by a person, so it isn't claimed.
+//  - fiscal year is never seeded from the row (see applyCompany).
+function aiFieldsFromCompanyRow(c: Company): AiField[] {
+  const fields: AiField[] = [];
+  if (c.description && c.description.trim()) fields.push('description');
+  if (c.sector_id && !c.created_by) fields.push('sector');
+  if (c.employee_count != null) fields.push('employees');
+  if (c.founded_year != null) fields.push('founded');
+  if (c.headquarter_city) fields.push('hqCity');
+  if (c.reporting_currency && c.reporting_currency !== 'SAR') fields.push('currency');
+  if (c.primary_language && c.primary_language !== 'en') fields.push('language');
+  if (c.listed_exchange) fields.push('exchange');
+  return fields;
+}
+
+// Which fields an uploaded profile document's extraction answered.
+function aiFieldsFromExtraction(d: ExtractedCompanyProfile): AiField[] {
+  const fields: AiField[] = [];
+  if (d.description) fields.push('description');
+  if (d.sector_id) fields.push('sector');
+  if (d.employee_count != null) fields.push('employees');
+  if (d.founded_year != null) fields.push('founded');
+  if (d.headquarter_city) fields.push('hqCity');
+  if (d.fiscal_year_end_month != null) fields.push('fiscalYear');
+  if (d.reporting_currency) fields.push('currency');
+  if (d.primary_language) fields.push('language');
+  if (d.listed_exchange) fields.push('exchange');
+  return fields;
+}
+
+// Above this many words the description box shows a gentle warning. It never
+// blocks Continue — a long description is allowed, just less focused for the AI.
+const DESCRIPTION_LONG_WORDS = 400;
+
+/** Count the words in a piece of text. Empty or spaces-only text is 0 words. */
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
+// The "i" help button next to a Review-step field. Opens on hover, on focus
+// (keyboard) and on click/tap (touch screens have no hover). A click "pins" it
+// open so moving the mouse away doesn't close it; Escape or a click outside
+// closes it. The small close delay lets the mouse travel from the icon into the box.
+// How long the cursor must rest on an "i" before its box opens on hover.
+const HOVER_OPEN_DELAY_MS = 500;
+
+function FieldInfo({
+  title,
+  ariaLabel,
+  align = 'start',
+  children,
+}: {
+  title: string;
+  ariaLabel: string;
+  align?: 'start' | 'center' | 'end';
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const openTimer = useRef<number | undefined>(undefined);
+
+  const cancelClose = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+  };
+  const cancelOpen = () => {
+    if (openTimer.current) window.clearTimeout(openTimer.current);
+  };
+  const openNow = () => {
+    cancelOpen();
+    cancelClose();
+    setOpen(true);
+  };
+  // Hover opens only once the cursor rests on the icon, so sweeping the mouse
+  // across the form doesn't flash boxes open. Click and keyboard focus open at once.
+  const openAfterHover = () => {
+    cancelOpen();
+    cancelClose();
+    openTimer.current = window.setTimeout(() => setOpen(true), HOVER_OPEN_DELAY_MS);
+  };
+  const closeSoon = () => {
+    cancelOpen();
+    if (pinned) return;
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setOpen(false), 150);
+  };
+  const closeNow = () => {
+    cancelOpen();
+    cancelClose();
+    setPinned(false);
+    setOpen(false);
+  };
+  const togglePin = () => {
+    if (pinned) {
+      closeNow();
+      return;
+    }
+    setPinned(true);
+    openNow();
+  };
+
+  useEffect(() => {
+    return () => {
+      cancelOpen();
+      cancelClose();
+    };
+  }, []);
+
+  return (
+    <Popover open={open} onOpenChange={(next) => (next ? openNow() : closeNow())}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="ob-info-btn"
+          aria-label={ariaLabel}
+          onMouseEnter={openAfterHover}
+          onMouseLeave={closeSoon}
+          onFocus={openNow}
+          onBlur={closeSoon}
+          onClick={(e) => {
+            // Radix would toggle on click; we pin instead (see comment above).
+            e.preventDefault();
+            togglePin();
+          }}
+        >
+          <Info size={14} />
+        </button>
+      </PopoverTrigger>
+      {/* z-[10002]: onboarding is a fixed full-screen layer (.auth, z-index 100),
+          and the popover renders at the end of <body>, so the default z-50
+          would sit hidden behind it. Same value the leads popover uses. */}
+      <PopoverContent
+        align={align}
+        side="bottom"
+        sideOffset={6}
+        collisionPadding={12}
+        className="ob-info-pop z-[10002] bg-white border-[#E2E4F0] rounded-[12px] shadow-[0_18px_48px_rgba(26,29,46,.18)] motion-reduce:animate-none"
+        onMouseEnter={openNow}
+        onMouseLeave={closeSoon}
+        // Keep focus in the textarea/icon — hovering must not steal focus.
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
+        <p className="ob-info-title">{title}</p>
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// One short line per field saying what it is, plus the same closing sentence
+// everywhere. Deliberately not field-specific about where each value is used.
+// `align` lines the box up so it stays inside the card: the right-hand tick-box
+// opens leftwards, the middle one centred.
+const HELP_USED_FOR = 'Centriyon uses this to set up your workspace and reports, so please make sure it is correct.';
+
+const FIELD_HELP: Record<string, { title: string; line: string; align?: 'start' | 'center' | 'end' }> = {
+  sector: { title: 'Sector', line: 'The industry your company operates in.' },
+  companyProfile: { title: 'Company profile', line: 'Whether your company is listed or private.' },
+  reportingSector: { title: 'Reporting sector', line: 'The regulatory category your company reports under.' },
+  employees: { title: 'Employees', line: 'The total number of people your company employs.' },
+  founded: { title: 'Founded year', line: 'The year your company was founded.' },
+  hqCity: { title: 'HQ city', line: 'The city where your head office is.' },
+  fiscalYear: { title: 'Fiscal year end', line: 'The month your financial year ends.' },
+  currency: { title: 'Currency', line: 'The currency your financial figures are reported in.' },
+  language: { title: 'Language', line: "Your company's main language." },
+  exchange: { title: 'Exchange', line: 'The stock exchange and ticker your company is listed under.' },
+  shariah: { title: 'Shariah-compliant', line: 'Whether your company follows Shariah principles.' },
+  subsidiaries: { title: 'Has subsidiaries', line: 'Whether your company owns other companies.', align: 'center' },
+  sukuk: { title: 'Has sukuk', line: 'Whether your company has issued sukuk.', align: 'end' },
+};
+
+/** The "i" button for one field, using its entry in FIELD_HELP. */
+function HelpFor({ field }: { field: keyof typeof FIELD_HELP }) {
+  const help = FIELD_HELP[field];
+  return (
+    <FieldInfo title={help.title} ariaLabel={`About ${help.title}`} align={help.align}>
+      <p>{help.line}</p>
+      <p className="ob-info-used">{HELP_USED_FOR}</p>
+    </FieldInfo>
+  );
+}
+
+/** The "i" button for Company description (its own wording and aria label). */
+function DescriptionInfo() {
+  return (
+    <FieldInfo title="Company description" ariaLabel="About the company description">
+      <p>A short overview of what your company does.</p>
+      <p className="ob-info-used">{HELP_USED_FOR}</p>
+    </FieldInfo>
+  );
+}
 
 // Checkbox in its own bordered box (highlights when checked).
-const Checkbox = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) => (
-  <label
+// The bordered box is a <div>; the clickable <label> fills it, and the optional
+// "i" sits beside the label (not inside it — see FieldLabel for why).
+const Checkbox = ({
+  label,
+  checked,
+  onChange,
+  info,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  info?: React.ReactNode;
+}) => (
+  <div
     style={{
-      display: 'flex', alignItems: 'center', gap: 11,
-      padding: '13px 16px', borderRadius: 10,
+      display: 'flex', alignItems: 'center', gap: 6,
+      paddingRight: info ? 10 : 0, borderRadius: 10,
       border: `1.5px solid ${checked ? '#4040C8' : '#E2E4F0'}`,
       background: checked ? '#F4F5FF' : '#fff',
-      cursor: 'pointer', fontSize: 13.5, fontWeight: 600,
-      color: checked ? '#4040C8' : '#1A1D2E',
       transition: 'border-color .15s, background .15s',
     }}
   >
-    <input
-      type="checkbox"
-      checked={checked}
-      onChange={(e) => onChange(e.target.checked)}
-      style={{ width: 17, height: 17, accentColor: '#4040C8', cursor: 'pointer', flexShrink: 0 }}
-    />
-    {label}
-  </label>
+    <label
+      style={{
+        display: 'flex', alignItems: 'center', gap: 11, flex: 1, minWidth: 0,
+        padding: info ? '13px 0 13px 16px' : '13px 16px',
+        cursor: 'pointer', fontSize: 13.5, fontWeight: 600,
+        color: checked ? '#4040C8' : '#1A1D2E',
+      }}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        style={{ width: 17, height: 17, accentColor: '#4040C8', cursor: 'pointer', flexShrink: 0 }}
+      />
+      {label}
+    </label>
+    {info}
+  </div>
 );
 
 export default function OnboardingPage() {
@@ -192,6 +494,15 @@ export default function OnboardingPage() {
 
   // Company details (Review Details step)
   const [description, setDescription] = useState('');
+  const descriptionWords = countWords(description);
+
+  // Which fields the AI actually filled. The "AI" chip shows only on these, and
+  // only while the field still has a value — an empty field marked "AI" made
+  // users ask why the AI didn't pick it up.
+  const [aiFilledFields, setAiFilledFields] = useState<Set<AiField>>(new Set());
+  /** True when the AI filled this field and it is not empty now. */
+  const showAiChip = (field: AiField, value: string): boolean =>
+    aiFilledFields.has(field) && value.trim() !== '';
   const [sectorId, setSectorId] = useState('');               // ESG sector (UUID) — AI-picked, mandatory
   const [companyProfile, setCompanyProfile] = useState('');   // listed/private — mandatory, manual
   const [reportingSector, setReportingSector] = useState(''); // SAR 5-code — mandatory, manual
@@ -260,7 +571,9 @@ export default function OnboardingPage() {
         palette_key: c.brand_colors.palette_key || 'custom',
       });
     }
+    setAiFilledFields((prev) => new Set([...prev, ...aiFieldsFromCompanyRow(c)]));
   };
+
 
   // On entry: load the company. If signup extraction is still running, poll;
   // once ready, route to Review (we have data) or step 1 (no data / URL failed).
@@ -315,6 +628,7 @@ export default function OnboardingPage() {
     if (d.reporting_currency) setReportingCurrency(d.reporting_currency as OnboardingPayload['reporting_currency']);
     if (d.primary_language) setPrimaryLanguage(d.primary_language as OnboardingPayload['primary_language']);
     if (d.listed_exchange) setListedExchange(d.listed_exchange);
+    setAiFilledFields((prev) => new Set([...prev, ...aiFieldsFromExtraction(d)]));
     // website_url is deliberately NOT applied, and sector_name has no field. The
     // Review step has no website input, so taking the document's URL would silently
     // replace the one the user gave at signup — in a value they can neither see nor
@@ -381,7 +695,9 @@ export default function OnboardingPage() {
 
   const onReviewContinue = () => {
     const errs: Record<string, string> = {};
-    if (description.trim().length < 20) errs.description = 'Description must be at least 20 characters.';
+    if (description.trim().length < 20) {
+      errs.description = 'Add a description of at least 20 characters: what the company does and where it operates.';
+    }
     const count = Number(employeeCount);
     if (!employeeCount.trim() || !Number.isFinite(count) || count < 1) {
       errs.employeeCount = 'Number of employees is required (at least 1).';
@@ -434,6 +750,18 @@ export default function OnboardingPage() {
   const stepNumber = { intel: 1, review: 2, brand: 3, departments: 4, upload: 5 }[step];
   const cards = LEFT_CARDS[step];
 
+  // The "AI extracted" badge only when at least one field still shows its AI chip.
+  const anyAiChipShown =
+    showAiChip('description', description) ||
+    showAiChip('sector', sectorId) ||
+    showAiChip('employees', employeeCount) ||
+    showAiChip('founded', foundedYear) ||
+    showAiChip('hqCity', headquarterCity) ||
+    showAiChip('fiscalYear', fiscalYearEndMonth) ||
+    showAiChip('currency', reportingCurrency) ||
+    showAiChip('language', primaryLanguage) ||
+    showAiChip('exchange', listedExchange);
+
   return (
     <div className="auth">
       <div className="auth-card auth-card-wide">
@@ -457,6 +785,7 @@ export default function OnboardingPage() {
                 <div className="auth-sl">{c.s}</div>
               </div>
             ))}
+            <OnboardingReviewNotice />
           </div>
         </div>
 
@@ -476,26 +805,57 @@ export default function OnboardingPage() {
             <>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
                 <h2 style={{ marginBottom: 0 }}>Review Company Details</h2>
-                <span className="ai-badge">AI extracted</span>
+                {anyAiChipShown && <AiHint className="ai-badge" label="AI extracted" tip={AI_BADGE_TIP} />}
               </div>
-              <p>Review the auto-filled details and complete the required fields — then continue.</p>
+              <p>
+                {anyAiChipShown
+                  ? 'Review the auto-filled details and complete the required fields — then continue.'
+                  : 'Fill in your company details and the required fields — then continue.'}
+              </p>
 
               <div className="fl">
-                <FieldLabel required ai>Company description</FieldLabel>
+                <FieldLabel required ai={showAiChip('description', description)} htmlFor="company-description" info={<DescriptionInfo />}>
+                  Company description
+                </FieldLabel>
+                <p className="ob-brand-hint" style={{ marginBottom: 8 }}>
+                  {showAiChip('description', description)
+                    ? 'AI wrote this from your sources. Check the facts and fix anything wrong. '
+                    : 'Describe what the company does. '}
+                  Aim for 4–8 sentences (about 100–200 words).
+                </p>
+                {/* 9 rows fits a typical AI description (~900 characters) without
+                    scrolling; longer text scrolls and the box can be dragged taller.
+                    dir="auto" so Arabic text reads right-to-left. */}
                 <textarea
+                  id="company-description"
                   className={`inp${reviewErrors.description ? ' inp-error' : ''}`}
-                  rows={3}
-                  placeholder="Brief description of your company"
+                  rows={9}
+                  dir="auto"
+                  placeholder="What the company does, its main activities, markets and history"
                   value={description}
                   onChange={(e) => { setDescription(e.target.value); clearReviewError('description'); }}
-                  style={{ resize: 'vertical' }}
+                  style={{ resize: 'vertical', lineHeight: 1.55 }}
                 />
-                {reviewErrors.description && <div className="fl-err">{reviewErrors.description}</div>}
+                <div className="ob-desc-foot">
+                  {reviewErrors.description ? (
+                    <div className="fl-err" style={{ marginTop: 0 }}>{reviewErrors.description}</div>
+                  ) : descriptionWords > DESCRIPTION_LONG_WORDS ? (
+                    <div className="ob-desc-long">
+                      This is long. A focused 100–200 word description gives better AI results.
+                    </div>
+                  ) : null}
+                  <span
+                    className={`ob-char-count${descriptionWords > DESCRIPTION_LONG_WORDS ? ' long' : ''}`}
+                    aria-live="polite"
+                  >
+                    {descriptionWords.toLocaleString()} {descriptionWords === 1 ? 'word' : 'words'}
+                  </span>
+                </div>
               </div>
 
               <div className="ob-review-grid">
                 <div className="fl">
-                  <FieldLabel required ai>Sector</FieldLabel>
+                  <FieldLabel required ai={showAiChip('sector', sectorId)} info={<HelpFor field="sector" />}>Sector</FieldLabel>
                   <select
                     className={`inp sel${reviewErrors.sectorId ? ' inp-error' : ''}`}
                     value={sectorId}
@@ -509,7 +869,7 @@ export default function OnboardingPage() {
                   {reviewErrors.sectorId && <div className="fl-err">{reviewErrors.sectorId}</div>}
                 </div>
                 <div className="fl">
-                  <FieldLabel required>Company profile</FieldLabel>
+                  <FieldLabel required info={<HelpFor field="companyProfile" />}>Company profile</FieldLabel>
                   <select
                     className={`inp sel${reviewErrors.companyProfile ? ' inp-error' : ''}`}
                     value={companyProfile}
@@ -523,7 +883,7 @@ export default function OnboardingPage() {
                   {reviewErrors.companyProfile && <div className="fl-err">{reviewErrors.companyProfile}</div>}
                 </div>
                 <div className="fl">
-                  <FieldLabel required>Reporting sector</FieldLabel>
+                  <FieldLabel required info={<HelpFor field="reportingSector" />}>Reporting sector</FieldLabel>
                   <select
                     className={`inp sel${reviewErrors.reportingSector ? ' inp-error' : ''}`}
                     value={reportingSector}
@@ -537,26 +897,26 @@ export default function OnboardingPage() {
                   {reviewErrors.reportingSector && <div className="fl-err">{reviewErrors.reportingSector}</div>}
                 </div>
                 <div className="fl">
-                  <FieldLabel required ai>Employees</FieldLabel>
+                  <FieldLabel required ai={showAiChip('employees', employeeCount)} info={<HelpFor field="employees" />}>Employees</FieldLabel>
                   <input type="number" min={1} className={`inp${reviewErrors.employeeCount ? ' inp-error' : ''}`} placeholder="e.g. 120" value={employeeCount} onChange={(e) => { setEmployeeCount(e.target.value); clearReviewError('employeeCount'); }} />
                   {reviewErrors.employeeCount && <div className="fl-err">{reviewErrors.employeeCount}</div>}
                 </div>
                 <div className="fl">
-                  <FieldLabel ai>Founded year</FieldLabel>
+                  <FieldLabel ai={showAiChip('founded', foundedYear)} info={<HelpFor field="founded" />}>Founded year</FieldLabel>
                   <input type="number" className="inp" placeholder="e.g. 1995" value={foundedYear} onChange={(e) => setFoundedYear(e.target.value)} />
                 </div>
                 <div className="fl">
-                  <FieldLabel ai>HQ city</FieldLabel>
+                  <FieldLabel ai={showAiChip('hqCity', headquarterCity)} info={<HelpFor field="hqCity" />}>HQ city</FieldLabel>
                   <input className="inp" placeholder="e.g. Riyadh" value={headquarterCity} onChange={(e) => setHeadquarterCity(e.target.value)} />
                 </div>
                 <div className="fl">
-                  <FieldLabel required>Fiscal year</FieldLabel>
+                  <FieldLabel required ai={showAiChip('fiscalYear', fiscalYearEndMonth)} info={<HelpFor field="fiscalYear" />}>Fiscal year end</FieldLabel>
                   <select
                     className={`inp sel${reviewErrors.fiscalYearEndMonth ? ' inp-error' : ''}`}
                     value={fiscalYearEndMonth}
                     onChange={(e) => { setFiscalYearEndMonth(e.target.value); clearReviewError('fiscalYearEndMonth'); }}
                   >
-                    <option value="">Select month</option>
+                    <option value="">Select the month it ends</option>
                     {MONTHS.map((m, i) => (
                       <option key={m} value={i + 1}>{m}</option>
                     ))}
@@ -564,7 +924,7 @@ export default function OnboardingPage() {
                   {reviewErrors.fiscalYearEndMonth && <div className="fl-err">{reviewErrors.fiscalYearEndMonth}</div>}
                 </div>
                 <div className="fl">
-                  <FieldLabel required ai>Currency</FieldLabel>
+                  <FieldLabel required ai={showAiChip('currency', reportingCurrency)} info={<HelpFor field="currency" />}>Currency</FieldLabel>
                   <select className="inp sel" value={reportingCurrency} onChange={(e) => setReportingCurrency(e.target.value as OnboardingPayload['reporting_currency'])}>
                     {CURRENCIES.map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -572,27 +932,35 @@ export default function OnboardingPage() {
                   </select>
                 </div>
                 <div className="fl">
-                  <FieldLabel required ai>Language</FieldLabel>
+                  <FieldLabel required ai={showAiChip('language', primaryLanguage)} info={<HelpFor field="language" />}>Language</FieldLabel>
                   <select className="inp sel" value={primaryLanguage} onChange={(e) => setPrimaryLanguage(e.target.value as OnboardingPayload['primary_language'])}>
                     <option value="en">English</option>
                     <option value="ar">Arabic</option>
                   </select>
                 </div>
                 <div className="fl">
-                  <FieldLabel ai>Exchange</FieldLabel>
+                  <FieldLabel ai={showAiChip('exchange', listedExchange)} info={<HelpFor field="exchange" />}>Exchange</FieldLabel>
                   <input className="inp" placeholder="e.g. Tadawul (1010)" value={listedExchange} onChange={(e) => setListedExchange(e.target.value)} />
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 14 }}>
-                <Checkbox label="Shariah-compliant" checked={isShariah} onChange={setIsShariah} />
-                <Checkbox label="Has subsidiaries" checked={hasSubsidiaries} onChange={setHasSubsidiaries} />
-                <Checkbox label="Has sukuk" checked={hasSukuk} onChange={setHasSukuk} />
+              <div className="ob-check-row">
+                <Checkbox label="Shariah-compliant" checked={isShariah} onChange={setIsShariah} info={<HelpFor field="shariah" />} />
+                <Checkbox label="Has subsidiaries" checked={hasSubsidiaries} onChange={setHasSubsidiaries} info={<HelpFor field="subsidiaries" />} />
+                <Checkbox label="Has sukuk" checked={hasSukuk} onChange={setHasSukuk} info={<HelpFor field="sukuk" />} />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 18 }}>
-                <button type="button" className="btn bs" onClick={() => setStep('intel')}>← Back</button>
-                <button type="button" className="btn bp" onClick={onReviewContinue}>Looks good, Continue →</button>
+              <div className="ob-review-foot">
+                <button type="button" className="btn bs ob-foot-back" onClick={() => setStep('intel')}>← Back</button>
+                {/* Only when the AI actually filled something on screen — a
+                    warning about AI on hand-typed details would be noise. */}
+                {anyAiChipShown && (
+                  <span className="ob-ai-note">
+                    <Sparkles size={12} aria-hidden="true" />
+                    AI can make mistakes. Please check the details before you continue.
+                  </span>
+                )}
+                <button type="button" className="btn bp ob-foot-next" onClick={onReviewContinue}>Looks good, Continue →</button>
               </div>
             </>
           )}

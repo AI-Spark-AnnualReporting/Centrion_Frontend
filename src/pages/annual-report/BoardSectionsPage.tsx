@@ -13,6 +13,7 @@ import type { BoardCounts, BoardOutlineSection } from '@/types/board';
 import { errorMessage, isBoardExcluded, outlinePayload, REQ_TEXT } from './board-helpers';
 import { BoardStepShell, StepActions } from './board-shell';
 import { useBoardReport } from './useBoardReport';
+import { useRememberBoardStep } from './board-resume';
 import { useFitFrame } from './useFitFrame';
 import {
   ACCENT,
@@ -40,6 +41,7 @@ const GRIP = (
 
 export default function BoardSectionsPage() {
   const { reportId = '' } = useParams<{ reportId: string }>();
+  useRememberBoardStep(reportId, 'sections');
   const navigate = useNavigate();
   const { locked, period, error: reportError } = useBoardReport(reportId);
 

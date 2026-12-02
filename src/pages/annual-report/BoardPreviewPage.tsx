@@ -35,6 +35,7 @@ import {
 } from './board-helpers';
 import { BoardStepShell, StepActions } from './board-shell';
 import { useBoardReport } from './useBoardReport';
+import { useRememberBoardStep } from './board-resume';
 import { useBoardCover } from './useBoardCover';
 import { useFitFrame } from './useFitFrame';
 import { BoardRefinePanel } from './BoardRefinePanel';
@@ -80,6 +81,7 @@ const STATUS_META: Record<string, { label: string; color: string; bg: string }> 
 
 export default function BoardPreviewPage() {
   const { reportId = '' } = useParams<{ reportId: string }>();
+  useRememberBoardStep(reportId, 'preview');
   const navigate = useNavigate();
   const { locked, period, error: reportError } = useBoardReport(reportId);
 

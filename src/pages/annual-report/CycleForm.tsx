@@ -3,8 +3,9 @@ import { sarCycles, adminConsole, companies } from '@/lib/api';
 import { useLicenseRoom } from '@/components/license/useLicenseRoom';
 import { LimitHint } from '@/components/license/LimitHint';
 import { useAuth } from '@/context/AuthContext';
+import { toast } from '@/hooks/use-toast';
 import { YearPicker } from '@/components/shared/YearPicker';
-import { getYearRange, isYearInRange } from '@/lib/yearRange';
+import { validateCycleForm, type CycleField, type CycleFormErrors } from '@/lib/cycleFormValidation';
 import { formatFiscalPeriod, getFiscalPeriod } from '@/lib/fiscalPeriod';
 import type { ContentLanguage, CreateCyclePayload, Cycle } from '@/types/cycles';
 import type { AdminUserRow } from '@/types/admin';
@@ -18,6 +19,82 @@ const WORKFLOW_STEPS = [
   'Departments answer AI-generated questions — each department submits their narrative',
   'PM reviews & generates the final report',
 ];
+
+const FIELD_ORDER: CycleField[] = ['name', 'fiscalYear', 'projectManager', 'deadline'];
+
+/** Label shown in the summary list, and the id of the input it jumps to. */
+const FIELD_INFO: Record<CycleField, { label: string; inputId: string }> = {
+  name: { label: 'Cycle Name', inputId: 'cycle-name' },
+  fiscalYear: { label: 'Fiscal Year', inputId: 'cycle-fiscal-year' },
+  projectManager: { label: 'Project Manager', inputId: 'cycle-project-manager' },
+  deadline: { label: 'Submission Deadline', inputId: 'cycle-deadline' },
+};
+
+/** id of the message under a field, used by aria-describedby. */
+function errorIdFor(field: CycleField): string {
+  return `${FIELD_INFO[field].inputId}-error`;
+}
+
+/** Small red message with an icon, shown right under a wrong field. */
+function FieldError({ field, message }: { field: CycleField; message?: string }) {
+  if (!message) return null;
+  return (
+    <div id={errorIdFor(field)} className="cf-field-err">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <circle cx="6" cy="6" r="5.25" stroke="currentColor" strokeWidth="1.3" />
+        <path d="M6 3.4v3.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <circle cx="6" cy="8.6" r=".8" fill="currentColor" />
+      </svg>
+      <span>{message}</span>
+    </div>
+  );
+}
+
+/** Puts the cursor in a field and scrolls it into view. */
+function focusField(field: CycleField) {
+  const el = document.getElementById(FIELD_INFO[field].inputId);
+  if (!el) return;
+  el.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  el.focus({ preventScroll: true });
+}
+
+/** The fields that are wrong right now, in on-screen order. */
+function getWrongFields(errors: CycleFormErrors): CycleField[] {
+  return FIELD_ORDER.filter((f) => errors[f]);
+}
+
+/** Body of the error toast: one line per wrong field, field name in bold. */
+function ToastErrorList({ errors }: { errors: CycleFormErrors }) {
+  return (
+    <ul className="mt-1.5 flex flex-col gap-1.5" data-testid="cycle-error-toast-list">
+      {getWrongFields(errors).map((f) => (
+        <li key={f} className="flex gap-2 text-[12px] leading-snug text-[#4B5068]">
+          <span aria-hidden="true" className="mt-[6px] h-[5px] w-[5px] shrink-0 rounded-full bg-[#E5484D]" />
+          <span>
+            <span className="font-semibold text-[#1A1D2E]">{FIELD_INFO[f].label}:</span> {errors[f]}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How long the error toasts stay up: twice the app's normal 5 s, time to read a list. */
+const ERROR_TOAST_MS = 10000;
+
+/** One fixed id, so a second click replaces the toast instead of stacking another. */
+const ERROR_TOAST_ID = 'cycle-form-errors';
+
+/** Title, list and style of the "Fix N things" toast. */
+function buildFieldErrorToast(errors: CycleFormErrors) {
+  const count = getWrongFields(errors).length;
+  return {
+    variant: 'destructive' as const,
+    duration: ERROR_TOAST_MS,
+    title: `Fix ${count} ${count === 1 ? 'thing' : 'things'} to create this cycle`,
+    description: <ToastErrorList errors={errors} />,
+  };
+}
 
 function GroupHeading({ children }: { children: React.ReactNode }) {
   return (
@@ -68,7 +145,12 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
   const [busy, setBusy] = useState(false);
   // License: every new cycle counts as one annual report.
   const annualRoom = useLicenseRoom('annual', 'Annual Reports');
-  const [err, setErr] = useState('');
+  // Field errors stay hidden until the first Create click, then update live as
+  // each field is fixed.
+  const [showErrors, setShowErrors] = useState(false);
+  // The open "Fix N things" toast, so it can be updated or closed as fields are
+  // fixed. null once it is closed (timed out, X clicked, or everything fixed).
+  const errorToast = useRef<ReturnType<typeof toast> | null>(null);
 
   // YYYY-MM-DD in local time — used as the deadline input's `min` so past dates can't be picked
   const today = new Date().toLocaleDateString('en-CA');
@@ -106,14 +188,35 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
   // The fiscal period of the picked year, e.g. 1 Jul 2024 – 30 Jun 2025.
   const fiscalPeriod = fiscalYear !== null ? getFiscalPeriod(fiscalYear, yearEndMonth) : null;
 
-  // First empty required field, if any — drives the on-click validation message
-  // so the button always does something instead of silently staying disabled.
-  const missingField = (): string | null => {
-    if (name.trim().length < 3) return 'Cycle Name (min 3 characters)';
-    if (fiscalYear === null) return 'Fiscal Year';
-    if (projectManagerId === '') return 'Project Manager';
-    if (submissionDeadline === '') return 'Submission Deadline';
-    return null;
+  // Every problem at once (not just the first), so one click shows the full list.
+  const allErrors = validateCycleForm({ name, fiscalYear, projectManagerId, submissionDeadline }, today);
+  const errors: CycleFormErrors = showErrors ? allErrors : {};
+  // A string version of the errors, so the effect below runs only when they change.
+  const errorsKey = JSON.stringify(allErrors);
+
+  // Keep the open error toast in step with the form: fewer lines as fields are
+  // fixed, and gone once nothing is wrong. Does nothing if the toast is closed.
+  useEffect(() => {
+    const open = errorToast.current;
+    if (!open) return;
+    const current: CycleFormErrors = JSON.parse(errorsKey);
+    if (getWrongFields(current).length === 0) {
+      open.dismiss();
+      errorToast.current = null;
+      return;
+    }
+    open.update({ id: open.id, ...buildFieldErrorToast(current) });
+  }, [errorsKey]);
+
+  /** Shows (or replaces) the "Fix N things" toast for the given errors. */
+  const showFieldErrorToast = (current: CycleFormErrors) => {
+    errorToast.current = toast({
+      id: ERROR_TOAST_ID,
+      ...buildFieldErrorToast(current),
+      onOpenChange: (isOpen) => {
+        if (!isOpen) errorToast.current = null;
+      },
+    });
   };
 
   const reset = () => {
@@ -122,26 +225,18 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
     setContentLanguage('english');
     setProjectManagerId('');
     setSubmissionDeadline('');
+    setShowErrors(false);
   };
 
   const submit = async () => {
     if (busy) return;
-    const missing = missingField();
-    if (missing || fiscalYear === null) {
-      setErr(`${missing ?? 'Fiscal Year'} is required.`);
+    const wrongFields = getWrongFields(allErrors);
+    if (wrongFields.length > 0 || fiscalYear === null) {
+      setShowErrors(true);
+      showFieldErrorToast(allErrors);
+      if (wrongFields.length > 0) focusField(wrongFields[0]);
       return;
     }
-    // The picker only offers this year ± 10, so this is a safety net only.
-    if (!isYearInRange(fiscalYear)) {
-      const years = getYearRange();
-      setErr(`Fiscal Year must be between ${years[0]} and ${years[years.length - 1]}.`);
-      return;
-    }
-    if (submissionDeadline < today) {
-      setErr('Submission Deadline must be today or later.');
-      return;
-    }
-    setErr('');
     setBusy(true);
     try {
       // Falls back to a December year-end if the company couldn't be loaded.
@@ -159,7 +254,13 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
       reset();
       onCreated(cycle);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Failed to create cycle.');
+      toast({
+        id: ERROR_TOAST_ID,
+        variant: 'destructive',
+        duration: ERROR_TOAST_MS,
+        title: "Couldn't create the cycle",
+        description: e instanceof Error && e.message ? e.message : 'Something went wrong on our side. Please try again.',
+      });
     } finally {
       setBusy(false);
     }
@@ -209,7 +310,7 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
       </div>
 
       {open && (
-        <div style={{ padding: '18px 20px' }}>
+        <div className="cf-form" style={{ padding: '18px 20px' }}>
           {/* Workflow explainer */}
           <div
             style={{
@@ -232,15 +333,31 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
           <GroupHeading>Cycle Information</GroupHeading>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1.2fr', gap: 12, marginBottom: 18 }}>
             <div className="fl" style={{ marginBottom: 0 }}>
-              <label className="fl-label">Cycle Name *</label>
-              <input className="inp" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. FY2025 Annual Report" />
+              <label className="fl-label" htmlFor="cycle-name">Cycle Name *</label>
+              <input
+                id="cycle-name"
+                className={errors.name ? 'inp inp-error' : 'inp'}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. FY2025 Annual Report"
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? errorIdFor('name') : undefined}
+              />
+              <FieldError field="name" message={errors.name} />
             </div>
             <div className="fl" style={{ marginBottom: 0 }}>
               <label className="fl-label" htmlFor="cycle-fiscal-year">Fiscal Year *</label>
-              <YearPicker id="cycle-fiscal-year" value={fiscalYear} onChange={setFiscalYear} />
+              <YearPicker
+                id="cycle-fiscal-year"
+                value={fiscalYear}
+                onChange={setFiscalYear}
+                invalid={Boolean(errors.fiscalYear)}
+                describedBy={errors.fiscalYear ? errorIdFor('fiscalYear') : undefined}
+              />
+              <FieldError field="fiscalYear" message={errors.fiscalYear} />
               {/* Shows what the picked year means for THIS company's fiscal calendar.
                   Waits for the company so it never flashes a wrong (December) period. */}
-              {fiscalPeriod && yearEndMonth !== undefined && (
+              {!errors.fiscalYear && fiscalPeriod && yearEndMonth !== undefined && (
                 <div style={{ fontSize: 11, color: '#5A6080', marginTop: 6 }}>
                   Covers {formatFiscalPeriod(fiscalPeriod)}
                 </div>
@@ -260,8 +377,15 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
           <GroupHeading>Project Manager &amp; Deadline</GroupHeading>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12, marginBottom: 18 }}>
             <div className="fl" style={{ marginBottom: 0 }}>
-              <label className="fl-label">Project Manager *</label>
-              <select className="inp sel" value={projectManagerId} onChange={(e) => setProjectManagerId(e.target.value)}>
+              <label className="fl-label" htmlFor="cycle-project-manager">Project Manager *</label>
+              <select
+                id="cycle-project-manager"
+                className={errors.projectManager ? 'inp sel inp-error' : 'inp sel'}
+                value={projectManagerId}
+                onChange={(e) => setProjectManagerId(e.target.value)}
+                aria-invalid={errors.projectManager ? true : undefined}
+                aria-describedby={errors.projectManager ? errorIdFor('projectManager') : undefined}
+              >
                 <option value="">Select a Project Manager</option>
                 {isSpark && user?.user_id && (
                   <option value={user.user_id}>{user.full_name} (you)</option>
@@ -273,11 +397,15 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
                   );
                 })}
               </select>
+              <FieldError field="projectManager" message={errors.projectManager} />
             </div>
             <div className="fl" style={{ marginBottom: 0 }}>
-              <label className="fl-label">Submission Deadline *</label>
+              <label className="fl-label" htmlFor="cycle-deadline">Submission Deadline *</label>
               <input
-                className="inp"
+                id="cycle-deadline"
+                className={errors.deadline ? 'inp inp-error' : 'inp'}
+                aria-invalid={errors.deadline ? true : undefined}
+                aria-describedby={errors.deadline ? errorIdFor('deadline') : undefined}
                 type="date"
                 min={today}
                 value={submissionDeadline}
@@ -295,6 +423,7 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
                   if (!e.target.value) setSubmissionDeadline('');
                 }}
               />
+              <FieldError field="deadline" message={errors.deadline} />
             </div>
           </div>
 
@@ -302,7 +431,6 @@ export default function CycleForm({ onCreated }: { onCreated: (cycle: Cycle) => 
               subsidiaries, sukuk) are set once at onboarding and the cycle
               inherits them from the company — no longer collected here. */}
 
-          {err && <div role="alert" style={{ fontSize: 12, color: '#DC2626', marginTop: 12 }}>{err}</div>}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginTop: 18 }}>
             <LimitHint room={annualRoom} />
