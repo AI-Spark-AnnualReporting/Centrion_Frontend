@@ -37,6 +37,7 @@ import {
 import BoardProfileCards from './BoardProfileCards';
 import { BoardStepShell } from './board-shell';
 import { useBoardReport } from './useBoardReport';
+import { useRememberBoardStep } from './board-resume';
 import { useBoardCover } from './useBoardCover';
 import { useFitFrame } from './useFitFrame';
 import { ACCENT, AMBER, BORDER_SOFT, FAINT, GREEN, INK, MUTED, Notice } from './board-ui';
@@ -56,6 +57,7 @@ const STATUS_LABEL: Record<string, { label: string; color: string }> = {
 
 export default function BoardReportPage() {
   const { reportId = '' } = useParams<{ reportId: string }>();
+  useRememberBoardStep(reportId, 'report');
   const navigate = useNavigate();
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;

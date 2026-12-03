@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Spinner } from '@/components/shared/Spinner';
+import { YearPicker } from '@/components/shared/YearPicker';
+import { getFiscalPeriod } from '@/lib/fiscalPeriod';
 import { useNavigate, useParams } from 'react-router-dom';
 import { sarCycles, sarUsers, adminConsole, companies, ApiError } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -37,6 +39,7 @@ import {
   ProgressBar,
   SectionLayerBadge,
   SectionModeBadge,
+  SectionModeLegend,
   SectionStatusBadge,
   SessionStatusBadge,
   formatCycleDate,
@@ -48,6 +51,17 @@ const PRIMARY = '#4040C8';
 
 // type=date wants YYYY-MM-DD; cycle dates may carry a time component.
 const toDateInput = (s?: string | null) => (s ? s.slice(0, 10) : '');
+
+/** The company's fiscal year-end month (1-12), or null if it can't be loaded. */
+async function getCompanyYearEndMonth(): Promise<number | null> {
+  try {
+    const company = await companies.getMyCompany();
+    return company?.fiscal_year_end_month ?? null;
+  } catch {
+    // getFiscalPeriod falls back to a December year-end.
+    return null;
+  }
+}
 
 // ── Edit Cycle modal ────────────────────────────────────────────────────────
 function EditCycleModal({
@@ -62,21 +76,22 @@ function EditCycleModal({
   // Prefill defensively — the GET response may use either the new SAR field
   // names (cycle_name/start_date/sector/is_shariah) or the older ones.
   const [name, setName] = useState(cycle.cycle_name ?? cycle.name ?? '');
-  const [fiscalYear, setFiscalYear] = useState(String(cycle.fiscal_year));
+  // The year saved on the cycle right now — used to spot a real change.
+  const savedFiscalYear = cycle.fiscal_year ?? null;
+  const [fiscalYear, setFiscalYear] = useState<number | null>(savedFiscalYear);
+  const fiscalYearChanged = fiscalYear !== null && fiscalYear !== savedFiscalYear;
   // Project Manager isn't editable here — keep the cycle's current PM and send
   // it back unchanged so the PUT doesn't drop it.
   const projectManagerId = cycle.project_manager_id;
-  const [startDate, setStartDate] = useState(toDateInput(cycle.start_date ?? cycle.cycle_start_date));
-  const [endDate, setEndDate] = useState(toDateInput(cycle.end_date ?? cycle.cycle_end_date));
+  // Cycle start/end dates are no longer edited here: they hold the fiscal period
+  // of the cycle's year and are only rewritten when that year changes (below).
   const [submissionDeadline, setSubmissionDeadline] = useState(toDateInput(cycle.submission_deadline));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   const canSubmit =
     name.trim().length >= 3 &&
-    fiscalYear.trim() !== '' &&
-    startDate !== '' &&
-    endDate !== '' &&
+    fiscalYear !== null &&
     submissionDeadline !== '';
 
   const submit = async () => {
@@ -86,12 +101,18 @@ function EditCycleModal({
     try {
       const payload: Partial<CreateCyclePayload> = {
         cycle_name: name.trim(),
-        fiscal_year: parseInt(fiscalYear, 10),
         project_manager_id: projectManagerId,
-        start_date: startDate,
-        end_date: endDate,
         submission_deadline: submissionDeadline,
       };
+      // Only send the year when it really changed, so a normal edit never touches it.
+      // The stored start/end dates follow the year, so they move with it.
+      if (fiscalYearChanged && fiscalYear !== null) {
+        const yearEndMonth = await getCompanyYearEndMonth();
+        const period = getFiscalPeriod(fiscalYear, yearEndMonth);
+        payload.fiscal_year = fiscalYear;
+        payload.start_date = period.startDate;
+        payload.end_date = period.endDate;
+      }
       await sarCycles.update(cycle.id, payload);
       onSaved();
     } catch (e) {
@@ -115,20 +136,17 @@ function EditCycleModal({
             <input className="inp" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="fl" style={{ margin: 0 }}>
-            <label className="fl-label">Fiscal Year *</label>
-            <input className="inp" type="number" value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} />
+            <label className="fl-label" htmlFor="edit-cycle-fiscal-year">Fiscal Year *</label>
+            <YearPicker id="edit-cycle-fiscal-year" value={fiscalYear} onChange={setFiscalYear} />
+            {/* Changing the year does not rewrite what was already made for the
+                cycle (questions, briefs), so say so before the admin saves. */}
+            {fiscalYearChanged && (
+              <div role="status" style={{ fontSize: 11, color: '#B45309', marginTop: 6, lineHeight: 1.5 }}>
+                Questions and briefs already written stay anchored to FY{savedFiscalYear}. Only new ones will use FY{fiscalYear}.
+              </div>
+            )}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div className="fl" style={{ margin: 0 }}>
-              <label className="fl-label">Start Date *</label>
-              <input className="inp" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            </div>
-            <div className="fl" style={{ margin: 0 }}>
-              <label className="fl-label">End Date *</label>
-              <input className="inp" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-            </div>
-          </div>
           <div className="fl" style={{ margin: 0 }}>
             <label className="fl-label">Submission Deadline *</label>
             <input className="inp" type="date" value={submissionDeadline} onChange={(e) => setSubmissionDeadline(e.target.value)} />
@@ -521,11 +539,16 @@ export default function CycleDetailPage() {
   }, [user?.company_id, outlineReload]);
 
   const isDraft = overview?.cycle.status === 'draft';
+  // Departments can be added to a draft cycle, and to an active one until the PM
+  // clicks Start Building in the Annual Reporting app (sections_locked). The
+  // backend enforces the same rule; this only decides what the page shows.
+  const canAddDepartments =
+    isDraft || (overview?.cycle.status === 'active' && !overview?.cycle.sections_locked);
 
   // Load the department + user lists (and hydrate any saved assignments) once we
-  // know the cycle is a draft an admin can manage.
+  // know the cycle still takes departments and an admin can manage it.
   useEffect(() => {
-    if (!isDraft || !canManage) return;
+    if (!canAddDepartments || !canManage) return;
     adminConsole
       .listDepartments()
       .then((res) => {
@@ -560,7 +583,7 @@ export default function CycleDetailPage() {
       })),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDraft, canManage, cycleId]);
+  }, [canAddDepartments, canManage, cycleId]);
 
   // A new row starts on the department's real lead when it has one, otherwise on
   // "you". Only Spark's screen and request read `lead`; other roles ignore it.
@@ -606,10 +629,9 @@ export default function CycleDetailPage() {
   // Every added department must have an HR Lead before the cycle can be submitted.
   // Shared with the section so the gate and the warning badge can't disagree.
   // And an outline must be picked: a cycle can't start without knowing its sections.
-  const canSubmit =
-    chosenSource !== null &&
-    assigned.length > 0 &&
-    everyDepartmentHasLead(assigned, allDepartments, selfLeadName);
+  const canSaveDepartments =
+    assigned.length > 0 && everyDepartmentHasLead(assigned, allDepartments, selfLeadName);
+  const canSubmit = chosenSource !== null && canSaveDepartments;
 
   // The Cycle setup panel's steps scroll to the card where each one is done, and
   // flash it briefly so the eye lands on it.
@@ -640,11 +662,18 @@ export default function CycleDetailPage() {
         replace: true,
       });
       const removed = res?.assignments_removed ?? 0;
-      setSubmitMsg(
-        removed > 0
-          ? `Departments saved: ${removed} removed. The project manager can now kick off the cycle.`
-          : 'Departments assigned. The project manager can now kick off the cycle.',
-      );
+      // After kickoff a new department waits for the PM to generate its questions.
+      if (!isDraft) {
+        setSubmitMsg(
+          'Departments saved. The project manager can now generate questions for any new department.',
+        );
+      } else if (removed > 0) {
+        setSubmitMsg(
+          `Departments saved: ${removed} removed. The project manager can now kick off the cycle.`,
+        );
+      } else {
+        setSubmitMsg('Departments assigned. The project manager can now kick off the cycle.');
+      }
       await fetchOverview();
     } catch (e) {
       // ApiError.message already carries the backend's `detail` (or a
@@ -752,8 +781,10 @@ export default function CycleDetailPage() {
       <div className={showSetup ? 'cycle-setup-layout' : undefined}>
       <div style={{ minWidth: 0 }}>
 
-      {/* Draft → assign departments sits right under the header, above the stats */}
-      {cycle.status === 'draft' && canManage && (
+      {/* Assign departments sits right under the header, above the stats. On a
+          draft cycle Submit lives in the setup panel; after kickoff (until the PM
+          starts building) a Save button sits under the card instead. */}
+      {canAddDepartments && canManage && (
         <div id="cycle-setup-departments" style={{ marginBottom: 16 }}>
           <AssignDepartmentsSection
             allDepartments={allDepartments}
@@ -766,6 +797,26 @@ export default function CycleDetailPage() {
             onLeadChange={changeDepartmentLead}
             departmentSuggestions={departmentSuggestions}
           />
+          {!isDraft && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
+              <button
+                className="btn bp"
+                type="button"
+                onClick={handleSubmitCycle}
+                disabled={submitting || !canSaveDepartments}
+              >
+                {submitting ? 'Saving…' : 'Save departments'}
+              </button>
+              {submitErr || submitMsg ? (
+                <span
+                  role={submitErr ? 'alert' : 'status'}
+                  style={{ fontSize: 12, fontWeight: 600, color: submitErr ? '#B33A3E' : '#16A34A' }}
+                >
+                  {submitErr || submitMsg}
+                </span>
+              ) : null}
+            </div>
+          )}
         </div>
       )}
 
@@ -907,6 +958,8 @@ export default function CycleDetailPage() {
                 </button>
               ))}
             </div>
+
+            <SectionModeLegend />
 
             {chosenSource === 'previous' ? (
               <PreviousOutline

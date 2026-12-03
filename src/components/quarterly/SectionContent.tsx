@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ProducedSection } from '@/types/quarterly';
 import type { DocumentBankResponse } from '@/types/report';
-import { documents } from '@/lib/api';
+import { documents, getAuthToken } from '@/lib/api';
 import { readNarrativeEnvelope } from '@/lib/sectionEnvelope';
 import { asStringArray, fullKey, isDataImage } from '@/components/quarterly/sectionState';
 // One shared rule for reading a figure's units, also used by the extraction screen
@@ -163,6 +163,26 @@ function NoData() {
   );
 }
 
+// Every attached-PDF section looks its file up in the company's document list.
+// A report with several attachments asked for that same (large) list once per
+// section; they now share one request, reused for 30 s — short, because the
+// list carries signed download links that expire (QA audit QR-05).
+const DOCUMENTS_FRESH_FOR_MS = 30_000;
+const documentsCache = new Map<string, { request: Promise<DocumentBankResponse>; storedAt: number }>();
+
+/** The company's document list, shared by every attached-PDF section. */
+function loadCompanyDocuments(companyId: string): Promise<DocumentBankResponse> {
+  const key = `${getAuthToken() ?? ''}|${companyId}`;
+  const hit = documentsCache.get(key);
+  if (hit && Date.now() - hit.storedAt < DOCUMENTS_FRESH_FOR_MS) return hit.request;
+  const request = documents.byReport<DocumentBankResponse>(companyId);
+  documentsCache.set(key, { request, storedAt: Date.now() });
+  request.catch(() => {
+    if (documentsCache.get(key)?.request === request) documentsCache.delete(key);
+  });
+  return request;
+}
+
 // Attach-mode content — a PDF embedded verbatim, identified only by
 // document_id. Looks up its filename + signed download_url once on mount
 // (documents.byReport is the same proven source the Document Bank reads
@@ -178,8 +198,7 @@ function AttachedPdf({ documentId, companyId }: { documentId: string; companyId?
     let cancelled = false;
     setLoading(true);
     setError(null);
-    documents
-      .byReport<DocumentBankResponse>(companyId)
+    loadCompanyDocuments(companyId)
       .then((res) => {
         if (cancelled) return;
         const found = res.reports.flatMap((r) => r.documents).find((d) => d.id === documentId);
@@ -510,6 +529,7 @@ function TableBlock({ table, showTitle }: { table: NormTable; showTitle: boolean
           currentLabel={table.currentLabel}
           matrixColumns={table.matrixColumns}
           currency={units?.currency}
+          scale={units?.scale}
         />
       ) : (
         <GenericTable rows={rows} columns={table.columns} />
@@ -555,6 +575,7 @@ function FinancialTable({
   currentLabel,
   matrixColumns,
   currency,
+  scale,
 }: {
   rows: LooseRow[];
   comparePeriods?: ComparePeriod[];
@@ -563,6 +584,8 @@ function FinancialTable({
   // Set only for a grid whose cells agree on one currency — the caption above the
   // table then states it, and each cell drops it.
   currency?: string;
+  // The caption's scale letter: only cells in exactly that unit drop it.
+  scale?: string;
 }) {
   // A grid wins over a comparison: eight categories times two periods is not a table
   // anyone can read, and a section printed as a grid is not comparing.
@@ -650,7 +673,7 @@ function FinancialTable({
                     ...cellPad, textAlign: 'right', fontFamily: MONO, color: BRAND,
                     fontWeight: isTotal ? 700 : 400, borderTop: topBorder,
                   }}>
-                    {gridValue(cellFor(r, c.key), currency)}
+                    {gridValue(cellFor(r, c.key), currency, scale)}
                   </td>
                 ))}
               {hasCompare
@@ -664,7 +687,7 @@ function FinancialTable({
                         {stringifyCell(c ? c.prior_display : null) || '—'}
                       </td>,
                       <td key={`c-${p.key}`} style={{ ...cellPad, textAlign: 'right', borderTop: topBorder }}>
-                        <ChangeCell value={c ? c.change_pct : null} dir={c ? c.change_direction : null} />
+                        <ChangeCell value={c ? c.change_pct : null} dir={c ? c.change_direction : null} unit={c ? c.change_unit : null} />
                       </td>,
                     ];
                   })
@@ -678,7 +701,7 @@ function FinancialTable({
                     ) : null,
                     showChange ? (
                       <td key="change" style={{ ...cellPad, textAlign: 'right', borderTop: topBorder }}>
-                        <ChangeCell value={cell(r, 'change_pct', 'change')} dir={cell(r, 'change_direction', 'direction')} />
+                        <ChangeCell value={cell(r, 'change_pct', 'change')} dir={cell(r, 'change_direction', 'direction')} unit={cell(r, 'change_unit')} />
                       </td>
                     ) : null,
                   ]}
@@ -801,14 +824,15 @@ function GenericTable({ rows: given, columns }: { rows: LooseRow[]; columns?: st
   );
 }
 
-function ChangeCell({ value, dir }: { value: unknown; dir: unknown }) {
+function ChangeCell({ value, dir, unit }: { value: unknown; dir: unknown; unit?: unknown }) {
   const pct = typeof value === 'number' ? value : typeof value === 'string' ? parseFloat(value) : null;
   if (pct == null || Number.isNaN(pct)) return <span style={{ color: MUTED }}>—</span>;
   const color = dir === 'up' ? GREEN : dir === 'down' ? RED : MUTED;
   const arrow = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '';
   return (
     <span style={{ color, fontFamily: MONO, fontWeight: 600 }}>
-      {arrow} {Math.abs(pct).toFixed(1)}%
+      {/* A rate row changes in percentage points ("pp"), not a % of a %. */}
+      {arrow} {Math.abs(pct).toFixed(1)}{unit === 'pp' ? ' pp' : '%'}
     </span>
   );
 }

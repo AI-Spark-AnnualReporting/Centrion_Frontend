@@ -75,7 +75,7 @@ async function renderWizard() {
 }
 
 const description = () =>
-  screen.getByPlaceholderText(/Brief description of your company/i) as HTMLTextAreaElement;
+  screen.getByPlaceholderText(/What the company does, its main activities/i) as HTMLTextAreaElement;
 
 const backToStepOne = () => fireEvent.click(screen.getByRole("button", { name: /Back/i }));
 
@@ -109,7 +109,7 @@ describe("re-uploading a profile document from step 1", () => {
 
     await renderWizard();
     backToStepOne();
-    await screen.findByText(/Set Up Your Workspace|couldn't read your website/i);
+    await screen.findAllByText(/Set Up Your Workspace|couldn't read your website/i);
     await uploadAndAnalyse();
 
     await waitFor(() => expect(description().value).toMatch(/newly described/));

@@ -21,9 +21,10 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Spinner } from '@/components/shared/Spinner';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import {
-  EMPTY_LIMITS, ModulesCard, UsersCard,
+  EMPTY_LIMITS, ModulesCard, UsersCard, usersSummary,
 } from '@/components/subscriptions/PlanFields';
 import { sparkLicenses } from '@/lib/api';
+import { copyTextToClipboard } from '@/lib/copyText';
 import type { GeneratedLicense, LicensableModule, SparkLicenseRow } from '@/types/license';
 import type { PlanLimits } from '@/types/subscription';
 
@@ -213,7 +214,7 @@ function KeyEditor({ row }: { row: KeyRow }) {
   const endOk = endsAt >= earliestEnd;
   const usersOk = !floor || form.max_users >= floor.max_users;
   const ready = clientIdOk && endOk && usersOk && form.modules.length > 0;
-  const changes = describeChanges(mode, form, current, endsAt, currentEnd, catalogue);
+  const changes = describeChanges(mode, form, current, startsAt, endsAt, currentEnd, catalogue);
 
   const makeKey = async () => {
     setSaving(true);
@@ -382,12 +383,11 @@ function ReviewChanges({ mode, company, changes, error, saving, onBack, onConfir
 function KeyReady({ company, made, onDone }: { company: string; made: GeneratedLicense; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(made.license_key);
-      setCopied(true);
-    } catch {
-      // Clipboard blocked (e.g. not https): the key can still be selected in the box.
-    }
+    const ok = await copyTextToClipboard(made.license_key);
+    // If copy is blocked, the key can still be selected in the box.
+    if (!ok) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
   if (made.activated) {
     return (

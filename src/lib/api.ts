@@ -1110,6 +1110,24 @@ export const companies = {
       query: filters,
     }),
 
+  // Every question as a Word file (built on the server). Authed and binary, so
+  // not request() — same pattern as complianceValidation.certificatePdf.
+  exportQuestions: async (companyId: string): Promise<{ blob: Blob; filename: string | null }> => {
+    const full = `${API_BASE_URL}/api/v1/companies/${encodeURIComponent(companyId)}/questions/export`;
+    const headers: Record<string, string> = { ...defaultRequestHeaders() };
+    const token = getAuthToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const res = await fetch(full, { headers });
+    checkAiCreditsHeader(res);
+    if (res.status === 401) handleUnauthorized();
+    if (!res.ok) {
+      const parsed: unknown = await res.json().catch(() => null);
+      throw new ApiError(res.status, res.statusText, parsed, full);
+    }
+    return { blob: await res.blob(), filename: attachmentFilename(res) };
+  },
+
   // Onboarding-time: kick off BACKGROUND tone/theme/outline extraction from the
   // uploaded report documents. `docTypes` is parallel to `files` (annual / esg /
   // financial / other) and drives the source rules. Returns { status }. Non-fatal.
@@ -1927,6 +1945,9 @@ export interface CoverageQuery {
   status?: CoverageStatus; // default "all"
   pillar?: string;
   include_duplicates?: boolean; // default false
+  // Leave out raw_evidence / normalization_warnings (provenance comes back
+  // empty): for screens that only show the summary, e.g. the ESG tab.
+  lean?: boolean; // default false
 }
 
 export const reports = {
@@ -2407,6 +2428,18 @@ export const quarterlyReports = {
     request(
       `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/custom-figures`,
       { method: "POST", body: { edits } },
+    ),
+
+  // User lane: confirm the unit of figures the backend guessed. All or nothing;
+  // returns the fresh Extraction screen payload.
+  confirmFigureUnits: (
+    companyId: string,
+    reportId: string,
+    answers: import("@/types/quarterly").UnitAnswer[],
+  ): Promise<import("@/types/quarterly").ExtractionReviewResponse> =>
+    request(
+      `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/figure-units`,
+      { method: "POST", body: { answers } },
     ),
 
   // Add or replace a user-metrics report's financial data, from the Extraction

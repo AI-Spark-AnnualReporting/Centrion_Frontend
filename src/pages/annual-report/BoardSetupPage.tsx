@@ -24,6 +24,7 @@ import { BoardReportCard } from '@/components/annual-report/BoardReportCard';
 import type { Sector } from '@/types/company';
 import type { BoardIssuerProfile, BoardReportSummary } from '@/types/board';
 import { errorMessage, profileFromCompany, readBoardConflict } from './board-helpers';
+import { boardResumeHref } from './board-resume';
 import {
   Block,
   INK,
@@ -237,7 +238,7 @@ export default function BoardSetupPage() {
               <button
                 type="button"
                 className="btn bs bsm"
-                onClick={() => navigate(`/board-report/${conflict.reportId}/sources`)}
+                onClick={() => navigate(boardResumeHref(conflict.reportId!))}
               >
                 Continue existing report
               </button>
@@ -295,10 +296,13 @@ export default function BoardSetupPage() {
                 key={r.report_id}
                 report={r}
                 // Approved reports are read-only — land on the Report step
-                // where they're exported, not at the start of the build.
+                // where they're exported. A draft reopens on the step it was
+                // last open on (Sources if this browser never saw it).
                 onOpen={(rep) =>
                   navigate(
-                    `/board-report/${rep.report_id}/${rep.status === 'draft' ? 'sources' : 'report'}`,
+                    rep.status === 'draft'
+                      ? boardResumeHref(rep.report_id)
+                      : `/board-report/${rep.report_id}/report`,
                   )
                 }
               />
