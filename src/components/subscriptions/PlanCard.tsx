@@ -10,7 +10,7 @@
 
 import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LicensableModule } from '@/types/license';
-import type { Duration, PlanContact, PlanLimits } from '@/types/subscription';
+import type { Duration, PlanContact, PlanCredits, PlanLimits } from '@/types/subscription';
 import { countWord, durationPer, usersSummary } from './PlanFields';
 import './subscriptions.css';
 
@@ -18,7 +18,7 @@ import './subscriptions.css';
 const TAB_COLOURS = ['#4F7BE8', '#14B8A6', '#3535B5'];
 const ENTERPRISE_COLOUR = '#1A1D2E';
 
-export interface CardPlan extends PlanLimits {
+export interface CardPlan extends PlanLimits, PlanCredits {
   name: string;
   duration: Duration;
   price: number | null;
@@ -43,6 +43,14 @@ function EnterpriseBody({ contact }: { contact: PlanContact | null }) {
       )}
     </>
   );
+}
+
+/** The card's AI credits line: "100 AI credits / year", or "No AI credits
+ *  included" when the plan gives none. */
+export function aiCreditsLine(plan: { ai_credits?: number; duration: Duration }): string {
+  const credits = plan.ai_credits ?? 0;
+  if (credits <= 0) return 'No AI credits included';
+  return `${credits.toLocaleString('en-US')} AI credits ${durationPer(plan.duration).replace('per ', '/ ')}`;
 }
 
 function PricedBody({ plan, catalogue }: { plan: CardPlan; catalogue: LicensableModule[] }) {
@@ -72,6 +80,11 @@ function PricedBody({ plan, catalogue }: { plan: CardPlan; catalogue: Licensable
         <li>
           <span className="sub-ic sub-ok">✓</span>
           <span>{usersSummary(plan)}</span>
+        </li>
+        {/* Always shown, so clients can compare plans on AI too (0 = greyed out). */}
+        <li className={(plan.ai_credits ?? 0) > 0 ? '' : 'off'}>
+          <span className={`sub-ic ${(plan.ai_credits ?? 0) > 0 ? 'sub-ok' : 'sub-no'}`}>{(plan.ai_credits ?? 0) > 0 ? '✓' : '✗'}</span>
+          <span>{aiCreditsLine(plan)}</span>
         </li>
       </ul>
     </>
@@ -104,9 +117,17 @@ export function scrollingListHeight(listHeight: number, cardNeeds: number, heigh
 
 /** How much to shrink the cards so the tallest fits the height there is
  *  (1 = full size; never bigger than full size). */
-export function fitScale(available: number, tallestCard: number): number {
+export function fitScale(available: number, tallestCard: number, paddingY: number = STRIP_PADDING_Y): number {
   if (available <= 0 || tallestCard <= 0) return 1;
-  return Math.min(1, available / (tallestCard + STRIP_PADDING_Y));
+  return Math.min(1, available / (tallestCard + paddingY));
+}
+
+/** The row's real top + bottom padding (the client page adds room above its
+ *  current plan's label), else the usual padding. */
+function rowPaddingY(row: HTMLElement): number {
+  const style = getComputedStyle(row);
+  const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+  return Number.isFinite(padding) && padding > 0 ? padding : STRIP_PADDING_Y;
 }
 
 /** The cards in one row, all the same height, as a slider (approved mockup:
@@ -167,7 +188,8 @@ export function CardStrip({ children, paused = false }: { children: ReactNode; p
 
     let tallest = 0;
     for (const card of Array.from(cards.children) as HTMLElement[]) tallest = Math.max(tallest, card.offsetHeight);
-    const needs = tallest + STRIP_PADDING_Y;
+    const paddingY = rowPaddingY(cards);
+    const needs = tallest + paddingY;
     const there = box.clientHeight;
     const moduleCount = lists[0]?.children.length ?? 0;
 
@@ -178,7 +200,7 @@ export function CardStrip({ children, paused = false }: { children: ReactNode; p
       const height = scrollingListHeight(tallestList, needs, there);
       for (const list of lists) { list.style.maxHeight = `${height}px`; list.classList.add('scroll'); }
     } else {
-      cards.style.zoom = String(fitScale(there, tallest));
+      cards.style.zoom = String(fitScale(there, tallest, paddingY));
     }
     updatePosition();
   }, [updatePosition]);

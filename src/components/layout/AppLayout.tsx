@@ -1,4 +1,5 @@
 import { LicenseBanner, PageLimitBanner } from '@/components/license/LicenseBanner';
+import { AiCreditsBanner } from '@/components/ai-credits/AiCreditsBanner';
 import { Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
@@ -141,7 +142,8 @@ export function AppLayout() {
   // (client side) floats over the cards' band instead of getting clearance.
   const fitPage = /^\/spark\/subscriptions(\/new|\/[^/]+\/edit)?$/.test(location.pathname)
     || /^\/spark\/licenses\/[^/]+\/key$/.test(location.pathname)
-    || location.pathname === '/admin-console/subscription';
+    || location.pathname === '/admin-console/subscription'
+    || location.pathname === '/admin-console/billing';
   // The directory is company-less, and the chatbot answers questions about a
   // company's data — on this page it would be a dead button (it routes to /ai,
   // which the spark gate bounces straight back here). Only Spark reaches
@@ -191,6 +193,8 @@ export function AppLayout() {
             {/* Client admins only: shown when the license isn't active. */}
             <LicenseBanner />
             <PageLimitBanner />
+            {/* Company admins only (cloud): AI credits running low, or AI paused. */}
+            <AiCreditsBanner />
             <Suspense fallback={<PageLoader />}>
               <Outlet />
             </Suspense>

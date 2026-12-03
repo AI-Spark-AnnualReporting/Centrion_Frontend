@@ -13,7 +13,7 @@
 
 import { useState } from 'react';
 import type { LicensableModule } from '@/types/license';
-import type { Duration, PlanContact, PlanLimits } from '@/types/subscription';
+import type { Duration, PlanContact, PlanCredits, PlanLimits } from '@/types/subscription';
 import './subscriptions.css';
 
 export const EMPTY_LIMITS: PlanLimits = {
@@ -375,6 +375,36 @@ export function UsersCard({ value, onChange, floor, cardPrice, current }: {
           <PriceBox value={cardPrice.price} onChange={cardPrice.onPriceChange} label="Price for the users" />
         </div>
       )}
+    </div>
+  );
+}
+
+// ── AI credits ──────────────────────────────────────────────────────
+
+/** AI credits the plan gives each period. Extra credit packs aren't set per
+ *  plan: Spark sets them once for every cloud client on Spark → AI credits.
+ *  Cloud plans only. Plan: Centriton/.claude/plans/admin-usage-page.md */
+export function CreditsCard({ value, onChange }: {
+  value: PlanCredits;
+  onChange: (next: PlanCredits) => void;
+}) {
+  return (
+    <div className="card sub-ec">
+      <div className="sub-ec-h">
+        <div className="sub-ec-ic">✦</div>
+        <div>
+          <div className="sub-ec-t">AI credits</div>
+          <div className="sub-ec-s">Per period · unused credits don&apos;t carry over</div>
+        </div>
+      </div>
+      <div className="sub-prow">
+        <span>Included credits</span>
+        <input className="inp sub-num" aria-label="Included AI credits" inputMode="numeric" value={value.ai_credits ?? 0}
+          onChange={(e) => onChange({ ...value, ai_credits: readWholeNumber(e.target.value, 0) })} />
+      </div>
+      <div style={{ fontSize: 11, lineHeight: 1.6, color: '#9BA3C4', marginTop: 6 }}>
+        Extra credit packs are the same for every client: set them on Spark → AI credits.
+      </div>
     </div>
   );
 }

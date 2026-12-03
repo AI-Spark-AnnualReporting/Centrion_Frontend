@@ -7,7 +7,14 @@
 // Both attach Authorization: Bearer <token> automatically and trigger logout
 // on a 401. Do not use raw `fetch()` for authenticated endpoints.
 
-import type { InternalUsersPage, SparkOverview, SparkReportRow, SparkUserRow } from "@/types/spark";
+import type {
+  InternalUsersPage,
+  SparkCompanyDashboard,
+  SparkOverview,
+  SparkReportRow,
+  SparkUserRow,
+  UsageRange,
+} from "@/types/spark";
 import { normalizeTrends } from "@/types/spark";
 import type {
   CompanyLicense,
@@ -48,6 +55,9 @@ import type {
 import { clearActingCompany, getActingCompany } from "@/lib/acting-company";
 import { clearAllSparkLoginKeys } from "@/lib/sparkLogins";
 import type { DetectedBrandColors } from "@/types/brand";
+import type {
+  ActionList, AiCreditStatus, AiCreditsSummary, CreditPack, CreditPackDraft, CreditSettings, InvoicePage, ModelPriceList, MonthlyUsage, PackCheckout, SettingsChanges,
+} from "@/types/ai-credits";
 import type { MetricsMode } from "@/types/quarterly";
 import type { RegisterRequest, RegisterResponse } from "@/types/register";
 import type {
@@ -607,7 +617,7 @@ async function postForm<T>(path: string, form: FormData): Promise<T> {
   const token = getAuthToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(url, { method: "POST", headers, body: form });
+  const res = await authorizedFetch(url, { method: "POST", headers, body: form });
   checkAiCreditsHeader(res);
   const ct = res.headers.get("content-type") ?? "";
   const parsed: unknown = ct.includes("application/json")
@@ -632,7 +642,7 @@ async function postPipeline(
   const token = getAuthToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(url, { method: "POST", headers, body: form });
+  const res = await authorizedFetch(url, { method: "POST", headers, body: form });
   checkAiCreditsHeader(res);
   const ct = res.headers.get("content-type") ?? "";
   const parsed: unknown = ct.includes("application/json")
@@ -1869,7 +1879,7 @@ export const complianceValidation = {
     const token = getAuthToken();
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
-    const res = await fetch(full, { headers });
+    const res = await authorizedFetch(full, { headers });
     checkAiCreditsHeader(res);
     if (res.status === 401) handleUnauthorized();
     if (!res.ok) {
@@ -4243,6 +4253,15 @@ export type ChatStreamEvent =
   | { type: "done" }
   | { type: string; [key: string]: unknown };
 
+/** An error response's body: the parsed JSON when it is JSON, else the text. */
+export function parseErrorBody(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
 // Internal: shared SSE consumer. Splits the response stream on `\n\n` and
 // yields one parsed event per `data: …` block.
 async function* consumeSse(
@@ -4251,7 +4270,10 @@ async function* consumeSse(
 ): AsyncGenerator<ChatStreamEvent, void, void> {
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => "");
-    throw new ApiError(res.status, res.statusText, text, url);
+    // Parse the JSON error body so ApiError shows the backend's own words
+    // (e.g. "Not enough AI credits… Ask your admin to buy more.") instead of
+    // "API 403 Forbidden — …". Non-JSON bodies stay as text.
+    throw new ApiError(res.status, res.statusText, parseErrorBody(text), url);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -5225,7 +5247,7 @@ export const communications = {
     const headers: Record<string, string> = {};
     const token = getAuthToken();
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    const res = await fetch(url, { headers });
+    const res = await authorizedFetch(url, { headers });
     checkAiCreditsHeader(res);
     if (res.status === 401) handleUnauthorized();
     if (!res.ok) throw new ApiError(res.status, res.statusText, null, url);
@@ -5652,6 +5674,13 @@ export const spark = {
   // Cards + the Companies tab in one call.
   overview: () => request<SparkOverview>("/api/v1/spark/overview", { noActingCompany: true }),
 
+  // One cloud company's dashboard; `range` picks the AI credits window.
+  companyDashboard: (companyId: string, range: UsageRange) =>
+    request<SparkCompanyDashboard>(`/api/v1/spark/companies/${encodeURIComponent(companyId)}/dashboard`, {
+      query: { range },
+      noActingCompany: true,
+    }),
+
   listUsers: () =>
     request<SparkUserRow[] | { users: SparkUserRow[] }>("/api/v1/spark/users", {
       noActingCompany: true,
@@ -5738,10 +5767,11 @@ export const sparkLicenses = {
       { method: "POST", body: { email }, noActingCompany: true },
     ),
 
-  addOnPremClient: (name: string) =>
+  // serverId is only checked by the server, not saved: it goes into the first key.
+  addOnPremClient: (name: string, serverId: string) =>
     request<{ company: { id: string; name: string; deployment: "on_prem" } }>(
       "/api/v1/spark/on-prem-clients",
-      { method: "POST", body: { name }, noActingCompany: true },
+      { method: "POST", body: { name, server_id: serverId }, noActingCompany: true },
     ),
 };
 
@@ -5863,6 +5893,71 @@ export const subscriptions = {
 
   requestQuote: (body: QuoteRequestForm) =>
     request<SubscriptionPlan>("/api/v1/quote-requests", { method: "POST", body }),
+};
+
+// ---------------------------------------------------------------------------
+// AI credits (plan: Centriton/.claude/plans/ai-credits.md)
+// `aiCredits` — the company admin: this period's balance, and buying a pack
+// (Idempotency-Key, so a repeated click never buys or pays twice).
+// `sparkAiCredits` — spark_admin: model prices, settings, minimums, usage.
+// ---------------------------------------------------------------------------
+
+export const aiCredits = {
+  summary: () => request<AiCreditsSummary>("/api/v1/ai-credits"),
+
+  // Which AI steps the company can start now (any signed-in user).
+  status: () => request<AiCreditStatus>("/api/v1/ai-credits/status"),
+
+  // Buy one of Spark's packs by id; the price comes from the server.
+  startPackCheckout: (idempotencyKey: string, packId: string) =>
+    request<PackCheckout>("/api/v1/ai-credits/pack-checkouts", {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      body: { pack_id: packId },
+    }),
+
+  // Every paid plan and paid credit pack, newest first.
+  invoices: (page = 1, limit = 20) =>
+    request<InvoicePage>("/api/v1/invoices", { query: { page, limit } }),
+
+  payPack: (checkoutId: string, idempotencyKey: string) =>
+    request<PackCheckout>(`/api/v1/ai-credits/pack-checkouts/${encodeURIComponent(checkoutId)}/payments`, {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+    }),
+};
+
+export const sparkAiCredits = {
+  modelPrices: () =>
+    request<ModelPriceList>("/api/v1/spark/ai-credits/model-prices", {
+      noActingCompany: true,
+    }),
+
+  saveModelPrice: (model: string, body: { input_price_per_million: number; output_price_per_million: number }) =>
+    request<unknown>(`/api/v1/spark/ai-credits/model-prices/${encodeURIComponent(model)}`, {
+      method: "PUT",
+      body,
+      noActingCompany: true,
+    }),
+
+  settings: () => request<CreditSettings>("/api/v1/spark/ai-credits/settings", { noActingCompany: true }),
+
+  // Replace Spark's credit packs (up to 5), shown to every cloud client.
+  saveCreditPacks: (packs: CreditPackDraft[]) =>
+    request<{ packs: CreditPack[] }>("/api/v1/spark/ai-credits/credit-packs", {
+      method: "PUT",
+      body: { packs },
+      noActingCompany: true,
+    }),
+
+  changeSettings: (body: SettingsChanges) =>
+    request<CreditSettings>("/api/v1/spark/ai-credits/settings", { method: "PATCH", body, noActingCompany: true }),
+
+  actions: () =>
+    request<ActionList>("/api/v1/spark/ai-credits/actions", { noActingCompany: true }),
+
+  usage: (query: { month: string; page?: number; limit?: number; sort?: "cost" | "credits" }) =>
+    request<MonthlyUsage>("/api/v1/spark/ai-credits/usage", { query, noActingCompany: true }),
 };
 
 // ---------------------------------------------------------------------------
@@ -6511,7 +6606,7 @@ export async function fetchWithAuth(
     if (!headers.has(k)) headers.set(k, v);
   }
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+  const res = await authorizedFetch(`${API_BASE_URL}${path}`, { ...options, headers });
   checkAiCreditsHeader(res);
   if (res.status === 401) handleUnauthorized();
   return res;
