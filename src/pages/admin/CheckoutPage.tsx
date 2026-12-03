@@ -11,13 +11,14 @@
 //
 // Plans: Centriton/.claude/plans/cloud-subscriptions.md, cloud-subscriptions-v2-redesign.md
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { SUBSCRIPTION_PAGE, formatLicenseDate } from '@/components/license/LicenseBanner';
 import { ErrorPopup } from '@/components/shared/ErrorPopup';
 import { FormDialog } from '@/components/subscriptions/FormDialog';
 import { durationLabel, durationPer, formatMoney } from '@/components/subscriptions/PlanFields';
 import { useAuth } from '@/context/AuthContext';
+import { aiCredits, subscriptions } from '@/lib/api';
 import { subscriptions } from '@/lib/api';
 import { clearCompanyLicense } from '@/lib/license-cache';
 import type { LicensableModule } from '@/types/license';
@@ -70,6 +71,13 @@ function Steps() {
   );
 }
 
+/** The words under the AI credits number in "What you get":
+ *  "AI credits per year", or "AI credits (none included)" for 0. */
+export function aiCreditsBoxLabel(checkout: { ai_credits?: number; billing_period: PaidDuration }): string {
+  if ((checkout.ai_credits ?? 0) <= 0) return 'AI credits (none included)';
+  return `AI credits ${durationPer(checkout.billing_period)}`;
+}
+
 function Success({ checkout, onDone }: { checkout: CompanySubscription; onDone: () => void }) {
   const confetti = [];
   for (let i = 0; i < 26; i++) {
@@ -86,12 +94,28 @@ function Success({ checkout, onDone }: { checkout: CompanySubscription; onDone: 
       <p>
         Your plan runs from <b>{formatLicenseDate(checkout.starts_at)}</b> to <b>{formatLicenseDate(checkout.ends_at)}</b>.
         <br />Your modules are switched on now.
+        {(checkout.ai_credits ?? 0) > 0 && (
+          <>
+            <br /><b>{(checkout.ai_credits ?? 0).toLocaleString('en-US')} AI credits</b> are ready to use
+            until <b>{formatLicenseDate(checkout.ends_at)}</b>.
+          </>
+        )}
       </p>
       <button type="button" className="btn bp" style={{ marginTop: 18, padding: '10px 22px' }} onClick={onDone}>
         Go to my subscription
       </button>
     </div>
   );
+}
+
+/** The "Changing plan" sentence about AI credits that move across. */
+export function carryLine(carry: number, oldPlan: string, newPlan: string, included: number): string {
+  const start = Math.round(included + carry).toLocaleString('en-US');
+  const amount = Math.round(Math.abs(carry)).toLocaleString('en-US');
+  if (carry > 0) {
+    return `${amount} unused AI credits from ${oldPlan} move to ${newPlan}, so you start with ${start}.`;
+  }
+  return `${oldPlan} ended ${amount} AI credits below zero; that comes off ${newPlan}'s credits, so you start with ${start}.`;
 }
 
 export default function CheckoutPage() {
@@ -102,6 +126,19 @@ export default function CheckoutPage() {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState('');
   const [paid, setPaid] = useState<CompanySubscription | null>(null);
+  // AI credits that move to the new plan (bought and unused, or a minus).
+  // A preview: worked out again when they pay. Unknown = nothing shown.
+  const [carry, setCarry] = useState(0);
+  // Shimmer in the carried-credits spots until the number arrives, so the box
+  // doesn't pop in late.
+  const [carryLoading, setCarryLoading] = useState(true);
+
+  useEffect(() => {
+    aiCredits.summary()
+      .then((summary) => setCarry(summary.subscription?.carry_to_next ?? 0))
+      .catch(() => undefined)
+      .finally(() => setCarryLoading(false));
+  }, []);
 
   // Opened without a checkout (e.g. a refresh): start again from the plans.
   const checkout = state?.checkout;
@@ -157,6 +194,25 @@ export default function CheckoutPage() {
             </div>
             <div className="sub-co-people">
               <div className="sub-co-pbox"><b>{checkout.max_users}</b><span>users (admin included)</span></div>
+              <div className="sub-co-pbox" style={(checkout.ai_credits ?? 0) > 0 ? undefined : { opacity: 0.6 }}>
+                <b>{(checkout.ai_credits ?? 0).toLocaleString('en-US')}</b>
+                <span>{aiCreditsBoxLabel(checkout)}</span>
+              </div>
+              {carryLoading && (
+                <div className="sub-co-pbox" data-testid="carried-credits-skeleton" aria-busy="true" aria-label="Loading AI credits">
+                  <div className="skel" style={{ width: 48, height: 18, marginBottom: 5 }} />
+                  <div className="skel" style={{ width: '80%', height: 10 }} />
+                </div>
+              )}
+              {!carryLoading && carry !== 0 && (
+                <div className="sub-co-pbox" data-testid="carried-credits"
+                  title={carry > 0 ? 'Unused AI credits from your last plan' : 'Your last plan ended below zero'}>
+                  <b style={{ color: carry < 0 ? '#DC2626' : undefined }}>
+                    {carry > 0 ? '+' : '−'}{Math.round(Math.abs(carry)).toLocaleString('en-US')}
+                  </b>
+                  <span>AI credits carried over</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -168,6 +224,12 @@ export default function CheckoutPage() {
                 <span className="new">{checkout.plan_name}</span>
                 <span style={{ color: '#9BA3C4' }}>· {state.replaces} ends today</span>
               </div>
+              {carryLoading && <div className="skel" style={{ width: '70%', height: 11, marginTop: 10 }} aria-hidden="true" />}
+              {!carryLoading && carry !== 0 && (
+                <p style={{ margin: '8px 0 0', fontSize: 12, color: '#5A6080' }}>
+                  {carryLine(carry, state.replaces, checkout.plan_name, checkout.ai_credits ?? 0)}
+                </p>
+              )}
               {switchedOff.length > 0 && (
                 <>
                   <div className="sub-co-confirmed">

@@ -1586,16 +1586,42 @@ button.xlive-row:focus-visible { outline: 2px solid #4040C8; outline-offset: -2p
   .err-pop-backdrop, .err-pop, .err-pop-icon { animation: none; }
 }
 
-/* ─── Create Reporting Cycle: field errors (the list itself is a toast) ─── */
-/* A red field keeps a red focus ring too (the blue one would hide the error). */
-.cf-form .inp-error:focus { box-shadow: 0 0 0 3px rgba(229, 72, 77, .15); }
-@keyframes cf-err-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
-.cf-field-err {
-  display: flex; align-items: flex-start; gap: 6px; margin-top: 6px;
-  font-size: 11.5px; line-height: 1.45; font-weight: 500; color: #C2272D;
-  animation: cf-err-in .18s ease-out both;
+/* Spark → AI credits → Model prices: the ⓘ beside a model and its steps box */
+.model-info-btn { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #9BA3C4; background: #fff; color: #5A6080; font: italic 700 10px/1 Georgia, serif; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex-shrink: 0; }
+.model-info-btn:hover, .model-info-btn[data-state="open"] { border-color: #4040C8; color: #4040C8; background: #EEEEFF; }
+.model-info-box { width: 320px; max-height: 340px; overflow-y: auto; padding: 12px 14px; border-radius: 12px; border: 1px solid #E2E4F0; box-shadow: 0 12px 32px rgba(26,29,46,.16); font-family: 'Plus Jakarta Sans', sans-serif; }
+.model-info-title { font-family: 'DM Mono', monospace; font-weight: 600; font-size: 12.5px; color: #1A1D2E; margin-bottom: 8px; }
+.model-info-note { font-size: 12px; color: #5A6080; line-height: 1.5; margin: 0; }
+.model-info-app + .model-info-app { margin-top: 10px; padding-top: 10px; border-top: 1px solid #EEF0F7; }
+.model-info-app-name { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #8A91AE; margin-bottom: 4px; }
+.model-info-app ul { margin: 0; padding-left: 16px; list-style: disc; }
+.model-info-app li { font-size: 12px; color: #1A1D2E; line-height: 1.6; }
+
+/* Settings → Usage: the plan card as frosted glass. The soft colour glows
+   behind it are what the blur shows through; without them glass looks flat. */
+/* No padding: the card lines up with the cards below it. The glow spreads a
+   little past the card's edges instead (negative inset, nothing clipped). */
+.glass-stage { position: relative; isolation: isolate; }
+.glass-stage::before { content: ''; position: absolute; inset: -14px; border-radius: 28px; z-index: -1;
+  /* Centriyon's own indigo family only, kept faint (sidebar #3535B5, buttons #4040C8). */
+  background:
+    radial-gradient(circle at 10% 20%, rgba(64,64,200,.16) 0, transparent 40%),
+    radial-gradient(circle at 90% 100%, rgba(53,53,181,.12) 0, transparent 42%),
+    linear-gradient(135deg, #F2F3FA 0%, #EEEEFF 100%);
+  filter: blur(6px); }
+.glass-stage > .card { background: rgba(255,255,255,.62); border: 1px solid rgba(255,255,255,.8);
+  box-shadow: 0 8px 28px rgba(53,53,181,.08), inset 0 1px 0 rgba(255,255,255,.8);
+  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); }
+.glass-stage > .card .badge { border: 1px solid rgba(255,255,255,.85); box-shadow: 0 2px 8px rgba(53,53,181,.08); }
+.glass-stage > .card .btn.bs { background: rgba(255,255,255,.65); border-color: rgba(255,255,255,.9); }
+/* No blur support: a plainer card that still reads well. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-stage > .card { background: rgba(255,255,255,.85); }
 }
-.cf-field-err svg { flex-shrink: 0; margin-top: 1.5px; }
-@media (prefers-reduced-motion: reduce) {
-  .cf-field-err { animation: none; }
-}
+
+/* Settings → Billing: one screen. The Invoices card fills the height left under
+   Payment; its rows scroll inside it under a header that stays put, and the
+   pager stays at the bottom of the card. */
+.billing-invoices { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.billing-invoices-rows { flex: 1; min-height: 0; overflow-y: auto; }
+.billing-invoices-rows thead th { position: sticky; top: 0; z-index: 1; }

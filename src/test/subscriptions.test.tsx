@@ -16,16 +16,22 @@ vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
 
 const sparkPlans = { get: vi.fn(), create: vi.fn(), update: vi.fn(), subscribers: vi.fn(), list: vi.fn(), remove: vi.fn(), companies: vi.fn(), sendOffer: vi.fn(), approveOffer: vi.fn() };
 const subscriptions = { plans: vi.fn(), current: vi.fn(), startCheckout: vi.fn(), pay: vi.fn(), requestQuote: vi.fn() };
-vi.mock("@/lib/api", () => ({ sparkPlans, subscriptions }));
+// The plan editor reads the credit value for its AI credits card.
+const sparkAiCredits = {
+  settings: vi.fn(() => Promise.resolve({ credit_value_usd: 0.02, low_balance_percent: 20, action_minimums: {} })),
+};
+// The checkout previews AI credits that move to the new plan.
+const aiCredits = { summary: vi.fn(() => Promise.resolve({ subscription: null })) };
+vi.mock("@/lib/api", () => ({ sparkPlans, subscriptions, sparkAiCredits, aiCredits }));
 
 const { default: SparkPlanEditorPage, limitsChanged } = await import("@/pages/spark/SparkPlanEditorPage");
 const { default: SparkSubscriptionsPage } = await import("@/pages/spark/SparkSubscriptionsPage");
 const { usersSummary } = await import("@/components/subscriptions/PlanFields");
-const { CardStrip, PlanCard, fitScale, scrollingListHeight } = await import("@/components/subscriptions/PlanCard");
+const { CardStrip, PlanCard, aiCreditsLine, fitScale, scrollingListHeight } = await import("@/components/subscriptions/PlanCard");
 const { default: SparkQuotesPage } = await import("@/pages/spark/SparkQuotesPage");
 const { QuoteForm } = await import("@/components/subscriptions/QuoteForm");
 const { default: SubscriptionPage, orderPlans } = await import("@/pages/admin/SubscriptionPage");
-const { default: CheckoutPage } = await import("@/pages/admin/CheckoutPage");
+const { default: CheckoutPage, carryLine } = await import("@/pages/admin/CheckoutPage");
 const { offerAddedUp } = await import("@/components/subscriptions/OfferBreakdown");
 
 const CATALOGUE = [
@@ -565,9 +571,9 @@ const CURRENT = {
                   ends_at: "2027-11-03", starts_at: "2026-11-04", status: "active" },
 };
 
-function renderSubscriptionPage() {
+function renderSubscriptionPage(state?: unknown) {
   return render(
-    <MemoryRouter initialEntries={["/admin-console/subscription"]}>
+    <MemoryRouter initialEntries={[{ pathname: "/admin-console/subscription", state }]}>
       <Routes>
         <Route path="/admin-console/subscription" element={<SubscriptionPage />} />
         <Route path="/admin-console/subscription/checkout" element={<Where />} />
@@ -616,6 +622,42 @@ describe("SubscriptionPage", () => {
     expect(screen.getByText("Made for you")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Current · ends/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Contact us" })).toBeInTheDocument();
+  });
+
+  it("the current plan stands out and the other cards fade", async () => {
+    const { container } = renderSubscriptionPage();
+    await screen.findByText("Your plan");
+    expect(container.querySelector(".sub-fade-others")).not.toBeNull();
+    const current = container.querySelectorAll(".sub-pc.current");
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveTextContent("Gold");
+  });
+
+  it("nothing fades when the company has no active plan", async () => {
+    subscriptions.current.mockResolvedValue({ ...CURRENT, status: "expired" });
+    const { container } = renderSubscriptionPage();
+    await screen.findByText("Made for you");
+    expect(container.querySelector(".sub-fade-others")).toBeNull();
+    expect(container.querySelector(".sub-pc.current")).toBeNull();
+  });
+
+  it("Renew subscription goes straight to the checkout for the plan they had", async () => {
+    subscriptions.current.mockResolvedValue({ ...CURRENT, status: "expired" });
+    subscriptions.startCheckout.mockResolvedValue({ id: "chk_renew" });
+    renderSubscriptionPage({ renew: true });
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/admin-console/subscription/checkout"));
+    expect(subscriptions.startCheckout.mock.calls[0][0]).toEqual({ plan_id: "plan_gold" });
+  });
+
+  it("Renew of a plan no longer on sale shows a popup and stays on the plans", async () => {
+    subscriptions.current.mockResolvedValue({
+      ...CURRENT, status: "expired",
+      subscription: { ...CURRENT.subscription, plan_id: "plan_gone", plan_name: "Standard v1" },
+    });
+    subscriptions.startCheckout.mockClear();
+    renderSubscriptionPage({ renew: true });
+    expect(await screen.findByText("Standard v1 is no longer available")).toBeInTheDocument();
+    expect(subscriptions.startCheckout).not.toHaveBeenCalled();
   });
 
   it("the duration tabs filter the cards (Enterprise always shows)", async () => {
@@ -714,6 +756,34 @@ describe("CheckoutPage", () => {
     expect(screen.getByText(/Switched off \(you confirmed\):/)).toBeInTheDocument();
   });
 
+  it("shows the unused AI credits that move to the new plan", async () => {
+    aiCredits.summary.mockResolvedValueOnce({ subscription: { carry_to_next: 114 } } as never);
+    renderCheckout({ checkout: { ...CHECKOUT, ai_credits: 200 }, catalogue: CATALOGUE, replaces: "Test Plan v1" });
+    expect(await screen.findByTestId("carried-credits")).toHaveTextContent("+114");
+    expect(screen.getByText(/114 unused AI credits from Test Plan v1 move to Standard, so you start with 314/)).toBeInTheDocument();
+  });
+
+  it("shimmers where the carried credits go until they load", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    aiCredits.summary.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }) as never);
+    renderCheckout({ checkout: { ...CHECKOUT, ai_credits: 100 }, catalogue: CATALOGUE, replaces: "MAX" });
+    expect(screen.getByTestId("carried-credits-skeleton")).toBeInTheDocument();
+    answer({ subscription: { carry_to_next: 295 } });
+    expect(await screen.findByTestId("carried-credits")).toHaveTextContent("+295");
+    expect(screen.queryByTestId("carried-credits-skeleton")).toBeNull();
+  });
+
+  it("shows nothing about carried credits when nothing moves", async () => {
+    renderCheckout({ checkout: CHECKOUT, catalogue: CATALOGUE, replaces: "Starter" });
+    await waitFor(() => expect(aiCredits.summary).toHaveBeenCalled());
+    expect(screen.queryByTestId("carried-credits")).toBeNull();
+  });
+
+  it("words a carried minus", () => {
+    expect(carryLine(-40, "Starter", "Standard", 500))
+      .toBe("Starter ended 40 AI credits below zero; that comes off Standard's credits, so you start with 460.");
+  });
+
   it("Pay activates it once, refreshes the login and shows the branded success popup", async () => {
     subscriptions.pay.mockResolvedValue({ ...CHECKOUT, status: "active" });
     renderCheckout({ checkout: CHECKOUT, catalogue: CATALOGUE });
@@ -736,6 +806,25 @@ describe("CheckoutPage", () => {
     fireEvent.click(within(popup).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "🔒 Pay $12,000" })).toBeEnabled();
+  });
+
+  it("shows the plan's AI credits in What you get and in the success popup", async () => {
+    const withCredits = { ...CHECKOUT, ai_credits: 5000 };
+    subscriptions.pay.mockResolvedValue({ ...withCredits, status: "active" });
+    renderCheckout({ checkout: withCredits, catalogue: CATALOGUE });
+    expect(screen.getByText("AI credits per 6 months").previousSibling).toHaveTextContent("5,000");
+    fireEvent.click(screen.getByRole("button", { name: "🔒 Pay $12,000" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("5,000 AI credits are ready to use until 3 May 2027.");
+  });
+
+  it("says when a plan includes no AI credits, and the popup doesn't mention them", async () => {
+    subscriptions.pay.mockResolvedValue({ ...CHECKOUT, ai_credits: 0, status: "active" });
+    renderCheckout({ checkout: { ...CHECKOUT, ai_credits: 0 }, catalogue: CATALOGUE });
+    expect(screen.getByText("AI credits (none included)").previousSibling).toHaveTextContent("0");
+    fireEvent.click(screen.getByRole("button", { name: "🔒 Pay $12,000" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).not.toHaveTextContent("AI credits are ready");
   });
 
   it("without a checkout (e.g. after a refresh) goes back to the plans", () => {
@@ -978,5 +1067,14 @@ describe("Compliance Validation is counted in validations", () => {
     expect(screen.getByLabelText("Compliance Validation validations")).toHaveValue("3");
     expect(screen.getByText("Validations per plan period")).toBeInTheDocument();
     expect(screen.queryByText("Included")).not.toBeInTheDocument();
+  });
+});
+
+describe("plan card AI credits", () => {
+  it("always says how many AI credits a plan includes", () => {
+    expect(aiCreditsLine({ ai_credits: 100, duration: "yearly" })).toBe("100 AI credits / year");
+    expect(aiCreditsLine({ ai_credits: 5000, duration: "quarterly" })).toMatch(/^5,000 AI credits \//);
+    expect(aiCreditsLine({ ai_credits: 0, duration: "yearly" })).toBe("No AI credits included");
+    expect(aiCreditsLine({ duration: "yearly" })).toBe("No AI credits included");
   });
 });

@@ -8,6 +8,7 @@ import { sparkStudioUrl } from '@/lib/appRouting';
 import { SECTIONS, SECTION_KEYS } from '@/constants/spark-sections';
 import { sparkPlans } from '@/lib/api';
 import { IS_ON_PREM } from '@/lib/deployment';
+import { isSettingsPath } from '@/components/admin/SettingsTabs';
 import { loadCompanyLicense, subscribeCompanyLicense } from '@/lib/license-cache';
 import type { CompanyLicense } from '@/types/license';
 
@@ -101,6 +102,7 @@ const ADMIN_CHILDREN: {
   path: string;
   end?: boolean;
   allowedRoles?: BackendRole[];
+  activeWhen?: (pathname: string) => boolean;   // when one item covers several pages (Settings)
 }[] = [
   // Spark staff see it too (boss's ask, 2026-11-10): they hand out the logins
   // Spark makes for a client, so they need every user's email and the Show
@@ -115,7 +117,9 @@ const ADMIN_CHILDREN: {
   { key: 'departments', label: 'Departments', path: '/admin-console/departments' },
   // Cloud only: on-premises installs use license keys (the License card).
   ...(IS_ON_PREM ? [] : [
-    { key: 'subscription', label: 'Subscription', path: '/admin-console/subscription', allowedRoles: ['admin'] as BackendRole[] },
+    // One item for the Subscription | Usage | Billing tabs (SettingsTabs).
+    { key: 'settings', label: 'Settings', path: '/admin-console/subscription', allowedRoles: ['admin'] as BackendRole[],
+      activeWhen: isSettingsPath },
   ]),
 ];
 
@@ -209,11 +213,14 @@ const SPARK_LICENSING_ITEMS: SparkMenuItem[] = [
   { key: 'licenses', label: 'Licenses', hint: 'On-premises keys', path: '/spark/licenses', icon: 'server' },
   { key: 'subscriptions', label: 'Subscriptions', hint: 'Cloud plans', path: '/spark/subscriptions', icon: 'plans' },
   { key: 'quotes', label: 'Quotes', hint: 'Enterprise requests', path: '/spark/quotes', icon: 'chat' },
+  { key: 'ai-credits', label: 'AI credits', hint: 'Prices, packs and minimums', path: '/spark/ai-credits', icon: 'plans' },
+  { key: 'ai-usage', label: 'AI usage', hint: 'vs OpenAI bill', path: '/spark/ai-credits/usage', icon: 'chart' },
 ];
 
-/** Overview only on its own page; a list or page also on its sub-pages (e.g. the plan editor). */
+/** Overview only on its own page; a list or page also on its sub-pages (e.g. the plan editor).
+ *  AI credits too, or it would light up on AI usage (/spark/ai-credits/usage) as well. */
 function isSparkItemActive(item: SparkMenuItem, pathname: string): boolean {
-  if (item.key === 'overview') return pathname === item.path;
+  if (item.key === 'overview' || item.key === 'ai-credits') return pathname === item.path;
   return pathname === item.path || pathname.startsWith(`${item.path}/`);
 }
 
@@ -670,9 +677,10 @@ export function Sidebar() {
           {adminOpen && (
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {visibleAdminChildren.map((child) => {
-                const childActive = child.end
+                let childActive = child.end
                   ? location.pathname === child.path
                   : location.pathname.startsWith(child.path);
+                if (child.activeWhen) childActive = child.activeWhen(location.pathname);
                 return (
                   <button
                     key={child.key}
