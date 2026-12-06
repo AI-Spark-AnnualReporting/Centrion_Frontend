@@ -9,6 +9,7 @@ import type { ModelPriceList } from "@/types/ai-credits";
 const modelPrices = vi.fn();
 const saveModelPrice = vi.fn();
 const actions = vi.fn();
+const changeSettings = vi.fn();
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
@@ -18,11 +19,12 @@ vi.mock("@/lib/api", async (importOriginal) => {
       modelPrices: () => modelPrices(),
       saveModelPrice: (model: string, body: unknown) => saveModelPrice(model, body),
       actions: () => actions(),
+      changeSettings: (body: unknown) => changeSettings(body),
     },
   };
 });
 
-const { default: SparkAiCreditsPage, actionsByGroup } = await import("@/pages/spark/SparkAiCreditsPage");
+const { default: SparkAiCreditsPage, actionsByGroup, marginHint } = await import("@/pages/spark/SparkAiCreditsPage");
 const { actionName } = await import("@/components/ai-credits/creditFormat");
 const { parseErrorBody, ApiError } = await import("@/lib/api");
 
@@ -36,7 +38,7 @@ function listing(overrides: Partial<ModelPriceList> = {}): ModelPriceList {
         input_price_per_million: 2.5, output_price_per_million: 10, updated_at: "2026-11-15T00:00:00Z" },
     ],
     annual_reporting_reachable: true,
-    settings: { credit_value_usd: 0.02, low_balance_percent: 20, action_minimums: {} },
+    settings: { credit_value_usd: 0.02, margin_type: "percent", margin_value: 0, low_balance_percent: 20, action_minimums: {} },
     ...overrides,
   };
 }
@@ -49,6 +51,8 @@ beforeEach(() => {
   modelPrices.mockReset();
   saveModelPrice.mockReset();
   saveModelPrice.mockResolvedValue({});
+  changeSettings.mockReset();
+  changeSettings.mockResolvedValue({});
   actions.mockReset();
   actions.mockResolvedValue({ items: [], groups: [], days: 30 });
 });
@@ -184,5 +188,31 @@ describe("Which steps use a model (the info icon)", () => {
     showPage();
     fireEvent.click(await screen.findByRole("button", { name: "Where gpt-7 is used" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Not set in either app's .env");
+  });
+});
+
+// Plan: Centriton/.claude/plans/ai-credits-margin.md
+describe("Spark margin", () => {
+  it("saves a flat margin with Save settings", async () => {
+    modelPrices.mockResolvedValue(listing());
+    showPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Flat" }));
+    fireEvent.change(screen.getByLabelText("Margin amount"), { target: { value: "0.05" } });
+    expect(screen.getByText(/Added once per AI job/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(changeSettings).toHaveBeenCalledWith({ margin_type: "flat", margin_value: 0.05 });
+  });
+
+  it("refuses a margin over 1000", async () => {
+    modelPrices.mockResolvedValue(listing());
+    showPage();
+    fireEvent.change(await screen.findByLabelText("Margin amount"), { target: { value: "1001" } });
+    expect(screen.getByText("Enter a number from 0 to 1000.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  });
+
+  it("says when the margin is added", () => {
+    expect(marginHint("percent")).toBe("Added to every AI answer.");
+    expect(marginHint("flat")).toBe("Added once per AI job.");
   });
 });

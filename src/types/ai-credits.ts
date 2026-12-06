@@ -98,6 +98,10 @@ export interface ModelPriceList {
 
 export interface CreditSettings {
   credit_value_usd: number;
+  // Spark's margin: "percent" = margin_value % on every AI answer,
+  // "flat" = margin_value dollars once per AI job. 0 = no margin.
+  margin_type: MarginType;
+  margin_value: number;
   low_balance_percent: number;   // read-only: set in the backend's .env, not by Spark
   action_minimums: Record<string, number>;
   credit_packs: CreditPack[];
@@ -120,8 +124,12 @@ export interface InvoicePage {
   total: number;
 }
 
+export type MarginType = "percent" | "flat";
+
 export type SettingsChanges = Partial<{
   credit_value_usd: number;
+  margin_type: MarginType;
+  margin_value: number;
   action_minimums: Record<string, number>;   // 0 removes that action's minimum
 }>;
 

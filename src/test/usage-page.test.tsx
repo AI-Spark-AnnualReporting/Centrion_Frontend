@@ -245,7 +245,7 @@ describe("Buy credits", () => {
 
 describe("Spark credit packs", () => {
   function settings(packs = PACKS): CreditSettings {
-    return { credit_value_usd: 0.02, low_balance_percent: 20, action_minimums: {}, credit_packs: packs };
+    return { credit_value_usd: 0.02, margin_type: "percent", margin_value: 0, low_balance_percent: 20, action_minimums: {}, credit_packs: packs };
   }
 
   it("blocks Save while a pack is below its AI cost, then saves the list", async () => {
