@@ -216,6 +216,27 @@ function StatusPill({ section }: { section: ProducedSection }) {
 }
 
 // ─── main page ────────────────────────────────────────────────────────────────
+/** The backend passes the model server's own message through ("BadRequestError: Error code: 400 - {...}").
+ *  Say what happened in plain words; the raw text stays in the browser console for support. */
+function readableProduceError(raw: string): string {
+  const text = raw || '';
+  if (text) console.warn('[quarterly produce]', text);
+  if (/maximum context length|max_model_len|context length|too many tokens|reduce the length/i.test(text)) {
+    return 'This text is too long for the AI model to handle in one go. Your text is kept. Shorten it (for example paste only the part about this section), or ask your administrator to raise the context size of the AI model.';
+  }
+  if (/timed? ?out|timeout/i.test(text)) {
+    return 'The AI model took too long to answer. Your text is kept. Please try again in a moment.';
+  }
+  if (/rate.?limit|429|quota/i.test(text)) {
+    return 'The AI model is busy right now. Your text is kept. Please try again in a minute.';
+  }
+  if (/connection|connect|unreachable|refused|502|503|504|not respond|didn't respond/i.test(text)) {
+    return 'The AI model could not be reached. Your text is kept. Please try again, or ask your administrator to check the AI model connection.';
+  }
+  if (!text) return 'The AI could not write this section. Your text is kept; please try again.';
+  return 'The AI could not write this section. Your text is kept; please try again. If it keeps happening, ask your administrator to check the AI model.';
+}
+
 export default function PreviewPage() {
   const { reportId } = useParams<{ reportId: string }>();
   const navigate = useNavigate();
@@ -441,14 +462,21 @@ export default function PreviewPage() {
         // typed text was too thin to synthesize from), keep the textarea so the
         // user isn't left staring at a blank field, and surface the producer's
         // reason so they know why nothing was written.
-        if (res.status === 'needs_input') {
+        // 'empty' is a draft that FAILED (model error, bad JSON): the backend sends the reason in res.error.
+        // Treating it like a success cleared the text box and the attached file and showed nothing.
+        if (res.status === 'needs_input' || res.status === 'empty') {
           setErrors((e) => ({
             ...e,
-            [code]: res.error || 'This section still needs input — try adding more detail or attaching a source document.',
+            [code]: res.status === 'empty'
+              ? readableProduceError(res.error || '')
+              : res.error || 'This section still needs input — try adding more detail or attaching a source document.',
           }));
         } else {
           setInputText((m) => ({ ...m, [code]: '' }));
           setSectionFile((m) => ({ ...m, [code]: null }));
+          // Backend trimmed over-long text to fit the model; say so instead of silently using part of it.
+          const notice = (res as { notice?: string }).notice;
+          if (notice) setErrors((e) => ({ ...e, [code]: notice }));
         }
       } catch (err: unknown) {
         setErrors((e) => ({ ...e, [code]: err instanceof Error ? err.message : 'Could not save this section.' }));
