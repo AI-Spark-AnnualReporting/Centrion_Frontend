@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import BrandColorPicker from '@/components/brand/BrandColorPicker';
 import BrandUploadBox from '@/components/brand/BrandUploadBox';
+import RerunCostDialog from '@/pages/onboarding/RerunCostDialog';
 import { LogoColorNote, useLogoBrandColors } from '@/components/brand/LogoBrandColors';
 import { ApiError, auth, quarterlyReports } from '@/lib/api';
 import type {
@@ -43,6 +44,7 @@ export default function BrandStep({
   onBrandColorsChange,
   onBack,
   onContinue,
+  askBeforeReplacingLogo = false,
 }: {
   logo: PickedLogo | null;
   onLogoChange: (logo: PickedLogo | null) => void;
@@ -52,12 +54,17 @@ export default function BrandStep({
   onBrandColorsChange: (v: BrandColors) => void;
   onBack: () => void;
   onContinue: () => void;
+  // Spark staff only: a replacement logo is read by AI for its colours, which
+  // is charged each time, so they are asked before it runs again.
+  askBeforeReplacingLogo?: boolean;
 }) {
   const [palettes, setPalettes] = useState<ColorPalette[]>(FALLBACK_COLOR_PALETTES);
   const [logoError, setLogoError] = useState('');
   const [docError, setDocError] = useState('');
   const [reading, setReading] = useState(false);
   const logoColors = useLogoBrandColors(onBrandColorsChange);
+  // Spark only: a valid replacement logo waiting on the "this costs again" answer.
+  const [pendingLogo, setPendingLogo] = useState<File | null>(null);
 
   // Same presets the report builder's cover picker offers, so a company that
   // picks "Navy & Gold" here sees the identical pill there.
@@ -85,6 +92,17 @@ export default function BrandStep({
     }
     const invalid = validateLogoFile(f);
     if (invalid) { setLogoError(invalid); return; }
+    // Asked only after the file passed its checks: a file that would be
+    // refused anyway costs nothing, and a popup before its error is noise.
+    if (askBeforeReplacingLogo && logo) {
+      setPendingLogo(f);
+      return;
+    }
+    takeLogo(f);
+  };
+
+  // Read the logo, show it, and fill the colours from it (the AI step).
+  const takeLogo = (f: File) => {
     readLogoFile(f)
       .then((picked) => {
         onLogoChange(picked);
@@ -226,6 +244,19 @@ export default function BrandStep({
         <button type="button" className="btn bs" onClick={onBack}>← Back</button>
         <button type="button" className="btn bp" onClick={onContinue}>Continue →</button>
       </div>
+
+      <RerunCostDialog
+        open={pendingLogo !== null}
+        title="Replace the logo?"
+        description="A logo is already set. Each new logo is read by AI to pick your brand colours, and that is charged every time."
+        confirmLabel="Replace logo"
+        onCancel={() => setPendingLogo(null)}
+        onConfirm={() => {
+          const f = pendingLogo;
+          setPendingLogo(null);
+          if (f) takeLogo(f);
+        }}
+      />
     </>
   );
 }

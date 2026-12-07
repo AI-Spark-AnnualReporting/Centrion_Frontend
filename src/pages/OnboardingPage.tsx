@@ -12,6 +12,7 @@ import DepartmentSelectionStep from '@/pages/onboarding/DepartmentSelectionStep'
 import SetupInProgressAnimation from '@/pages/onboarding/SetupInProgressAnimation';
 import CompanyIntelStep from '@/pages/onboarding/CompanyIntelStep';
 import UploadReportsStep, { type UploadedReportFile } from '@/pages/onboarding/UploadReportsStep';
+import RerunCostDialog from '@/pages/onboarding/RerunCostDialog';
 import WizardStepper from '@/pages/onboarding/WizardStepper';
 import AiLoadingScreen from '@/pages/onboarding/AiLoadingScreen';
 import { ApiError, companies, extractCompanyProfile, getSectors, sparkInternal, type ExtractedCompanyProfile } from '@/lib/api';
@@ -548,6 +549,10 @@ export default function OnboardingPage() {
 
   // Company-Intel extraction (onboarding doc-upload path).
   const [analyseError, setAnalyseError] = useState('');
+  // True once "Analyse Document" has come back in this session.
+  const [analysedOnce, setAnalysedOnce] = useState(false);
+  // Spark only: the document waiting on the "this costs again" answer.
+  const [pendingAnalyseFile, setPendingAnalyseFile] = useState<File | null>(null);
 
   // Seed the Review form from the company record (loaded on entry — signup may
   // have already extracted the profile in the background).
@@ -644,13 +649,26 @@ export default function OnboardingPage() {
     // website_url out of PERSISTED_PROFILE_FIELDS.
   };
 
-  // "Analyse" on step 1 — upload a document and extract from it (single LLM call).
+  // "Analyse" on step 1. Spark staff are asked first when the AI has already
+  // read a profile for this company (at signup or an earlier Analyse): every
+  // run is a paid AI call, and they tend to retry with one file after another.
   const handleAnalyse = (file: File | null) => {
+    const profileAlreadyRead = analysedOnce || aiFilledFields.size > 0;
+    if (isSpark && profileAlreadyRead) {
+      setPendingAnalyseFile(file);
+      return;
+    }
+    runAnalyse(file);
+  };
+
+  // Upload a document and extract from it (single LLM call).
+  const runAnalyse = (file: File | null) => {
     setAnalyseError('');
     setStep('analysing');
     extractCompanyProfile(file, undefined)
       .then((data) => {
         applyExtracted(data);
+        setAnalysedOnce(true);
         setStep('review');
       })
       .catch((err) => {
@@ -801,12 +819,26 @@ export default function OnboardingPage() {
           <WizardStepper current={stepNumber} />
 
           {step === 'intel' && (
-            <CompanyIntelStep
-              urlFailed={urlFailed}
-              onAnalyse={handleAnalyse}
-              onSkipManual={() => setStep('review')}
-              serverError={analyseError}
-            />
+            <>
+              <CompanyIntelStep
+                urlFailed={urlFailed}
+                onAnalyse={handleAnalyse}
+                onSkipManual={() => setStep('review')}
+                serverError={analyseError}
+              />
+              <RerunCostDialog
+                open={pendingAnalyseFile !== null}
+                title="Analyse another document?"
+                description="The AI has already read a company profile for this company. Each new analysis is a separate AI run and is charged every time. Details the new document gives will replace the matching ones; the rest stay as they are."
+                confirmLabel="Analyse again"
+                onCancel={() => setPendingAnalyseFile(null)}
+                onConfirm={() => {
+                  const file = pendingAnalyseFile;
+                  setPendingAnalyseFile(null);
+                  runAnalyse(file);
+                }}
+              />
+            </>
           )}
 
           {step === 'review' && (
@@ -977,6 +1009,7 @@ export default function OnboardingPage() {
             <BrandStep
               logo={logo}
               onLogoChange={setLogo}
+              askBeforeReplacingLogo={isSpark}
               guideline={guideline}
               onGuidelineChange={setGuideline}
               brandColors={brandColors}
