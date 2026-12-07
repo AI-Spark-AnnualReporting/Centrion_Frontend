@@ -691,6 +691,22 @@ body {
   .ob-review-foot .ob-ai-note { grid-column: 1 / -1; grid-row: 2; }
 }
 
+/* Upload Reports footer (onboarding): Back on the left, Skip + the main action
+   on the right — the same row steps 2-4 end with. Only when the card is truly
+   too narrow for one line do the actions wrap under Back, still right-aligned,
+   so the long main label never squeezes or clips. */
+.ob-upload-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin-top: 22px; }
+.ob-upload-actions { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 16px; }
+.ob-upload-foot .bp:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+.ob-skip-link {
+  background: none; border: none; padding: 7px 2px; cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 700; color: #5A6080;
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
+  transition: color .15s, text-decoration-color .15s;
+}
+.ob-skip-link:hover { color: #4040C8; text-decoration-color: currentColor; }
+.ob-skip-link:focus-visible { outline: 2px solid #4040C8; outline-offset: 2px; border-radius: 4px; }
+
 /* The three tick-boxes: 3 across, shrinking with the card; 2 across when narrow
    (minmax(0, …) lets long labels wrap instead of pushing the row off the card). */
 .ob-check-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }

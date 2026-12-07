@@ -181,6 +181,9 @@ export default function UploadReportsStep({
   // Omitted by the standalone Upload Reports page — there's nothing to skip past
   // there, the user chose to open it.
   onSkip,
+  // Onboarding only: back to the Departments step. When given, the bottom of
+  // the step becomes the same Back | Continue footer row as steps 2-4.
+  onBack,
   submitLabel,
   docTypes,
   disabled = false,
@@ -188,6 +191,7 @@ export default function UploadReportsStep({
 }: {
   onProcess: (files: UploadedReportFile[]) => void;
   onSkip?: () => void;
+  onBack?: () => void;
   submitLabel?: string;
   // Which slots to render. Omitted (onboarding) => all four. The in-app page passes
   // ['annual','esg'] because the ingest only ever reads those two — the other slots
@@ -284,23 +288,76 @@ export default function UploadReportsStep({
         ))}
       </div>
 
-      <button
-        type="button"
-        className="btn-auth"
-        style={{ marginTop: 20, opacity: canProcess ? 1 : 0.55, cursor: canProcess ? 'pointer' : 'not-allowed' }}
-        disabled={!canProcess}
-        onClick={() => canProcess && onProcess(collected)}
-      >
-        {disabled && disabledLabel
-          ? disabledLabel
-          : anyValidating ? 'Checking your documents…' : submitLabel ?? 'Process Reports & Build Dashboard →'}
-      </button>
+      {onBack ? (
+        <WizardFooter
+          onBack={onBack}
+          onSkip={onSkip}
+          canProcess={canProcess}
+          onProcess={() => onProcess(collected)}
+          processLabel={anyValidating ? 'Checking your documents…' : submitLabel ?? 'Process Reports & Build Dashboard →'}
+        />
+      ) : (
+        <>
+          <button
+            type="button"
+            className="btn-auth"
+            style={{ marginTop: 20, opacity: canProcess ? 1 : 0.55, cursor: canProcess ? 'pointer' : 'not-allowed' }}
+            disabled={!canProcess}
+            onClick={() => canProcess && onProcess(collected)}
+          >
+            {disabled && disabledLabel
+              ? disabledLabel
+              : anyValidating ? 'Checking your documents…' : submitLabel ?? 'Process Reports & Build Dashboard →'}
+          </button>
 
-      {onSkip && (
-        <button type="button" className="ob-skip" onClick={onSkip}>
-          Skip for now — upload from your dashboard later
-        </button>
+          {onSkip && (
+            <button type="button" className="ob-skip" onClick={onSkip}>
+              Skip for now — upload from your dashboard later
+            </button>
+          )}
+        </>
       )}
     </>
+  );
+}
+
+/** The onboarding footer: Back on the left; Skip and the main action on the
+ *  right — the same row the earlier steps end with.
+ *
+ *  Back stays clickable while a file is still being checked: the wizard keeps
+ *  this step alive while you are away, so the check finishes in the background
+ *  and its result is here when you return. */
+function WizardFooter({
+  onBack,
+  onSkip,
+  canProcess,
+  onProcess,
+  processLabel,
+}: {
+  onBack: () => void;
+  onSkip?: () => void;
+  canProcess: boolean;
+  onProcess: () => void;
+  processLabel: string;
+}) {
+  return (
+    <div className="ob-upload-foot">
+      <button type="button" className="btn bs" onClick={onBack}>← Back</button>
+      <div className="ob-upload-actions">
+        {onSkip && (
+          <button type="button" className="ob-skip-link" onClick={onSkip}>
+            Skip for now
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn bp"
+          disabled={!canProcess}
+          onClick={() => canProcess && onProcess()}
+        >
+          {processLabel}
+        </button>
+      </div>
+    </div>
   );
 }

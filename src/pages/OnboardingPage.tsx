@@ -538,6 +538,14 @@ export default function OnboardingPage() {
   // uploaded to the Document Bank + run through report-style extraction.
   const [uploadedFiles, setUploadedFiles] = useState<UploadedReportFile[]>([]);
 
+  // True once the Upload Reports step has been opened. From then on it stays
+  // mounted (hidden while another step shows): it holds the picked files and
+  // their checks in its own state, and each pick already cost an AI check and
+  // a Document Bank upload. Unmounting it on Back would make the user upload
+  // — and pay for — the same files again.
+  const [uploadVisited, setUploadVisited] = useState(false);
+  if (step === 'upload' && !uploadVisited) setUploadVisited(true);
+
   // Company-Intel extraction (onboarding doc-upload path).
   const [analyseError, setAnalyseError] = useState('');
 
@@ -997,8 +1005,10 @@ export default function OnboardingPage() {
             />
           )}
 
-          {step === 'upload' && (
+          {(step === 'upload' || uploadVisited) && (
+            <div hidden={step !== 'upload'}>
             <UploadReportsStep
+              onBack={() => setStep('departments')}
               onProcess={(files) => {
                 // Persist intent across the post-onboarding ProtectedRoute redirect
                 // (which strips router state) so the dashboard lands on the
@@ -1017,6 +1027,7 @@ export default function OnboardingPage() {
                 startProcessing();
               }}
             />
+            </div>
           )}
         </div>
       </div>
