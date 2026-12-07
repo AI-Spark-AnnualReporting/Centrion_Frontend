@@ -134,7 +134,13 @@ export default function UploadReportsPage() {
         />
       </div>
 
-      <UploadedReportsList refreshKey={listKey} extraction={extraction} />
+      <UploadedReportsList
+        refreshKey={listKey}
+        extraction={extraction}
+        // Re-reads the extraction so the Contents chip and popup show the uploaded
+        // contents page. Reuses the run key: its few extra polls are harmless.
+        onContentsUploaded={() => setRunKey((key) => key + 1)}
+      />
     </div>
   );
 }

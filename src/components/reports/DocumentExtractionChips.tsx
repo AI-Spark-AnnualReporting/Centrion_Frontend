@@ -10,6 +10,7 @@ import {
   SummaryPopup,
 } from './AnnualReportExtraction';
 import { LiveStepsTable } from './ExtractionLiveTable';
+import ContentsPageUpload from './ContentsPageUpload';
 import {
   EXTRACTION_CATEGORIES,
   POPUP_TITLES,
@@ -60,6 +61,8 @@ interface DocumentExtractionChipsProps {
   filename: string;
   /** Which chips this file shows: all four for an annual report, ESG only for an ESG file. */
   categoryKeys: CategoryKey[];
+  /** Reload the page's data after the user uploaded a contents page. */
+  onContentsUploaded?: () => void;
 }
 
 /** The chips for one file, and the popup the clicked one opens. */
@@ -68,6 +71,7 @@ export default function DocumentExtractionChips({
   documentId,
   filename,
   categoryKeys,
+  onContentsUploaded,
 }: DocumentExtractionChipsProps) {
   const [openKey, setOpenKey] = useState<CategoryKey | null>(null);
   const steps = chipSteps(data);
@@ -98,6 +102,7 @@ export default function DocumentExtractionChips({
             data={data}
             documentId={documentId}
             filename={filename}
+            onContentsUploaded={onContentsUploaded}
           />
         </SummaryPopup>
       )}
@@ -164,12 +169,13 @@ function StateIcon({ state, size }: { state: CategoryState; size: number }): Rea
 }
 
 /** The popup body for one category. */
-function CategoryDetails({ category, steps, data, documentId, filename }: {
+function CategoryDetails({ category, steps, data, documentId, filename, onContentsUploaded }: {
   category: ExtractionCategory;
   steps: LiveStep[];
   data: Extraction;
   documentId: string;
   filename: string;
+  onContentsUploaded?: () => void;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -181,7 +187,13 @@ function CategoryDetails({ category, steps, data, documentId, filename }: {
       ) : (
         <>
           <StatusLine steps={steps} />
-          <CategoryBody categoryKey={category.key} data={data} documentId={documentId} />
+          <CategoryBody
+            categoryKey={category.key}
+            data={data}
+            documentId={documentId}
+            failed={categoryState(steps) === 'failed'}
+            onContentsUploaded={onContentsUploaded}
+          />
         </>
       )}
     </div>
@@ -213,15 +225,25 @@ function StatusLine({ steps }: { steps: LiveStep[] }) {
 }
 
 /** What was found for Contents, Departments or ESG. */
-function CategoryBody({ categoryKey, data, documentId }: {
+function CategoryBody({ categoryKey, data, documentId, failed, onContentsUploaded }: {
   categoryKey: CategoryKey;
   data: Extraction;
   documentId: string;
+  /** The category's chip is red ("Not extracted"). */
+  failed: boolean;
+  onContentsUploaded?: () => void;
 }) {
   if (categoryKey === 'contents') {
     const report = data.reports.find((item) => item.document.id === documentId) ?? null;
+    const reportId = report?.document.report_id ?? null;
+    // The upload is offered only when nothing was read: never over a contents page
+    // that was found, and never while a run is still reading.
+    const offerUpload = failed && !report?.contents_page?.found && !!reportId && !!onContentsUploaded;
     return (
       <>
+        {offerUpload && reportId && onContentsUploaded && (
+          <ContentsPageUpload reportId={reportId} onUploaded={onContentsUploaded} />
+        )}
         <PopupPart title="Sections (what the Previous option shows)">
           <Sections sections={data.sections} />
         </PopupPart>

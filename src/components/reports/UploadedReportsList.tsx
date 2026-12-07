@@ -141,9 +141,11 @@ function buildCategories(
  * `extraction` is what the panel below loaded; the file(s) its last run read get the
  * Contents / Departments / ESG / General info chips.
  */
-export default function UploadedReportsList({ refreshKey = 0, extraction = null }: {
+export default function UploadedReportsList({ refreshKey = 0, extraction = null, onContentsUploaded }: {
   refreshKey?: number;
   extraction?: Extraction | null;
+  /** Reload the extraction after the user uploaded a contents page in a chip's popup. */
+  onContentsUploaded?: () => void;
 }) {
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;
@@ -206,6 +208,7 @@ export default function UploadedReportsList({ refreshKey = 0, extraction = null 
         documentId={doc.id}
         filename={doc.filename}
         categoryKeys={categoryKeys}
+        onContentsUploaded={onContentsUploaded}
       />
     );
   }
