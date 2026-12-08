@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import AiLoadingScreen from '@/pages/onboarding/AiLoadingScreen';
 import { quarterlyArabic, type TranslationJob } from '@/lib/quarterlyArabicApi';
 
-const ACCENT = '#4040C8';
 const DARK = '#1F2340';
 const MUTED = '#6B7280';
+
+const TIPS = [
+  'Every figure stays exactly as in the English report: only the words are translated.',
+  'Names and line items are translated one way across every section.',
+  'You can export the Arabic report as PDF or Word once it is ready.',
+  'Create again makes a fresh translation from the approved English report.',
+];
 
 const STEPS = [
   'Preparing the translation brief',
@@ -12,8 +19,9 @@ const STEPS = [
 ];
 
 /**
- * Follows one translation: a full-screen progress view, then onDone, or a
- * failure card with Retry. jobId null = the start request is still on its way;
+ * Follows one translation: the standard full-screen AI loader (Centriyon
+ * logo, milestones, tips) driven by the job's real progress, then onDone, or
+ * a failure card with Retry. jobId null = the start request is still on its way;
  * the view shows at once at its first step.
  */
 export function TranslationProgress({
@@ -30,12 +38,10 @@ export function TranslationProgress({
   onClose: () => void;
 }) {
   const [job, setJob] = useState<TranslationJob | null>(null);
-  const finished = useRef(false);
 
   // Re-read the job every 3 s until it ends.
   useEffect(() => {
     if (!jobId) return;
-    finished.current = false;
     setJob(null);
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -53,13 +59,6 @@ export function TranslationProgress({
     poll();
     return () => { stopped = true; clearTimeout(timer); };
   }, [companyId, jobId]);
-
-  useEffect(() => {
-    if (job?.status === 'completed' && !finished.current) {
-      finished.current = true;
-      onDone();
-    }
-  }, [job, onDone]);
 
   if (job?.status === 'failed' || job?.status === 'timeout') {
     return (
@@ -87,40 +86,26 @@ export function TranslationProgress({
   const translating = job?.stage === 'translate' && (job.total ?? 0) > 0;
   const done = job?.done ?? 0;
   const total = job?.total ?? 0;
-  const isComplete = job?.status === 'completed';
-  const percent = isComplete ? 100 : translating ? 5 + Math.round((done / total) * 90) : 3;
-  const activeStep = isComplete ? 2 : translating ? 1 : 0;
+  // The brief is a small first step; the sections are the rest of the bar.
+  const progress = translating ? 5 + Math.round((done / total) * 90) : 3;
 
   return (
-    <div role="status" aria-live="polite" style={overlay}>
-      <div style={card}>
-        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: DARK }}>
-          {isComplete ? 'Your Arabic report is ready' : 'Creating your Arabic report'}
-        </h2>
-        <p style={{ margin: '6px 0 18px', fontSize: 13, color: MUTED }}>
-          {isComplete
-            ? 'Opening it now.'
-            : translating
-              ? 'Each section is translated with the same terms and style.'
-              : 'Reading the whole report to fix names, terms and style first.'}
-        </p>
-        <div style={{ height: 8, borderRadius: 99, background: '#E6E8F5', overflow: 'hidden' }}>
-          <div style={{ width: `${percent}%`, height: '100%', background: ACCENT, transition: 'width .4s ease' }} />
-        </div>
-        <p style={{ margin: '8px 0 16px', fontSize: 12, color: MUTED }}>
-          {translating ? `${done} of ${total} sections` : 'Preparing the translation brief'}
-        </p>
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {STEPS.map((step, index) => (
-            <li key={step} style={{ fontSize: 13, display: 'flex', gap: 8, alignItems: 'center', color: index <= activeStep ? DARK : MUTED, fontWeight: index === activeStep ? 700 : 500 }}>
-              <span aria-hidden="true" style={{ width: 18, textAlign: 'center', color: index < activeStep || isComplete ? '#16A34A' : ACCENT }}>
-                {index < activeStep || isComplete ? '✓' : index === activeStep ? '●' : '○'}
-              </span>
-              {step}
-            </li>
-          ))}
-        </ol>
-      </div>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1400, overflowY: 'auto' }}>
+      <AiLoadingScreen
+        title="Creating your Arabic report"
+        subtitle={translating
+          ? 'Each section is translated with the same terms and style.'
+          : 'Reading the whole report to fix names, terms and style first.'}
+        milestones={STEPS}
+        tips={TIPS}
+        controlledProgress={progress}
+        progressCaption={translating ? `${done} of ${total} sections` : 'Preparing the translation brief'}
+        activeMilestone={translating ? 1 : 0}
+        done={job?.status === 'completed'}
+        doneTitle="Your Arabic report is ready"
+        doneSubtitle="Opening it now."
+        onDone={onDone}
+      />
     </div>
   );
 }
