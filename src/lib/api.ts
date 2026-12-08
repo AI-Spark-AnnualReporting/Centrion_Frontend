@@ -68,6 +68,7 @@ import type {
   CreateCompanyResponse,
   DepartmentSuggestionsResponse,
   LatestOutlineResponse,
+  ReportOutlineDetail,
   Sector,
   SectorsResponse,
 } from "@/types/company";
@@ -1072,6 +1073,19 @@ export const companies = {
   // which is why that page polls this same call while a run is in progress.
   getAnnualReportExtraction: (companyId: string) =>
     request<AnnualReportExtraction>(`/api/v1/companies/${companyId}/annual-report-extraction`),
+
+  // When the automatic read found no contents page: the user uploads just the contents
+  // page (one PDF, or 1-3 PNG/JPG/WebP screenshots) and one AI call reads it. Saved on
+  // the report, and as the company's outline when this is its newest report. A file
+  // that isn't a contents page is refused with a message to show as-is (ApiError).
+  uploadContentsPage: (companyId: string, reportId: string, files: File[]) => {
+    const form = new FormData();
+    for (const file of files) form.append("files", file);
+    return postForm<{ contents_page: ReportOutlineDetail; company_wide: boolean }>(
+      `/api/v1/companies/${encodeURIComponent(companyId)}/reports/${encodeURIComponent(reportId)}/contents-page`,
+      form,
+    );
+  },
 
   // The logo lives behind its own endpoint because it's ~1.4 MB of inline
   // base64 and getMyCompany() runs on nearly every page — fetch it only where

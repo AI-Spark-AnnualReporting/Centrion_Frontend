@@ -341,7 +341,10 @@ export function ContentsPage({ detail }: { detail: ReportOutlineDetail | null })
   return (
     <div>
       <FactRow label="Found" value={detail.found ? 'Yes' : 'No'} />
-      <FactRow label="Read from" value={detail.source} />
+      <FactRow
+        label="Read from"
+        value={detail.source === 'user_upload' ? 'your upload' : detail.source}
+      />
       <FactRow label="Confidence" value={detail.confidence} />
       <FactRow label="Contents page number(s)" value={detail.pages?.join(', ')} />
       <FactRow label="Pages in the report" value={detail.page_count} />

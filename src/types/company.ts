@@ -56,7 +56,7 @@ export interface ReportOutlineEntry {
 // Different things to tell a user, so keep them distinguishable.
 export interface ReportOutlineDetail {
   found?: boolean;
-  source?: 'bookmarks' | 'vision' | 'none';
+  source?: 'bookmarks' | 'vision' | 'none' | 'user_upload';
   confidence?: 'high' | 'medium' | 'low' | null;
   reason?: string | null;
   failed_checks?: string[];
