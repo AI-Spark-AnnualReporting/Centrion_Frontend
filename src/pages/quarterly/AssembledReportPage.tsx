@@ -8,6 +8,7 @@ import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { CoverTemplatePicker } from '@/components/quarterly/CoverTemplatePicker';
 import { ApproveConfirmDialog } from '@/components/quarterly/ApproveConfirmDialog';
 import { DownloadMenu } from '@/components/quarterly/DownloadMenu';
+import { ArabicReportButton } from '@/components/quarterly/ArabicReportButton';
 import { EditableSectionContent } from '@/components/quarterly/EditableSectionContent';
 import { ReportHubPanel } from '@/components/communications/ReportHubPanel';
 import { ReportStatusCard, formatApprovedDate } from '@/components/shared/ReportStatusCard';
@@ -359,6 +360,7 @@ export default function AssembledReportPage() {
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2L5 8.7l4.5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 Approved &amp; Locked{approvedAt ? ` · ${formatApprovedDate(approvedAt) ?? ''}` : ''}
               </span>
+              <ArabicReportButton companyId={companyId} reportId={reportId ?? null} />
               <DownloadMenu companyId={companyId} reportId={reportId ?? null} title={coverMeta.title ?? undefined} label="Export" />
             </>
           ) : (

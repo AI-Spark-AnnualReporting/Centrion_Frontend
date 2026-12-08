@@ -44,6 +44,7 @@ import FinancialSectionsPage from "./pages/quarterly/FinancialSectionsPage";
 import OutlinePage from "./pages/quarterly/OutlinePage";
 import PreviewPage from "./pages/quarterly/PreviewPage";
 import AssembledReportPage from "./pages/quarterly/AssembledReportPage";
+import ArabicReportPage from "./pages/quarterly/ArabicReportPage";
 import EarningsSetupPage from "./pages/earnings/EarningsSetupPage";
 import EarningsOutlinePage from "./pages/earnings/EarningsOutlinePage";
 import EarningsPreviewPage from "./pages/earnings/EarningsPreviewPage";
@@ -232,6 +233,7 @@ const App = () => (
             <Route path="/quarterly-report/:reportId/outline" element={<OutlinePage />} />
             <Route path="/quarterly-report/:reportId/preview" element={<PreviewPage />} />
             <Route path="/quarterly-report/:reportId/report" element={<AssembledReportPage />} />
+            <Route path="/quarterly-report/:reportId/report/arabic" element={<ArabicReportPage />} />
           </Route>
           <Route path="/reports/processing" element={<ProcessingPage />} />
           <Route path="/reports/:reportId" element={<ReportDetailPage />} />

@@ -1,0 +1,310 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { Skeleton } from '@/components/ui/skeleton';
+import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
+import { DownloadMenu } from '@/components/quarterly/DownloadMenu';
+import { SectionContent } from '@/components/quarterly/SectionContent';
+import { TranslationProgress } from '@/components/quarterly/TranslationProgress';
+import { ArabicApiError, quarterlyArabic, type ArabicReport } from '@/lib/quarterlyArabicApi';
+import type { AssembledSection, BrandColors, ProducedSection } from '@/types/quarterly';
+
+/**
+ * The quarterly report's Arabic edition, on its own page (opened in a new tab
+ * from the Report page). Read-only, right to left, with Create again and
+ * Export Arabic. Opened with ?create=1 it starts the first translation itself.
+ * Plan: Centriton/.claude/plans/quarterly-create-arabic.md
+ */
+
+const DARK = '#1F2340';
+const MUTED = '#6B7280';
+const BRAND = 'var(--brand-primary, #4040C8)';
+const MONO = "'DM Mono', 'Courier New', monospace";
+const DOC_WIDTH = 820;
+const ARABIC_FONT = "'Noto Naskh Arabic', 'Geeza Pro', 'Arial', serif";
+
+/** The cover's values from the Arabic report, defensively. */
+function coverValues(report: ArabicReport | null): Record<string, string> {
+  const cover = report?.cover as unknown as { values?: Record<string, unknown> } | null | undefined;
+  const values = cover?.values ?? {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values)) {
+    if (typeof value === 'string') out[key] = value;
+  }
+  return out;
+}
+
+/** The cover template key, from the cover payload. */
+function coverTemplateKey(report: ArabicReport | null): string | null {
+  const cover = report?.cover as unknown as { template_key?: unknown; key?: unknown } | null | undefined;
+  if (typeof cover?.template_key === 'string') return cover.template_key;
+  if (typeof cover?.key === 'string') return cover.key;
+  return null;
+}
+
+/** Brand colours from the top level, or the cover. */
+function brandOf(report: ArabicReport | null): BrandColors | null {
+  const raw = (report?.brand ?? (report?.cover as unknown as { brand?: unknown })?.brand) as
+    | Record<string, unknown> | null | undefined;
+  if (raw && typeof raw.primary === 'string' && typeof raw.secondary === 'string') {
+    return { primary: raw.primary, secondary: raw.secondary, palette_key: typeof raw.palette_key === 'string' ? raw.palette_key : '' };
+  }
+  return null;
+}
+
+/** An assembled section in the shape the shared renderer reads. */
+function toProducedSection(section: AssembledSection): ProducedSection {
+  const raw = section.content as unknown;
+  const content = raw == null ? null : typeof raw === 'string' ? raw : JSON.stringify(raw);
+  return {
+    section_code: section.section_code,
+    title: section.title,
+    display_order: section.display_order ?? 0,
+    source_type: section.source_type ?? '',
+    mode: section.mode,
+    status: 'produced',
+    content,
+    feeder_status: 'ready',
+    analysis: section.analysis ?? null,
+  };
+}
+
+function formatWhen(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+export default function ArabicReportPage() {
+  const { reportId } = useParams<{ reportId: string }>();
+  const { user } = useAuth();
+  const companyId = user?.company_id ?? null;
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const askedToCreate = searchParams.get('create') === '1';
+
+  const [report, setReport] = useState<ArabicReport | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [notApproved, setNotApproved] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // The translation being followed: running = the progress view is up.
+  const [running, setRunning] = useState(askedToCreate);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [confirmAgain, setConfirmAgain] = useState(false);
+  const createStarted = useRef(false);
+
+  // ── load the Arabic edition (404 = not created yet) ──
+  useEffect(() => {
+    if (!companyId || !reportId) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(null);
+    quarterlyArabic
+      .get(companyId, reportId, controller.signal)
+      .then((next) => { setReport(next); setMissing(false); setLoading(false); })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ArabicApiError && error.status === 404) {
+          setReport(null);
+          setMissing(true);
+        } else {
+          setLoadError(error instanceof Error ? error.message : "Couldn't load the Arabic report.");
+        }
+        setLoading(false);
+      });
+    return () => controller.abort();
+  }, [companyId, reportId, reloadKey]);
+
+  const startRun = useCallback((first: boolean) => {
+    if (!companyId || !reportId) return;
+    setStartError(null);
+    setNotApproved(false);
+    setJobId(null);
+    setRunning(true);
+    quarterlyArabic.start(companyId, reportId, first)
+      .then((started) => setJobId(started.job_id))
+      .catch((error: unknown) => {
+        setRunning(false);
+        const status = error instanceof ArabicApiError ? error.status : 0;
+        const message = error instanceof Error ? error.message : "Couldn't start the Arabic report.";
+        // First Create Arabic, but it was made meanwhile: just show it.
+        if (first && status === 409 && message === 'The Arabic report is ready.') {
+          setReloadKey((k) => k + 1);
+          return;
+        }
+        if (status === 409) setNotApproved(true);
+        setStartError(message);
+      });
+  }, [companyId, reportId]);
+
+  // ── ?create=1: start the first translation once, and drop the flag so a
+  // refresh doesn't start a second one ──
+  useEffect(() => {
+    if (!askedToCreate || createStarted.current || !companyId || !reportId) return;
+    createStarted.current = true;
+    navigate(`/quarterly-report/${encodeURIComponent(reportId)}/report/arabic`, { replace: true });
+    startRun(true);
+  }, [askedToCreate, companyId, reportId, navigate, startRun]);
+
+  // ── a translation already running (a reload mid-way): show its progress ──
+  useEffect(() => {
+    if (askedToCreate || !companyId || !reportId) return;
+    let cancelled = false;
+    quarterlyArabic.running(companyId, reportId)
+      .then((answer) => {
+        if (!cancelled && answer.job_id) { setJobId(answer.job_id); setRunning(true); }
+      })
+      .catch(() => { /* nothing running we can see: the page shows as usual */ });
+    return () => { cancelled = true; };
+    // Once per open: askedToCreate is read from the first address only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId, reportId]);
+
+  const finished = useCallback(() => {
+    setRunning(false);
+    setJobId(null);
+    setReloadKey((k) => k + 1);
+  }, []);
+
+  if (!companyId || !reportId) return null;
+
+  const values = coverValues(report);
+  const brand = brandOf(report);
+  const sections = (report?.sections ?? []).map(toProducedSection);
+  const createdAt = formatWhen(report?.arabic_created_at);
+  const englishPage = `/quarterly-report/${encodeURIComponent(reportId)}/report`;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      {/* Toolbar */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 28px 14px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+          <Link to={englishPage} aria-label="Back to the English report" title="Back to the English report"
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: 8, border: '1px solid #E4E6F1', background: '#fff', color: DARK, textDecoration: 'none' }}>
+            ←
+          </Link>
+          <div style={{ minWidth: 0 }}>
+            <h1 style={{ fontSize: 20, fontWeight: 800, color: DARK, margin: 0, lineHeight: 1.2, display: 'flex', alignItems: 'center', gap: 8 }}>
+              Arabic report
+              <span lang="ar" style={{ fontSize: 12, fontWeight: 700, padding: '2px 9px', borderRadius: 99, background: '#EEF0FF', color: '#3730A3' }}>العربية</span>
+            </h1>
+            <p style={{ margin: '4px 0 0', fontSize: 12, color: MUTED }}>
+              {report
+                ? `${createdAt ? `Created ${createdAt} · ` : ''}from the approved English report · read-only`
+                : 'Made from the approved English report.'}
+            </p>
+          </div>
+        </div>
+        {report && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button type="button" onClick={() => setConfirmAgain(true)} disabled={running}
+              style={{ fontSize: 12.5, fontWeight: 700, padding: '9px 16px', borderRadius: 8, color: DARK, background: '#fff', border: '1px solid #D1D5DB', cursor: running ? 'default' : 'pointer', opacity: running ? 0.6 : 1 }}>
+              Create again
+            </button>
+            <DownloadMenu companyId={companyId} reportId={reportId} label="Export Arabic"
+              onDownload={(format) => quarterlyArabic.download(companyId, reportId, format)} />
+          </div>
+        )}
+      </div>
+
+      {startError && !running && (
+        <div role="alert" style={{ margin: '0 28px 12px', padding: '10px 14px', borderRadius: 10, background: '#FEF2F2', border: '1px solid #FECACA', fontSize: 13, color: '#B91C1C', overflowWrap: 'anywhere' }}>
+          {startError}
+        </div>
+      )}
+
+      {/* Document */}
+      <div style={{
+        flex: 1, minHeight: 0, overflowY: 'auto', background: '#F4F5FB', padding: '20px 28px 40px',
+        ['--brand-primary' as string]: brand?.primary ?? '#4040C8',
+        ['--brand-secondary' as string]: brand?.secondary ?? '#4040C8',
+      }}>
+        {loading && !running ? (
+          <div role="status" aria-label="Loading the Arabic report" style={{ maxWidth: DOC_WIDTH, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <Skeleton className="w-full" style={{ height: 300, borderRadius: 12 }} />
+            <Skeleton className="w-full" style={{ height: 160, borderRadius: 12 }} />
+          </div>
+        ) : loadError ? (
+          <div style={{ maxWidth: 760, margin: '0 auto', padding: '16px 20px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+            <span style={{ fontSize: 13, color: '#DC2626' }}>{loadError}</span>
+            <button className="bs" style={{ fontSize: 12, padding: '6px 14px' }} onClick={() => setReloadKey((k) => k + 1)}>Retry</button>
+          </div>
+        ) : missing || !report ? (
+          <div style={{ maxWidth: 440, margin: '60px auto', textAlign: 'center' }}>
+            <div lang="ar" aria-hidden="true" style={{ fontSize: 30, color: '#4040C8', fontFamily: ARABIC_FONT }}>ع</div>
+            <h2 style={{ fontSize: 18, fontWeight: 800, color: DARK, margin: '8px 0 6px' }}>No Arabic version yet</h2>
+            <p style={{ fontSize: 13, color: MUTED, margin: '0 0 18px' }}>
+              {notApproved
+                ? 'Approve the report first, then create the Arabic version.'
+                : 'Create the Arabic report from the approved English report.'}
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+              <button type="button" className="bp" onClick={() => startRun(true)} disabled={running || notApproved}
+                style={{ fontSize: 13, padding: '10px 18px', opacity: running || notApproved ? 0.6 : 1 }}>
+                Create Arabic
+              </button>
+              <Link to={englishPage} className="bs" style={{ fontSize: 13, padding: '10px 18px', textDecoration: 'none' }}>English report</Link>
+            </div>
+          </div>
+        ) : (
+          <div dir="rtl" lang="ar" className="qr-arabic-edition" style={{ maxWidth: DOC_WIDTH, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <style>{`.qr-arabic-edition, .qr-arabic-edition * { font-family: ${ARABIC_FONT} !important; }`}</style>
+            <CoverRenderer
+              companyName={values.company_name ?? null}
+              period={values.period_label ?? null}
+              title={values.title ?? null}
+              preparedOn={values.prepared_on ?? null}
+              brand={brand}
+              templateKey={coverTemplateKey(report)}
+              maxWidth={DOC_WIDTH}
+            />
+            <div className="card" style={{ padding: '32px 40px', maxWidth: DOC_WIDTH }}>
+              {sections.map((section, index) => (
+                <section key={section.section_code} style={{ marginBottom: 34 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+                    <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, color: BRAND }}>{String(index + 1).padStart(2, '0')}</span>
+                    <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: BRAND, lineHeight: 1.4 }}>{section.title}</h2>
+                  </div>
+                  <SectionContent section={section} showAnalysis companyId={companyId} />
+                </section>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {confirmAgain && (
+        <div role="dialog" aria-modal="true" aria-labelledby="qr-ar-again" style={{ position: 'fixed', inset: 0, zIndex: 1300, background: 'rgba(15,17,35,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ background: '#fff', borderRadius: 14, padding: '24px 26px', maxWidth: 440, width: '100%' }}>
+            <h2 id="qr-ar-again" style={{ margin: 0, fontSize: 17, fontWeight: 800, color: DARK }}>Create the Arabic report again?</h2>
+            <p style={{ margin: '8px 0 20px', fontSize: 13, color: '#374151' }}>
+              This translates the English again and replaces the current Arabic report.
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button type="button" className="bs" style={{ fontSize: 13, padding: '8px 16px' }} onClick={() => setConfirmAgain(false)}>Cancel</button>
+              <button type="button" className="bp" style={{ fontSize: 13, padding: '8px 16px' }}
+                onClick={() => { setConfirmAgain(false); startRun(false); }}>
+                Create again
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {running && (
+        <TranslationProgress
+          companyId={companyId}
+          jobId={jobId}
+          onDone={finished}
+          onRetry={() => startRun(false)}
+          onClose={() => { setRunning(false); setJobId(null); }}
+        />
+      )}
+    </div>
+  );
+}
