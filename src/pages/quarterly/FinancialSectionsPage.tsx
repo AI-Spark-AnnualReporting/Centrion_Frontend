@@ -29,6 +29,7 @@ import {
   type FinancialsResponse,
   type SheetStructureChoice,
 } from '@/types/quarterly';
+import { SentToClientBanner } from '@/components/quarterly/SentToClientBanner';
 
 const ACCENT = '#4040C8';
 const GREEN = '#2E9B57';
@@ -118,7 +119,10 @@ function Shell({ reportId, children }: { reportId?: string; children: React.Reac
       }}
     >
       {reportId && (
-        <QuarterlyReportStepper step="financials" reportId={reportId} metricsMode="custom" />
+        <>
+          <QuarterlyReportStepper step="financials" reportId={reportId} metricsMode="custom" />
+          <SentToClientBanner reportId={reportId} />
+        </>
       )}
       {children}
     </div>

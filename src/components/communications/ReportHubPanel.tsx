@@ -39,6 +39,7 @@ export function ReportHubPanel({
   className = 'card',
   showStatus = true,
   readOnly = false,
+  onChanged,
 }: {
   reportId: string;
   className?: string;
@@ -50,6 +51,10 @@ export function ReportHubPanel({
   // (viewing the existing thread) still renders, since past discussion stays
   // relevant after approval.
   readOnly?: boolean;
+  // Called after a share / approve / send-back here, so the host page can
+  // re-read the report (the quarterly page otherwise kept showing edit
+  // controls on a report the Hub had just approved).
+  onChanged?: () => void;
 }) {
   const { toast } = useToast();
 
@@ -303,6 +308,7 @@ export function ReportHubPanel({
             setSharePayload(payload);
             setOpenThread(true);
             void load();
+            onChanged?.();
           }}
         />,
         document.body,
@@ -338,7 +344,10 @@ export function ReportHubPanel({
             setReviewThreadId(null);
             setOpenThread(true);
           }}
-          onChanged={() => void load()}
+          onChanged={() => {
+            void load();
+            onChanged?.();
+          }}
         />,
         document.body,
       )}

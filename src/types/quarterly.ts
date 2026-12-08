@@ -1052,3 +1052,75 @@ export interface SectionExtractResponse {
   text?: string;
   extracted_text?: string;
 }
+
+// ── Client review ("send to client for approval") ────────────────────────────
+// Backend: Centriton routes/quarterly_client_review.py
+// Plan: Centriton/.claude/plans/quarterly-client-approval-flow.md
+
+export type ClientReviewStatus = 'pending' | 'approved' | 'changes_requested';
+
+export interface ClientReviewComment {
+  id: string;
+  /** null = a comment on the whole report. */
+  section_code: string | null;
+  text: string;
+  created_at: string;
+}
+
+export interface ClientReviewVersion {
+  version_no: number;
+  status: ClientReviewStatus;
+  client_email: string;
+  shared_at: string | null;
+  viewed_at: string | null;
+  decided_at: string | null;
+  email_status: string | null;
+  client_note: string | null;
+  comments: ClientReviewComment[];
+}
+
+export interface ClientReviewCurrent extends ClientReviewVersion {
+  message: string | null;
+  resend_count: number;
+  resends_left: number;
+  next_resend_at: string | null;
+  resend_blocker: string | null;
+  /** Spark staff only, and only while the client has it. */
+  link: string | null;
+}
+
+export interface ClientReviewState {
+  report_id: string;
+  report_status: string | null;
+  sent: boolean;
+  with_client: boolean;
+  can_edit: boolean;
+  can_send: boolean;
+  send_blocker: string | null;
+  next_version_no: number;
+  last_email: string | null;
+  current: ClientReviewCurrent | null;
+  history: ClientReviewVersion[];
+}
+
+export interface ClientShareResult {
+  version_no: number;
+  client_email: string;
+  link: string;
+  email_status: 'sent' | 'failed' | 'skipped' | string;
+}
+
+export interface ClientReviewPayload {
+  status: ClientReviewStatus;
+  version_no: number;
+  company_name: string | null;
+  client_email: string;
+  contact: { name: string | null; email: string | null };
+  message: string | null;
+  /** The frozen copy: same shape as GET .../assemble. */
+  report: AssembledReportResponse & { period?: string | null; content_language?: string | null };
+  comments: ClientReviewComment[];
+  previous_comments: ClientReviewComment[];
+  client_note: string | null;
+  decided_at: string | null;
+}

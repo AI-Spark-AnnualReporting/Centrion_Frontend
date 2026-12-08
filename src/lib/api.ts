@@ -105,10 +105,13 @@ import type {
   CoverSelectionPayload,
   CoverSelectionResponse,
   AssembledReportResponse,
-  ApproveReportResponse,
   SaveSectionContentPayload,
   SaveSectionContentResponse,
   SectionExtractResponse,
+  ClientReviewState,
+  ClientShareResult,
+  ClientReviewPayload,
+  ClientReviewComment,
 } from "@/types/quarterly";
 import type {
   CreateEarningsReportPayload,
@@ -2139,6 +2142,51 @@ function unwrapProducedSection(r: ProducedSectionResponse): ProducedSection {
   return (r as { section?: ProducedSection }).section ?? (r as ProducedSection);
 }
 
+// ── The client's review link (no login) ──────────────────────────────────────
+// Plain fetch on purpose, not request(): the client has no account, so there
+// is no token to send, no X-Company-Id, and a 401/refresh/redirect to the login
+// page would be wrong for them. The token in the URL is their only key.
+async function publicReviewCall<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const url = `${API_BASE_URL}/api/v1/public/quarterly-review/${path}`;
+  const init: RequestInit = { method };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    init.headers = { "Content-Type": "application/json" };
+  }
+  const res = await fetch(url, init);
+  const parsed: unknown = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, res.statusText, parsed, url);
+  return parsed as T;
+}
+
+export const publicQuarterlyReview = {
+  get: (token: string) =>
+    publicReviewCall<ClientReviewPayload>(encodeURIComponent(token)),
+
+  addComment: (token: string, text: string, sectionCode: string | null) =>
+    publicReviewCall<{ comment: ClientReviewComment; comments: ClientReviewComment[] }>(
+      `${encodeURIComponent(token)}/comments`, "POST", { text, section_code: sectionCode },
+    ),
+
+  editComment: (token: string, commentId: string, text: string) =>
+    publicReviewCall<{ comments: ClientReviewComment[] }>(
+      `${encodeURIComponent(token)}/comments/${encodeURIComponent(commentId)}`, "PATCH", { text },
+    ),
+
+  deleteComment: (token: string, commentId: string) =>
+    publicReviewCall<{ comments: ClientReviewComment[] }>(
+      `${encodeURIComponent(token)}/comments/${encodeURIComponent(commentId)}`, "DELETE",
+    ),
+
+  submit: (token: string, decision: "approve" | "request_changes", note?: string) =>
+    publicReviewCall<ClientReviewPayload>(
+      `${encodeURIComponent(token)}/submit`, "POST", { decision, note: note ?? null },
+    ),
+
+  pdfUrl: (token: string) =>
+    `${API_BASE_URL}/api/v1/public/quarterly-review/${encodeURIComponent(token)}/pdf`,
+};
+
 export const quarterlyReports = {
   getCoverage: (companyId: string, reportId: string) =>
     request<QuarterlyCoverageResponse>(
@@ -2611,15 +2659,27 @@ export const quarterlyReports = {
       { signal },
     ),
 
-  // Approve & lock the assembled report — after this the report is read-only
-  // (no edits, regeneration, outline changes, or cover changes) and Export
-  // becomes available. No OpenAPI entry exists yet for this path; it mirrors
-  // every other quarterly action's `.../quarterly/{reportId}/...` convention
-  // rather than the generic (non-quarterly-scoped) reports.approve — confirm
-  // with backend and adjust if it turns out to be the latter.
-  approveReport: (companyId: string, reportId: string) =>
-    request<ApproveReportResponse>(
-      `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/approve`,
+  // ── Client review ("send to client for approval") ──
+  // Approve & Lock was removed (2026-12-08): the client approves through a
+  // private link, or a Hub reviewer does. Plan:
+  // Centriton/.claude/plans/quarterly-client-approval-flow.md
+  getClientReview: (companyId: string, reportId: string, signal?: AbortSignal) =>
+    request<ClientReviewState>(
+      `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/client-review`,
+      { signal },
+    ),
+
+  // Spark staff only. Sends the next version to one client email.
+  shareWithClient: (companyId: string, reportId: string, body: { email: string; message?: string }) =>
+    request<ClientShareResult>(
+      `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/client-review/share`,
+      { method: "POST", body },
+    ),
+
+  // Spark staff only. A new link to the same email; the old one stops working.
+  resendToClient: (companyId: string, reportId: string) =>
+    request<ClientShareResult>(
+      `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/client-review/resend`,
       { method: "POST" },
     ),
 

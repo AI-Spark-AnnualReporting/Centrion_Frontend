@@ -131,6 +131,10 @@ const CertificatePage = lazy(
 const VerifyCertificatePage = lazy(
   () => import("./pages/VerifyCertificatePage"),
 );
+// The client's private review link for a quarterly report (no login).
+const QuarterlyClientReviewPage = lazy(
+  () => import("./pages/QuarterlyClientReviewPage"),
+);
 
 // Annual Report Validator (external reports), Admin's own entry point under
 // Reports Validator — native to Centriyon, unlike Spark's sidebar link, which
@@ -173,6 +177,9 @@ const App = () => (
       <Route element={<PublicSuspense />}>
         <Route path="/verify" element={<VerifyCertificatePage />} />
         <Route path="/verify/:code" element={<VerifyCertificatePage />} />
+        {/* Public — a client approving a quarterly report has no account; the
+            token in the link is their only key (send to client for approval). */}
+        <Route path="/quarterly-review/:token" element={<QuarterlyClientReviewPage />} />
       </Route>
       <Route element={<ProtectedRoute />}>
         {/* Forced password rotation lives outside AppLayout so there's no

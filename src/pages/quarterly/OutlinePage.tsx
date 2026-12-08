@@ -8,6 +8,7 @@ import type { OutlineSection, OutlineResponse, MetricsMode } from '@/types/quart
 import type { ProcessingPageState } from '@/pages/ProcessingPage';
 import { QuarterlyReportStepper } from '@/components/quarterly/QuarterlyReportStepper';
 import { byDisplayOrder, isTableOfContentsSection } from '@/components/quarterly/sectionState';
+import { SentToClientBanner } from '@/components/quarterly/SentToClientBanner';
 
 // ─── colours (shared quarterly conventions) ──────────────────────────────────
 const ACCENT = '#4040C8';
@@ -154,7 +155,10 @@ function Shell({
       }}
     >
       {reportId && (
-        <QuarterlyReportStepper step="outline" reportId={reportId} metricsMode={metricsMode} />
+        <>
+          <QuarterlyReportStepper step="outline" reportId={reportId} metricsMode={metricsMode} />
+          <SentToClientBanner reportId={reportId} />
+        </>
       )}
       {children}
     </div>

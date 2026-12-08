@@ -6,7 +6,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { QuarterlyReportStepper } from '@/components/quarterly/QuarterlyReportStepper';
 import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { CoverTemplatePicker } from '@/components/quarterly/CoverTemplatePicker';
-import { ApproveConfirmDialog } from '@/components/quarterly/ApproveConfirmDialog';
+import { ClientReviewCard } from '@/components/quarterly/ClientReviewCard';
+import { ShareWithClientDialog } from '@/components/quarterly/ShareWithClientDialog';
+import { useClientReviewState } from '@/hooks/use-client-review-state';
 import { DownloadMenu } from '@/components/quarterly/DownloadMenu';
 import { ArabicReportButton } from '@/components/quarterly/ArabicReportButton';
 import { EditableSectionContent } from '@/components/quarterly/EditableSectionContent';
@@ -16,7 +18,6 @@ import { isCoverSection, byDisplayOrder } from '@/components/quarterly/sectionSt
 import type {
   CompanyDesignDefault, ProducedSection, AssembledSection, CoverTemplate, ColorPalette, BrandColors, CoverSelectionPayload, MetricsMode, Typography } from '@/types/quarterly';
 import type { ProducedSection, AssembledSection, CoverTemplate, ColorPalette, BrandColors, CoverSelectionPayload, MetricsMode } from '@/types/quarterly';
-import { isAdminLevel } from '@/constants/roles';
 
 const ACCENT = '#4040C8';
 const GREEN = '#10B981';
@@ -43,7 +44,7 @@ function asBrand(v: unknown): BrandColors | null {
   }
   return null;
 }
-function readCoverSelection(res: unknown): { key: string | null; brand: BrandColors | null; typography: Typography | null } {
+export function readCoverSelection(res: unknown): { key: string | null; brand: BrandColors | null; typography: Typography | null } {
   const cover = pick(res, 'cover') ?? pick(res, 'selected') ?? pick(res, 'cover_template');
   const key =
     asStr(pick(res, 'cover_template_key')) ??
@@ -137,9 +138,9 @@ export default function AssembledReportPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;
-  // Approve & Lock is admin-only — a non-admin has nothing to do with the
-  // button, so it isn't there at all rather than sitting greyed out.
-  const isAdmin = isAdminLevel(user?.role);
+  // Only Spark staff send the report to the client (backend: spark_internal
+  // only). Approve & Lock was removed — the client or a Hub reviewer approves.
+  const isSpark = user?.role === 'spark_internal';
 
   const [sections, setSections] = useState<ProducedSection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -168,20 +169,27 @@ export default function AssembledReportPage() {
   const [savedCode, setSavedCode] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
 
-  // approve & lock
+  // approval
   // The Reports page passes whether this report is approved, so the locked
   // header shows at once. Without it (a direct link or a refresh) the status is
-  // unknown until the report loads, and the edit/approve actions stay hidden
-  // until then — an approved report used to show "Approve & Lock" for the whole
+  // unknown until the report loads, and the edit actions stay hidden until
+  // then — an approved report used to show its edit actions for the whole
   // load (QA audit QR-05).
   const approvedHint = readApprovedHint(useLocation().state);
   const [approved, setApproved] = useState(approvedHint === true);
   const [approvedAt, setApprovedAt] = useState<string | null>(null);
   // Only for the step indicator — Custom reports have an extra Financial Data step.
   const [metricsMode, setMetricsMode] = useState<MetricsMode | null>(null);
-  const [approveDialogOpen, setApproveDialogOpen] = useState(false);
-  const [approving, setApproving] = useState(false);
-  const [approveError, setApproveError] = useState<string | null>(null);
+
+  // client review ("send to client for approval")
+  // A status change between two reads (the client answered, or a Hub reviewer
+  // approved) reloads the whole report, so the edit controls follow it.
+  const { state: review, error: reviewError, reload: reloadReview } = useClientReviewState(
+    companyId, reportId, () => setRetryKey((k) => k + 1),
+  );
+  const [shareOpen, setShareOpen] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
 
   const companyName = coverMeta.company ?? user?.company_name ?? null;
   // Whether we know if the report is approved: from the Reports page, or once loaded.
@@ -307,25 +315,46 @@ export default function AssembledReportPage() {
     [companyId, reportId],
   );
 
-  const handleApprove = useCallback(async () => {
-    if (!companyId || !reportId) return;
-    setApproving(true);
-    setApproveError(null);
-    try {
-      const res = await quarterlyReports.approveReport(companyId, reportId);
-      const { approvedAt: at } = readApprovalStatus(res);
-      setApproved(true);
-      setApprovedAt(at ?? new Date().toISOString());
-      setApproveDialogOpen(false);
-      // Editing is entirely gated behind the pencil button below — clearing
-      // any in-progress edit here ensures the read-only view takes over cleanly.
+  const handleShare = useCallback(
+    async (email: string, message: string) => {
+      if (!companyId || !reportId) throw new Error('This report can’t be sent right now.');
+      const res = await quarterlyReports.shareWithClient(companyId, reportId, {
+        email,
+        ...(message ? { message } : {}),
+      });
       setEditingCode(null);
+      void reloadReview();
+      return res;
+    },
+    [companyId, reportId, reloadReview],
+  );
+
+  const handleResend = useCallback(async () => {
+    if (!companyId || !reportId) return;
+    setResending(true);
+    setResendError(null);
+    try {
+      await quarterlyReports.resendToClient(companyId, reportId);
+      await reloadReview();
     } catch (err: unknown) {
-      setApproveError(err instanceof Error ? err.message : 'Could not approve the report.');
+      setResendError(err instanceof Error ? err.message : 'Could not resend the link.');
     } finally {
-      setApproving(false);
+      setResending(false);
     }
-  }, [companyId, reportId]);
+  }, [companyId, reportId, reloadReview]);
+
+  const jumpToSection = useCallback((code: string) => {
+    document.getElementById(`section-${code}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  // Editable: not approved, and either never sent or the client asked for
+  // changes. Until the review state loads, nothing is editable (no flash of
+  // pencils on a report that's with the client); if it can't load, fall back
+  // to the old rule — the backend refuses a frozen edit with 409 anyway.
+  const withClient = review?.with_client ?? false;
+  const sentToClient = review?.sent ?? false;
+  const canEdit = !approved && (review ? review.can_edit : reviewError !== null);
+  const changesRequested = review?.current?.status === 'changes_requested' && !approved;
 
   const bodySections = sections.filter((s) => !isCoverSection(s));
 
@@ -337,7 +366,7 @@ export default function AssembledReportPage() {
           step="report"
           reportId={reportId}
           metricsMode={metricsMode}
-          locked={approved}
+          locked={approved || sentToClient}
         />
       )}
 
@@ -350,7 +379,13 @@ export default function AssembledReportPage() {
               ? 'Loading the report…'
               : approved
                 ? 'This report is approved and locked — read-only.'
-                : 'Cover first, then every section. Click the pencil to edit any section; changes save automatically.'}
+                : withClient
+                  ? 'The report is with the client — read-only until they answer.'
+                  : changesRequested
+                    ? 'The client asked for changes. Edit the sections with the pencil, then send the next version.'
+                    : sentToClient
+                      ? 'This report was sent to the client — read-only.'
+                      : 'Cover first, then every section. Click the pencil to edit any section; changes save automatically.'}
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -365,27 +400,28 @@ export default function AssembledReportPage() {
             </>
           ) : (
             <>
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                style={{ fontSize: 12.5, fontWeight: 700, padding: '9px 16px', borderRadius: 8, color: DARK, background: '#fff', border: '1px solid #D1D5DB', cursor: 'pointer' }}
-              >
-                Choose cover design & colors
-              </button>
-              {isAdmin && (
+              {canEdit && !sentToClient && (
                 <button
                   type="button"
-                  className="btn bp"
-                  onClick={() => setApproveDialogOpen(true)}
-                  style={{ fontSize: 12.5, fontWeight: 700, padding: '9px 18px' }}
+                  onClick={() => setPickerOpen(true)}
+                  style={{ fontSize: 12.5, fontWeight: 700, padding: '9px 16px', borderRadius: 8, color: DARK, background: '#fff', border: '1px solid #D1D5DB', cursor: 'pointer' }}
                 >
-                  Approve & Lock
+                  Choose cover design & colors
                 </button>
               )}
             </>
           )}
         </div>
       </div>
+
+      {withClient && review?.current && (
+        <div
+          role="status"
+          style={{ margin: '0 28px 12px', padding: '10px 14px', borderRadius: 10, background: '#EEF0FF', border: '1px solid #D9DCFB', fontSize: 13, color: DARK, overflowWrap: 'anywhere' }}
+        >
+          The report is with <strong>{review.current.client_email}</strong> for review. It can’t be edited until they answer.
+        </div>
+      )}
 
       {/* Document body — brand vars drive accents; body stays dark. */}
       <div
@@ -427,7 +463,7 @@ export default function AssembledReportPage() {
               {bodySections.map((s, i) => {
                 const isEditing = editingCode === s.section_code;
                 return (
-                  <section key={s.section_code} style={{ marginBottom: 34 }}>
+                  <section key={s.section_code} id={`section-${s.section_code}`} style={{ marginBottom: 34, scrollMarginTop: 16 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
                       <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, color: BRAND }}>{pad2(i + 1)}</span>
                       <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: BRAND, flex: 1, minWidth: 0, lineHeight: 1.25 }}>{s.title}</h2>
@@ -437,7 +473,7 @@ export default function AssembledReportPage() {
                           Saved
                         </span>
                       )}
-                      {!approved && !isEditing && s.mode !== 'attach' && (
+                      {canEdit && !isEditing && s.mode !== 'attach' && (
                         <button
                           type="button"
                           onClick={() => { setEditError(null); setEditingCode(s.section_code); }}
@@ -474,7 +510,28 @@ export default function AssembledReportPage() {
             {reportId && (
               <div style={{ width: 290, flexShrink: 0, position: 'sticky', top: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <ReportStatusCard approved={approved} approvedAt={approvedAt} />
-                <ReportHubPanel reportId={reportId} showStatus={false} readOnly={approved} />
+                {review && (
+                  <ClientReviewCard
+                    state={review}
+                    isSpark={isSpark}
+                    sectionTitles={Object.fromEntries(bodySections.map((b) => [b.section_code, b.title]))}
+                    resending={resending}
+                    resendError={resendError}
+                    onSend={() => setShareOpen(true)}
+                    onResend={handleResend}
+                    onJumpToSection={jumpToSection}
+                  />
+                )}
+                {/* Hidden for Spark staff, like annual: they drive the client
+                    review, the company's own people run the internal one. */}
+                {!isSpark && (
+                  <ReportHubPanel
+                    reportId={reportId}
+                    showStatus={false}
+                    readOnly={approved || withClient}
+                    onChanged={() => setRetryKey((k) => k + 1)}
+                  />
+                )}
               </div>
             )}
           </div>
@@ -494,7 +551,7 @@ export default function AssembledReportPage() {
         )}
       </div>
 
-      {!approved && pickerOpen && (
+      {canEdit && pickerOpen && (
         <CoverTemplatePicker
           templates={coverTemplates}
           palettes={palettes}
@@ -509,12 +566,12 @@ export default function AssembledReportPage() {
         />
       )}
 
-      {approveDialogOpen && (
-        <ApproveConfirmDialog
-          approving={approving}
-          error={approveError}
-          onConfirm={handleApprove}
-          onClose={() => setApproveDialogOpen(false)}
+      {shareOpen && review && (
+        <ShareWithClientDialog
+          versionNo={review.next_version_no}
+          initialEmail={review.last_email}
+          onSend={handleShare}
+          onClose={() => setShareOpen(false)}
         />
       )}
     </div>

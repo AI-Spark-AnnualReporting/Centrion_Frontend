@@ -23,6 +23,7 @@ import {
   isTableOfContentsSection,
   isFinancialTable,
 } from '@/components/quarterly/sectionState';
+import { SentToClientBanner } from '@/components/quarterly/SentToClientBanner';
 
 // ─── colours (match Coverage / Gaps / Outline conventions) ────────────────────
 const ACCENT = '#4040C8';
@@ -84,7 +85,10 @@ function Shell({
       }}
     >
       {reportId && (
-        <QuarterlyReportStepper step="preview" reportId={reportId} metricsMode={metricsMode} />
+        <>
+          <QuarterlyReportStepper step="preview" reportId={reportId} metricsMode={metricsMode} />
+          <SentToClientBanner reportId={reportId} />
+        </>
       )}
       {children}
     </div>

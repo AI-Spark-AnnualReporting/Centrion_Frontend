@@ -29,6 +29,7 @@ import type {
   MetricUnitType,
   MetricsMode,
 } from '@/types/quarterly';
+import { SentToClientBanner } from '@/components/quarterly/SentToClientBanner';
 
 const ACCENT = '#4040C8';
 const MUTED = '#6B7280';
@@ -136,7 +137,10 @@ function Shell({
       }}
     >
       {reportId && (
-        <QuarterlyReportStepper step="extraction" reportId={reportId} metricsMode={metricsMode} />
+        <>
+          <QuarterlyReportStepper step="extraction" reportId={reportId} metricsMode={metricsMode} />
+          <SentToClientBanner reportId={reportId} />
+        </>
       )}
       {children}
     </div>
