@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { ArabicReportButton } from '@/components/quarterly/ArabicReportButton';
 import { useRememberStep } from './earnings-resume';
 import { useAuth } from '@/context/AuthContext';
 import { earnings, agentRuns } from '@/lib/api';
@@ -604,6 +605,7 @@ export default function EarningsReportPage() {
               approvedAt={reportStatus?.approved_at ?? null}
               onExport={handleExport}
             />
+            {locked && reportId && <ArabicReportButton kind="earnings" companyId={companyId} reportId={reportId} />}
             {reportId && review && (
               <ClientReviewRail
                 companyId={companyId}
