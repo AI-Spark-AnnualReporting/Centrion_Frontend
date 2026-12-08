@@ -1,0 +1,101 @@
+/* Translator page (Validators -> Translator). Loaded with the page only.
+   IBM Plex Sans Arabic is drawn to sit next to Latin type; it is used for
+   every piece of Arabic on this page and nowhere else in the app. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+
+.tr-page { padding: 24px 28px 56px; }
+.tr-title { font-size: 20px; font-weight: 800; color: #1A1D2E; letter-spacing: -.2px; }
+.tr-lede { font-size: 12.5px; color: #5A6080; margin-top: 4px; }
+.tr-arabic { font-family: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', sans-serif; }
+
+/* Step rail: the flow is a real sequence, so it is numbered. */
+.tr-rail { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 0; margin: 20px 0 20px; }
+.tr-step { display: flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 700; color: #9BA3C4; }
+.tr-dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 800; border: 1.5px solid #D6D9EA; color: #9BA3C4; background: #fff; flex-shrink: 0; }
+.tr-step.is-now { color: #1A1D2E; }
+.tr-step.is-now .tr-dot { background: #4040C8; border-color: #4040C8; color: #fff; box-shadow: 0 0 0 4px rgba(64,64,200,.12); }
+.tr-step.is-done { color: #5A6080; }
+.tr-step.is-done .tr-dot { background: #E8E8FB; border-color: #E8E8FB; color: #4040C8; }
+.tr-bar { width: 56px; height: 1.5px; background: #D6D9EA; margin: 0 14px; }
+.tr-bar.is-done { background: #4040C8; }
+
+/* Upload: one page folded down the middle, English | Arabic. */
+.tr-drop { position: relative; display: block; background: #fff; border: 1.5px dashed #CDD1E6; border-radius: 18px; overflow: hidden; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.tr-drop:hover, .tr-drop.is-dragging { border-color: #4040C8; }
+.tr-drop.is-dragging { box-shadow: 0 0 0 4px rgba(64,64,200,.10); }
+.tr-drop.has-error { border-color: #DC2626; }
+.tr-drop.is-busy { cursor: progress; }
+.tr-sheet { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #E6E8F2; }
+.tr-half { position: relative; padding: 30px 40px 26px; min-width: 0; }
+.tr-half.en { background: #FBFBFE; }
+.tr-half.ar { direction: rtl; text-align: right; border-left: 1px solid #E6E8F2; }
+.tr-lang { font-size: 10.5px; font-weight: 700; color: #9BA3C4; }
+.tr-sample-title { font-size: 19px; font-weight: 800; color: #1A1D2E; letter-spacing: -.2px; margin-top: 8px; }
+.tr-half.ar .tr-sample-title { font-weight: 700; font-size: 20px; letter-spacing: 0; }
+.tr-sample-text { font-size: 12.5px; line-height: 1.75; color: #5A6080; margin-top: 8px; max-width: 40ch; }
+.tr-half.ar .tr-sample-text { font-size: 13.5px; line-height: 1.85; margin-left: auto; }
+.tr-fig { color: #4040C8; font-weight: 800; background: #EEEEFC; border-radius: 5px; padding: 0 4px; white-space: nowrap; }
+.tr-lines { margin-top: 16px; display: grid; gap: 9px; }
+.tr-lines i { display: block; height: 7px; border-radius: 4px; background: #ECEEF6; }
+.tr-half.ar .tr-lines i { margin-left: auto; }
+.tr-mini { margin-top: 16px; display: grid; grid-template-columns: 1.4fr 1fr 1fr; border-top: 1px solid #E6E8F2; font-size: 11px; color: #5A6080; }
+.tr-mini span { padding: 6px 0; border-bottom: 1px solid #E6E8F2; font-variant-numeric: tabular-nums; }
+.tr-mini b { color: #1A1D2E; font-weight: 700; }
+.tr-fold { position: absolute; left: 50%; top: 126px; transform: translate(-50%, -50%); background: #fff; border: 1px solid #E6E8F2; border-radius: 999px; padding: 4px 11px; display: flex; gap: 7px; align-items: center; font-size: 11px; font-weight: 800; color: #4040C8; box-shadow: 0 4px 12px rgba(26,29,46,.08); }
+.tr-fold .tr-arabic { font-size: 14px; }
+.tr-strip { display: flex; align-items: center; gap: 14px; padding: 16px 22px; transition: background .15s; }
+.tr-drop:hover .tr-strip { background: #FAFAFF; }
+.tr-strip-icon { width: 40px; height: 40px; border-radius: 11px; background: #F6F6FE; border: 1px solid #E3E3FA; display: grid; place-items: center; color: #4040C8; flex-shrink: 0; }
+.tr-strip-text { flex: 1; min-width: 0; }
+.tr-strip-text b { display: block; font-size: 14px; color: #1A1D2E; }
+.tr-strip-text span { font-size: 12px; color: #5A6080; }
+.tr-error { font-size: 12px; color: #DC2626; margin-top: 8px; padding-left: 4px; }
+.tr-note { font-size: 11.5px; color: #9BA3C4; margin-top: 10px; padding-left: 4px; }
+.tr-keeps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 24px; }
+.tr-keep { display: flex; gap: 10px; align-items: flex-start; }
+.tr-keep-mark { width: 30px; height: 30px; border-radius: 9px; background: #fff; border: 1px solid #E6E8F2; display: grid; place-items: center; flex-shrink: 0; color: #4040C8; font-size: 13px; font-weight: 800; }
+.tr-keep b { display: block; font-size: 12.5px; color: #1A1D2E; }
+.tr-keep span { font-size: 11.5px; color: #5A6080; line-height: 1.5; }
+
+/* Ready: a slim bar, then the Arabic as a page. */
+.tr-ready { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #fff; border: 1px solid #E6E8F2; border-radius: 16px; padding: 16px 20px; }
+.tr-ready-mark { width: 38px; height: 38px; border-radius: 50%; background: #E7F6EC; color: #16A34A; display: grid; place-items: center; flex-shrink: 0; }
+.tr-ready-text { flex: 1; min-width: 220px; }
+.tr-ready-text b { font-size: 14px; color: #1A1D2E; }
+.tr-ready-text div { font-size: 12px; color: #5A6080; margin-top: 2px; overflow-wrap: anywhere; }
+.tr-desk { margin-top: 18px; background: #E9EBF4; border-radius: 16px; padding: 28px 20px; display: flex; justify-content: center; }
+.tr-a4 { width: 100%; max-width: 760px; background: #fff; border-radius: 4px; box-shadow: 0 10px 30px rgba(26,29,46,.10); padding: 30px 56px 26px; direction: rtl; text-align: right; color: #1A1D2E; }
+.tr-a4-head, .tr-a4-foot { font-size: 11px; color: #9BA3C4; }
+.tr-a4-head { border-bottom: 1px solid #EEF0F6; padding-bottom: 10px; margin-bottom: 22px; }
+.tr-a4-foot { border-top: 1px solid #EEF0F6; padding-top: 10px; margin-top: 26px; }
+.tr-a4-head p + p, .tr-a4-foot p + p { margin-top: 2px; }
+.tr-a4 h2 { font-size: 22px; font-weight: 700; margin: 18px 0 6px; line-height: 1.5; }
+.tr-a4 h3 { font-size: 17px; font-weight: 700; margin: 16px 0 6px; line-height: 1.5; }
+.tr-a4 h4 { font-size: 14.5px; font-weight: 700; margin: 14px 0 4px; line-height: 1.5; }
+.tr-a4 > :first-child, .tr-a4-head + * { margin-top: 0; }
+.tr-a4 p { font-size: 13.5px; line-height: 2; color: #2B2F45; margin-top: 6px; }
+.tr-a4 ul, .tr-a4 ol { padding-right: 20px; margin: 6px 0; }
+.tr-a4 ul { list-style: disc; }
+.tr-a4 ol { list-style: decimal; }
+.tr-a4 li { font-size: 13.5px; line-height: 1.95; color: #2B2F45; }
+.tr-a4 li.is-nested { margin-right: 18px; list-style: circle; }
+.tr-a4-table { overflow-x: auto; margin-top: 10px; }
+.tr-a4 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tr-a4 td { padding: 7px 10px; border-bottom: 1px solid #EEF0F6; text-align: right; vertical-align: top; font-variant-numeric: tabular-nums; }
+.tr-a4 tr:first-child td { background: #F4F4FD; font-weight: 700; border-bottom: 1.5px solid #DADDF0; }
+.tr-a4-notes { margin-top: 22px; padding-top: 10px; border-top: 1px solid #EEF0F6; }
+.tr-a4-notes p { font-size: 12px; line-height: 1.8; }
+.tr-preview-status { font-size: 12.5px; color: #5A6080; display: flex; gap: 10px; align-items: center; }
+
+.tr-page :focus-visible { outline: 2px solid #4040C8; outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .tr-keeps { grid-template-columns: 1fr; }
+  .tr-sheet { grid-template-columns: 1fr; }
+  .tr-half.ar { border-left: none; border-top: 1px solid #E6E8F2; }
+  .tr-fold { display: none; }
+  .tr-a4 { padding: 24px 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tr-drop, .tr-strip { transition: none; }
+}

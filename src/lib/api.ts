@@ -227,6 +227,7 @@ import type {
   SessionStatus,
 } from "@/types/cycles";
 import type { ValidationJob, ValidationJobSummary } from "@/types/annual-report-validator";
+import type { TranslatorBlock, TranslatorJob, TranslatorReadResult } from "@/types/translator";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL ?? "http://localhost:8000"
@@ -6273,6 +6274,53 @@ export const sarValidator = {
       `/api/v1/pm/validation-jobs/${encodeURIComponent(jobId)}/retry`,
       { method: "POST" },
     ),
+};
+
+// Translator (Validators -> Translator): a Word document into Arabic, on the
+// SAR backend, for client admins and Spark internal. Same JWT via sarRequest.
+// Plan: Centriton/.claude/plans/document-translator.md
+export const sarTranslator = {
+  // Read the .docx into editable blocks. No AI, nothing saved.
+  read: (file: File): Promise<TranslatorReadResult> => {
+    const form = new FormData();
+    form.append("file", file);
+    return sarRequest<TranslatorReadResult>("/api/v1/translator/read", { method: "POST", form });
+  },
+
+  // Start translating the checked blocks. `consent` = the user ticked the box.
+  start: (fileName: string, blocks: TranslatorBlock[], consent: boolean): Promise<{ job_id: string }> =>
+    sarRequest<{ job_id: string }>("/api/v1/translator/translate", {
+      method: "POST",
+      body: { file_name: fileName, blocks, consent },
+    }),
+
+  poll: (jobId: string): Promise<TranslatorJob> =>
+    sarRequest<TranslatorJob>(`/api/v1/translator/jobs/${encodeURIComponent(jobId)}`),
+
+  // The finished Arabic, read back from the saved file, for the ready screen.
+  content: async (jobId: string): Promise<TranslatorBlock[]> => {
+    const raw = await sarRequest<{ blocks: TranslatorBlock[] }>(
+      `/api/v1/translator/jobs/${encodeURIComponent(jobId)}/content`,
+    );
+    return raw.blocks ?? [];
+  },
+
+  // The Arabic .docx. Authed and binary, so not sarRequest(). The file name
+  // comes from the job (SAR's CORS does not expose Content-Disposition).
+  download: async (jobId: string): Promise<Blob> => {
+    const full = `${SAR_BASE_URL}/api/v1/translator/jobs/${encodeURIComponent(jobId)}/download`;
+    const headers: Record<string, string> = { ...defaultRequestHeaders() };
+    const token = getAuthToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+
+    const res = await fetch(full, { headers });
+    if (res.status === 401) handleUnauthorized();
+    if (!res.ok) {
+      const parsed: unknown = await res.json().catch(() => null);
+      throw new ApiError(res.status, res.statusText, parsed, full);
+    }
+    return res.blob();
+  },
 };
 
 // ---------------------------------------------------------------------------

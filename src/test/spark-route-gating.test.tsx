@@ -50,6 +50,7 @@ function renderAt(path: string) {
           <Route path="/onboarding" element={<div>WIZARD</div>} />
           <Route path="/change-password" element={<div>CHANGE PASSWORD</div>} />
           <Route path="/annual-report" element={<div>CYCLES</div>} />
+          <Route path="/translator" element={<div>TRANSLATOR</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -69,6 +70,12 @@ describe("spark_internal routing", () => {
   it("keeps them off every other company-scoped page too", () => {
     renderAt("/annual-report");
     expect(screen.getByText("DIRECTORY")).toBeInTheDocument();
+  });
+
+  // The Translator belongs to no client, so Spark may use it before picking one.
+  it("lets a company-less Spark user open the Translator", () => {
+    renderAt("/translator");
+    expect(screen.getByText("TRANSLATOR")).toBeInTheDocument();
   });
 
   it("does not trap them on the directory itself", () => {
