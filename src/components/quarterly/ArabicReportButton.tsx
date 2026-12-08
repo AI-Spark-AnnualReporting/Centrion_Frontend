@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { quarterlyArabic } from '@/lib/quarterlyArabicApi';
+import { arabicEdition, englishReportPath, type ArabicReportKind } from '@/lib/quarterlyArabicApi';
 
 /**
- * Create Arabic / Open Arabic on the quarterly Report page. Mounted only for an
- * approved report. Both open the Arabic page in a NEW tab, on the click (a tab
+ * Create Arabic / Open Arabic on a quarterly, earnings or board Report page.
+ * Mounted only for an approved report. Both open the Arabic page in a NEW tab, on the click (a tab
  * opened later is blocked by the browser); Create Arabic adds ?create=1 and the
  * translation starts there. Hidden for a report that is itself in Arabic.
  */
@@ -11,19 +11,21 @@ export function ArabicReportButton({
   companyId,
   reportId,
   contentLanguage,
+  kind = 'quarterly',
 }: {
   companyId: string | null;
   reportId: string | null;
   contentLanguage?: string | null;
+  kind?: ArabicReportKind;
 }) {
   // null = still checking, so the label never flips from Create to Open in view.
   const [exists, setExists] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (!companyId || !reportId) return;
+    if (!reportId || (kind === 'quarterly' && !companyId)) return;
     const controller = new AbortController();
-    quarterlyArabic
-      .get(companyId, reportId, controller.signal)
+    arabicEdition
+      .get({ kind, companyId, reportId }, controller.signal)
       .then(() => setExists(true))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -33,11 +35,11 @@ export function ArabicReportButton({
         void error;
       });
     return () => controller.abort();
-  }, [companyId, reportId]);
+  }, [companyId, reportId, kind]);
 
-  if (!companyId || !reportId || contentLanguage === 'arabic') return null;
+  if (!reportId || (kind === 'quarterly' && !companyId) || contentLanguage === 'arabic') return null;
 
-  const page = `/quarterly-report/${encodeURIComponent(reportId)}/report/arabic`;
+  const page = `${englishReportPath(kind, reportId)}/arabic`;
   const open = () => {
     window.open(exists ? page : `${page}?create=1`, '_blank', 'noopener');
   };

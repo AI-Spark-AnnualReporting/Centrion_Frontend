@@ -6,14 +6,17 @@ import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { DownloadMenu } from '@/components/quarterly/DownloadMenu';
 import { SectionContent } from '@/components/quarterly/SectionContent';
 import { TranslationProgress } from '@/components/quarterly/TranslationProgress';
-import { ArabicApiError, quarterlyArabic, type ArabicReport } from '@/lib/quarterlyArabicApi';
+import {
+  ArabicApiError, arabicEdition, englishReportPath, type ArabicReport, type ArabicReportKind, type ArabicTarget,
+} from '@/lib/quarterlyArabicApi';
 import type { AssembledSection, BrandColors, ProducedSection } from '@/types/quarterly';
 
 /**
- * The quarterly report's Arabic edition, on its own page (opened in a new tab
- * from the Report page). Read-only, right to left, with Create again and
+ * A report's Arabic edition (quarterly, earnings or board), on its own page
+ * (opened in a new tab from the Report page). Read-only, right to left, with Create again and
  * Export Arabic. Opened with ?create=1 it starts the first translation itself.
- * Plan: Centriton/.claude/plans/quarterly-create-arabic.md
+ * Plans: Centriton/.claude/plans/quarterly-create-arabic.md,
+ *        Centriton/.claude/plans/earnings-board-create-arabic.md
  */
 
 const DARK = '#1F2340';
@@ -76,10 +79,13 @@ function formatWhen(iso: string | null | undefined): string | null {
   return date.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-export default function ArabicReportPage() {
+export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: ArabicReportKind }) {
   const { reportId } = useParams<{ reportId: string }>();
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;
+  // Quarterly's API URLs carry the company; earnings and board read it from the login.
+  const ready = !!reportId && (kind !== 'quarterly' || !!companyId);
+  const target: ArabicTarget = { kind, companyId, reportId: reportId ?? '' };
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const askedToCreate = searchParams.get('create') === '1';
@@ -100,12 +106,12 @@ export default function ArabicReportPage() {
 
   // ── load the Arabic edition (404 = not created yet) ──
   useEffect(() => {
-    if (!companyId || !reportId) return;
+    if (!ready) return;
     const controller = new AbortController();
     setLoading(true);
     setLoadError(null);
-    quarterlyArabic
-      .get(companyId, reportId, controller.signal)
+    arabicEdition
+      .get({ kind, companyId, reportId: reportId ?? '' }, controller.signal)
       .then((next) => { setReport(next); setMissing(false); setLoading(false); })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -118,15 +124,15 @@ export default function ArabicReportPage() {
         setLoading(false);
       });
     return () => controller.abort();
-  }, [companyId, reportId, reloadKey]);
+  }, [ready, kind, companyId, reportId, reloadKey]);
 
   const startRun = useCallback((first: boolean) => {
-    if (!companyId || !reportId) return;
+    if (!ready) return;
     setStartError(null);
     setNotApproved(false);
     setJobId(null);
     setRunning(true);
-    quarterlyArabic.start(companyId, reportId, first)
+    arabicEdition.start({ kind, companyId, reportId: reportId ?? '' }, first)
       .then((started) => setJobId(started.job_id))
       .catch((error: unknown) => {
         setRunning(false);
@@ -140,22 +146,22 @@ export default function ArabicReportPage() {
         if (status === 409) setNotApproved(true);
         setStartError(message);
       });
-  }, [companyId, reportId]);
+  }, [ready, kind, companyId, reportId]);
 
   // ── ?create=1: start the first translation once, and drop the flag so a
   // refresh doesn't start a second one ──
   useEffect(() => {
-    if (!askedToCreate || createStarted.current || !companyId || !reportId) return;
+    if (!askedToCreate || createStarted.current || !ready || !reportId) return;
     createStarted.current = true;
-    navigate(`/quarterly-report/${encodeURIComponent(reportId)}/report/arabic`, { replace: true });
+    navigate(`${englishReportPath(kind, reportId)}/arabic`, { replace: true });
     startRun(true);
-  }, [askedToCreate, companyId, reportId, navigate, startRun]);
+  }, [askedToCreate, ready, kind, reportId, navigate, startRun]);
 
   // ── a translation already running (a reload mid-way): show its progress ──
   useEffect(() => {
-    if (askedToCreate || !companyId || !reportId) return;
+    if (askedToCreate || !ready) return;
     let cancelled = false;
-    quarterlyArabic.running(companyId, reportId)
+    arabicEdition.running({ kind, companyId, reportId: reportId ?? '' })
       .then((answer) => {
         if (!cancelled && answer.job_id) { setJobId(answer.job_id); setRunning(true); }
       })
@@ -163,7 +169,7 @@ export default function ArabicReportPage() {
     return () => { cancelled = true; };
     // Once per open: askedToCreate is read from the first address only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyId, reportId]);
+  }, [ready, kind, companyId, reportId]);
 
   const finished = useCallback(() => {
     setRunning(false);
@@ -171,13 +177,13 @@ export default function ArabicReportPage() {
     setReloadKey((k) => k + 1);
   }, []);
 
-  if (!companyId || !reportId) return null;
+  if (!ready || !reportId) return null;
 
   const values = coverValues(report);
   const brand = brandOf(report);
   const sections = (report?.sections ?? []).map(toProducedSection);
   const createdAt = formatWhen(report?.arabic_created_at);
-  const englishPage = `/quarterly-report/${encodeURIComponent(reportId)}/report`;
+  const englishPage = englishReportPath(kind, reportId);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
@@ -207,7 +213,7 @@ export default function ArabicReportPage() {
               Create again
             </button>
             <DownloadMenu companyId={companyId} reportId={reportId} label="Export Arabic"
-              onDownload={(format) => quarterlyArabic.download(companyId, reportId, format)} />
+              onDownload={(format) => arabicEdition.download(target, format)} />
           </div>
         )}
       </div>
@@ -298,6 +304,7 @@ export default function ArabicReportPage() {
 
       {running && (
         <TranslationProgress
+          kind={kind}
           companyId={companyId}
           jobId={jobId}
           onDone={finished}

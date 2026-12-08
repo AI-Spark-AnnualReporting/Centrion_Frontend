@@ -258,6 +258,7 @@ const App = () => (
             />
             <Route path="/earnings/:reportId/preview" element={<EarningsPreviewPage />} />
             <Route path="/earnings/:reportId/report" element={<EarningsReportPage />} />
+            <Route path="/earnings/:reportId/report/arabic" element={<ArabicReportPage kind="earnings" />} />
           </Route>
           <Route element={<ProtectedRoute requiredFeature="kpi_normalizer" />}>
             <Route path="/kpi" element={<KPIPage />} />
@@ -413,6 +414,14 @@ const App = () => (
               element={
                 <PerReport>
                   <BoardReportPage />
+                </PerReport>
+              }
+            />
+            <Route
+              path="/board-report/:reportId/report/arabic"
+              element={
+                <PerReport>
+                  <ArabicReportPage kind="board" />
                 </PerReport>
               }
             />

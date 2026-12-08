@@ -1,8 +1,19 @@
-// Create Arabic for quarterly reports. Kept in its own file (not api.ts) so it
-// never collides with the parallel approval-flow edits there.
-// Plan: Centriton/.claude/plans/quarterly-create-arabic.md
+// Create Arabic for quarterly, earnings and board reports: the same five
+// calls, at each report type's own URLs. Kept out of api.ts so it never
+// collides with parallel edits there.
+// Plans: Centriton/.claude/plans/quarterly-create-arabic.md,
+//        Centriton/.claude/plans/earnings-board-create-arabic.md
 import { fetchWithAuth } from "@/lib/api";
 import type { AssembledReportResponse } from "@/types/quarterly";
+
+export type ArabicReportKind = "quarterly" | "earnings" | "board";
+
+/** Which report: its type, id, and (quarterly only) the company in the URL. */
+export interface ArabicTarget {
+  kind: ArabicReportKind;
+  reportId: string;
+  companyId: string | null;
+}
 
 export interface TranslationStart {
   status: "running";
@@ -33,8 +44,26 @@ export class ArabicApiError extends Error {
   }
 }
 
-function base(companyId: string): string {
-  return `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly`;
+/** The English report page of each type; the Arabic page is "<this>/arabic". */
+export function englishReportPath(kind: ArabicReportKind, reportId: string): string {
+  const id = encodeURIComponent(reportId);
+  if (kind === "earnings") return `/earnings/${id}/report`;
+  if (kind === "board") return `/board-report/${id}/report`;
+  return `/quarterly-report/${id}/report`;
+}
+
+/** The type's API root: where its report and translation-job URLs start. */
+function apiRoot(target: Pick<ArabicTarget, "kind" | "companyId">): string {
+  if (target.kind === "earnings") return "/api/v1/earnings";
+  if (target.kind === "board") return "/api/v1/board";
+  return `/api/v1/reports/${encodeURIComponent(target.companyId ?? "")}/quarterly`;
+}
+
+function reportUrl(target: ArabicTarget, rest: string): string {
+  const id = encodeURIComponent(target.reportId);
+  // Quarterly's report URLs have no "/reports" segment after the root.
+  const reports = target.kind === "quarterly" ? "" : "/reports";
+  return `${apiRoot(target)}${reports}/${id}/${rest}`;
 }
 
 /** The server's `detail` message, or a plain one with the status. */
@@ -55,41 +84,32 @@ async function getJson<T>(path: string, fallback: string, init?: RequestInit): P
   return (await res.json()) as T;
 }
 
-export const quarterlyArabic = {
+export const arabicEdition = {
   /** Start the translation. first = the first Create Arabic (409 if it exists). */
-  start: (companyId: string, reportId: string, first: boolean) =>
+  start: (target: ArabicTarget, first: boolean) =>
     getJson<TranslationStart>(
-      `${base(companyId)}/${encodeURIComponent(reportId)}/translate${first ? "?first=true" : ""}`,
+      reportUrl(target, `translate${first ? "?first=true" : ""}`),
       "Couldn't start the Arabic report",
       { method: "POST" },
     ),
 
   /** The translation running for this report (job_id null when none). */
-  running: (companyId: string, reportId: string) =>
-    getJson<{ job_id: string | null }>(
-      `${base(companyId)}/${encodeURIComponent(reportId)}/translate/running`,
-      "Couldn't check the translation",
-    ),
+  running: (target: ArabicTarget) =>
+    getJson<{ job_id: string | null }>(reportUrl(target, "translate/running"), "Couldn't check the translation"),
 
-  job: (companyId: string, jobId: string) =>
+  job: (target: Pick<ArabicTarget, "kind" | "companyId">, jobId: string) =>
     getJson<TranslationJob>(
-      `${base(companyId)}/translation-jobs/${encodeURIComponent(jobId)}`,
+      `${apiRoot(target)}/translation-jobs/${encodeURIComponent(jobId)}`,
       "Couldn't check the translation",
     ),
 
   /** The Arabic edition. Throws ArabicApiError status 404 when not created yet. */
-  get: (companyId: string, reportId: string, signal?: AbortSignal) =>
-    getJson<ArabicReport>(
-      `${base(companyId)}/${encodeURIComponent(reportId)}/arabic`,
-      "Couldn't load the Arabic report",
-      { signal },
-    ),
+  get: (target: ArabicTarget, signal?: AbortSignal) =>
+    getJson<ArabicReport>(reportUrl(target, "arabic"), "Couldn't load the Arabic report", { signal }),
 
   /** Download the Arabic PDF or Word file. */
-  download: async (companyId: string, reportId: string, format: "pdf" | "docx"): Promise<void> => {
-    const res = await fetchWithAuth(
-      `${base(companyId)}/${encodeURIComponent(reportId)}/export/arabic?format=${format}`,
-    );
+  download: async (target: ArabicTarget, format: "pdf" | "docx"): Promise<void> => {
+    const res = await fetchWithAuth(reportUrl(target, `export/arabic?format=${format}`));
     if (!res.ok) throw await readError(res, "Export failed");
     const blob = await res.blob();
     const disposition = res.headers.get("Content-Disposition") || "";
@@ -97,7 +117,7 @@ export const quarterlyArabic = {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = match ? match[1] : `Quarterly Report Arabic.${format}`;
+    link.download = match ? match[1] : `Report Arabic.${format}`;
     document.body.appendChild(link);
     link.click();
     link.remove();

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import AiLoadingScreen from '@/pages/onboarding/AiLoadingScreen';
-import { quarterlyArabic, type TranslationJob } from '@/lib/quarterlyArabicApi';
+import { arabicEdition, type ArabicReportKind, type TranslationJob } from '@/lib/quarterlyArabicApi';
 
 const DARK = '#1F2340';
 const MUTED = '#6B7280';
@@ -25,13 +25,15 @@ const STEPS = [
  * the view shows at once at its first step.
  */
 export function TranslationProgress({
+  kind,
   companyId,
   jobId,
   onDone,
   onRetry,
   onClose,
 }: {
-  companyId: string;
+  kind: ArabicReportKind;
+  companyId: string | null;
   jobId: string | null;
   onDone: () => void;
   onRetry: () => void;
@@ -47,7 +49,7 @@ export function TranslationProgress({
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       try {
-        const next = await quarterlyArabic.job(companyId, jobId);
+        const next = await arabicEdition.job({ kind, companyId }, jobId);
         if (stopped) return;
         setJob(next);
         if (next.status !== 'running') return;
@@ -58,7 +60,7 @@ export function TranslationProgress({
     };
     poll();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [companyId, jobId]);
+  }, [kind, companyId, jobId]);
 
   if (job?.status === 'failed' || job?.status === 'timeout') {
     return (
