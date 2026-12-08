@@ -29,7 +29,7 @@ import type {
   MetricUnitType,
   MetricsMode,
 } from '@/types/quarterly';
-import { SentToClientBanner } from '@/components/quarterly/SentToClientBanner';
+import { SentToClientBanner } from '@/components/client-review/SentToClientBanner';
 
 const ACCENT = '#4040C8';
 const MUTED = '#6B7280';

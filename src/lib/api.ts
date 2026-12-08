@@ -2142,12 +2142,34 @@ function unwrapProducedSection(r: ProducedSectionResponse): ProducedSection {
   return (r as { section?: ProducedSection }).section ?? (r as ProducedSection);
 }
 
+// ── Client review ("send to client for approval") ────────────────────────────
+// One set of calls for the quarterly, earnings and board reports — the backend
+// works out the type from the report. Approve & Lock was removed on all three:
+// the client approves through a private link, or a Hub reviewer does. Plans:
+// Centriton/.claude/plans/quarterly-client-approval-flow.md,
+// Centriton/.claude/plans/earnings-board-client-approval-flow.md
+const clientReviewPath = (companyId: string, reportId: string, tail = "") =>
+  `/api/v1/reports/${encodeURIComponent(companyId)}/${encodeURIComponent(reportId)}/client-review${tail}`;
+
+export const clientReview = {
+  get: (companyId: string, reportId: string, signal?: AbortSignal) =>
+    request<ClientReviewState>(clientReviewPath(companyId, reportId), { signal }),
+
+  // Spark staff only. Sends the next version to one client email.
+  share: (companyId: string, reportId: string, body: { email: string; message?: string }) =>
+    request<ClientShareResult>(clientReviewPath(companyId, reportId, "/share"), { method: "POST", body }),
+
+  // Spark staff only. A new link to the same email; the old one stops working.
+  resend: (companyId: string, reportId: string) =>
+    request<ClientShareResult>(clientReviewPath(companyId, reportId, "/resend"), { method: "POST" }),
+};
+
 // ── The client's review link (no login) ──────────────────────────────────────
 // Plain fetch on purpose, not request(): the client has no account, so there
 // is no token to send, no X-Company-Id, and a 401/refresh/redirect to the login
 // page would be wrong for them. The token in the URL is their only key.
 async function publicReviewCall<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  const url = `${API_BASE_URL}/api/v1/public/quarterly-review/${path}`;
+  const url = `${API_BASE_URL}/api/v1/public/report-review/${path}`;
   const init: RequestInit = { method };
   if (body !== undefined) {
     init.body = JSON.stringify(body);
@@ -2159,7 +2181,7 @@ async function publicReviewCall<T>(path: string, method = "GET", body?: unknown)
   return parsed as T;
 }
 
-export const publicQuarterlyReview = {
+export const publicReportReview = {
   get: (token: string) =>
     publicReviewCall<ClientReviewPayload>(encodeURIComponent(token)),
 
@@ -2184,7 +2206,7 @@ export const publicQuarterlyReview = {
     ),
 
   pdfUrl: (token: string) =>
-    `${API_BASE_URL}/api/v1/public/quarterly-review/${encodeURIComponent(token)}/pdf`,
+    `${API_BASE_URL}/api/v1/public/report-review/${encodeURIComponent(token)}/pdf`,
 };
 
 export const quarterlyReports = {
@@ -2657,30 +2679,6 @@ export const quarterlyReports = {
     request<AssembledReportResponse>(
       `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/assemble`,
       { signal },
-    ),
-
-  // ── Client review ("send to client for approval") ──
-  // Approve & Lock was removed (2026-12-08): the client approves through a
-  // private link, or a Hub reviewer does. Plan:
-  // Centriton/.claude/plans/quarterly-client-approval-flow.md
-  getClientReview: (companyId: string, reportId: string, signal?: AbortSignal) =>
-    request<ClientReviewState>(
-      `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/client-review`,
-      { signal },
-    ),
-
-  // Spark staff only. Sends the next version to one client email.
-  shareWithClient: (companyId: string, reportId: string, body: { email: string; message?: string }) =>
-    request<ClientShareResult>(
-      `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/client-review/share`,
-      { method: "POST", body },
-    ),
-
-  // Spark staff only. A new link to the same email; the old one stops working.
-  resendToClient: (companyId: string, reportId: string) =>
-    request<ClientShareResult>(
-      `/api/v1/reports/${encodeURIComponent(companyId)}/quarterly/${encodeURIComponent(reportId)}/client-review/resend`,
-      { method: "POST" },
     ),
 
   // The quarterly twin of earnings.reindexEarningsReport — see there for why a
@@ -3861,13 +3859,8 @@ export const earnings = {
       };
     }),
 
-  // Approve & lock. On a gate failure the backend throws a 409 whose ApiError.body
-  // carries the blocker list (read defensively in the UI).
-  approveEarningsReport: (reportId: string): Promise<unknown> =>
-    request<unknown>(
-      `/api/v1/earnings/reports/${encodeURIComponent(reportId)}/approve`,
-      { method: "POST", body: {} },
-    ),
+  // Approve & lock was removed (2026-12-08): the client approves through a
+  // private link (clientReview below), or a Hub reviewer does.
 
   // Try getting an approved report ready for the AI assistant again, after the
   // background attempt that approve kicks off failed. Safe to call repeatedly —
@@ -4151,10 +4144,8 @@ export const boardReports = {
       { method: "POST" },
     ),
 
-  // 409 while completion.can_approve is false — and the error body IS the
-  // completion payload, so the caller can list exactly what is missing.
-  approve: (reportId: string) =>
-    request<unknown>(boardPath(reportId, "/approve"), { method: "POST" }),
+  // Approve & Lock was removed (2026-12-08): the client approves through a
+  // private link (clientReview below), or a Hub reviewer does.
 
   // Approved board reports whose background embedding job failed, for the
   // notification bell. Only the newest run per report is reported, and only

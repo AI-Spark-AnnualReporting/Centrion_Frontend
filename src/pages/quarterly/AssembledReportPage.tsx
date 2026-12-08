@@ -6,8 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { QuarterlyReportStepper } from '@/components/quarterly/QuarterlyReportStepper';
 import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { CoverTemplatePicker } from '@/components/quarterly/CoverTemplatePicker';
-import { ClientReviewCard } from '@/components/quarterly/ClientReviewCard';
-import { ShareWithClientDialog } from '@/components/quarterly/ShareWithClientDialog';
+import { ClientReviewRail, WithClientBanner } from '@/components/client-review/ClientReviewRail';
 import { useClientReviewState } from '@/hooks/use-client-review-state';
 import { DownloadMenu } from '@/components/quarterly/DownloadMenu';
 import { ArabicReportButton } from '@/components/quarterly/ArabicReportButton';
@@ -187,9 +186,6 @@ export default function AssembledReportPage() {
   const { state: review, error: reviewError, reload: reloadReview } = useClientReviewState(
     companyId, reportId, () => setRetryKey((k) => k + 1),
   );
-  const [shareOpen, setShareOpen] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [resendError, setResendError] = useState<string | null>(null);
 
   const companyName = coverMeta.company ?? user?.company_name ?? null;
   // Whether we know if the report is approved: from the Reports page, or once loaded.
@@ -315,34 +311,6 @@ export default function AssembledReportPage() {
     [companyId, reportId],
   );
 
-  const handleShare = useCallback(
-    async (email: string, message: string) => {
-      if (!companyId || !reportId) throw new Error('This report can’t be sent right now.');
-      const res = await quarterlyReports.shareWithClient(companyId, reportId, {
-        email,
-        ...(message ? { message } : {}),
-      });
-      setEditingCode(null);
-      void reloadReview();
-      return res;
-    },
-    [companyId, reportId, reloadReview],
-  );
-
-  const handleResend = useCallback(async () => {
-    if (!companyId || !reportId) return;
-    setResending(true);
-    setResendError(null);
-    try {
-      await quarterlyReports.resendToClient(companyId, reportId);
-      await reloadReview();
-    } catch (err: unknown) {
-      setResendError(err instanceof Error ? err.message : 'Could not resend the link.');
-    } finally {
-      setResending(false);
-    }
-  }, [companyId, reportId, reloadReview]);
-
   const jumpToSection = useCallback((code: string) => {
     document.getElementById(`section-${code}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
@@ -414,14 +382,9 @@ export default function AssembledReportPage() {
         </div>
       </div>
 
-      {withClient && review?.current && (
-        <div
-          role="status"
-          style={{ margin: '0 28px 12px', padding: '10px 14px', borderRadius: 10, background: '#EEF0FF', border: '1px solid #D9DCFB', fontSize: 13, color: DARK, overflowWrap: 'anywhere' }}
-        >
-          The report is with <strong>{review.current.client_email}</strong> for review. It can’t be edited until they answer.
-        </div>
-      )}
+      <div style={{ padding: '0 28px' }}>
+        <WithClientBanner review={review} />
+      </div>
 
       {/* Document body — brand vars drive accents; body stays dark. */}
       <div
@@ -511,15 +474,14 @@ export default function AssembledReportPage() {
               <div style={{ width: 290, flexShrink: 0, position: 'sticky', top: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <ReportStatusCard approved={approved} approvedAt={approvedAt} />
                 {review && (
-                  <ClientReviewCard
-                    state={review}
-                    isSpark={isSpark}
+                  <ClientReviewRail
+                    companyId={companyId}
+                    reportId={reportId}
+                    review={review}
+                    reload={reloadReview}
                     sectionTitles={Object.fromEntries(bodySections.map((b) => [b.section_code, b.title]))}
-                    resending={resending}
-                    resendError={resendError}
-                    onSend={() => setShareOpen(true)}
-                    onResend={handleResend}
                     onJumpToSection={jumpToSection}
+                    onSent={() => setEditingCode(null)}
                   />
                 )}
                 {/* Hidden for Spark staff, like annual: they drive the client
@@ -566,14 +528,6 @@ export default function AssembledReportPage() {
         />
       )}
 
-      {shareOpen && review && (
-        <ShareWithClientDialog
-          versionNo={review.next_version_no}
-          initialEmail={review.last_email}
-          onSend={handleShare}
-          onClose={() => setShareOpen(false)}
-        />
-      )}
     </div>
   );
 }

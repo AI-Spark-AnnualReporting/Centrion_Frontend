@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ApiError, publicQuarterlyReview } from '@/lib/api';
+import { ApiError, normalizeEarningsSections, publicReportReview } from '@/lib/api';
 import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { EditableSectionContent } from '@/components/quarterly/EditableSectionContent';
 import { byDisplayOrder, isCoverSection } from '@/components/quarterly/sectionState';
 import { readCoverSelection, toProduced } from '@/pages/quarterly/AssembledReportPage';
+import { EditableProse } from '@/components/earnings/EditableProse';
+import { earningsSectionState, isCoverMode } from '@/pages/earnings/preview-helpers';
+import type { EarningsProducedSection } from '@/types/earnings';
 import type { ClientReviewComment, ClientReviewPayload, ProducedSection } from '@/types/quarterly';
 
-// The client's private review page for a quarterly report — no login, the
-// token in the URL is the only key. Copy of annual's /review/{token} page.
-// Plan: Centriton/.claude/plans/quarterly-client-approval-flow.md
+// The client's private review page for a quarterly, earnings or board report —
+// no login, the token in the URL is the only key. Copy of annual's
+// /review/{token} page. Each type's body is drawn with that type's own
+// renderer, so the client sees what the team saw.
+// Plans: Centriton/.claude/plans/quarterly-client-approval-flow.md,
+//        Centriton/.claude/plans/earnings-board-client-approval-flow.md
 
 const INK = '#1A1D2E';
 const MUTED = '#5A6080';
@@ -22,6 +28,22 @@ const MAX_COMMENT = 5000;
 const MAX_NOTE = 5000;
 
 type LoadState = 'loading' | 'ready' | 'gone' | 'error';
+
+// The banner title per report type ("Review your …").
+const TYPE_NAMES: Record<string, string> = {
+  quarterly: 'quarterly report',
+  earnings: 'earnings release',
+  board_report: 'board report',
+};
+
+const noSave = async () => {};
+
+/** Earnings sections the client page shows: its own view list, read-only. */
+function earningsViewSections(report: ClientReviewPayload['report']): EarningsProducedSection[] {
+  const view = (report as { view?: { sections?: unknown[] } }).view;
+  const { sections } = normalizeEarningsSections({ sections: view?.sections ?? [] });
+  return sections.filter((s) => earningsSectionState(s) !== 'omitted').sort(byDisplayOrder);
+}
 type Decision = 'approve' | 'request_changes';
 
 function errorText(err: unknown, fallback: string): string {
@@ -231,7 +253,7 @@ function DecisionDialog({
 
 // ── The page ────────────────────────────────────────────────────────────────
 
-export default function QuarterlyClientReviewPage() {
+export default function ReportClientReviewPage() {
   const { token = '' } = useParams<{ token: string }>();
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [data, setData] = useState<ClientReviewPayload | null>(null);
@@ -249,7 +271,7 @@ export default function QuarterlyClientReviewPage() {
   useEffect(() => {
     let cancelled = false;
     setLoadState('loading');
-    publicQuarterlyReview.get(token)
+    publicReportReview.get(token)
       .then((res) => {
         if (cancelled) return;
         setData(res);
@@ -273,7 +295,7 @@ export default function QuarterlyClientReviewPage() {
     setAddSaving(true);
     setAddError(null);
     try {
-      const res = await publicQuarterlyReview.addComment(token, text.trim(), sectionCode);
+      const res = await publicReportReview.addComment(token, text.trim(), sectionCode);
       setComments(res.comments);
       setAddingFor(null);
     } catch (err) {
@@ -284,12 +306,12 @@ export default function QuarterlyClientReviewPage() {
   };
 
   const editComment = async (id: string, text: string) => {
-    const res = await publicQuarterlyReview.editComment(token, id, text.trim());
+    const res = await publicReportReview.editComment(token, id, text.trim());
     setComments(res.comments);
   };
 
   const deleteComment = async (id: string) => {
-    const res = await publicQuarterlyReview.deleteComment(token, id);
+    const res = await publicReportReview.deleteComment(token, id);
     setComments(res.comments);
   };
 
@@ -299,7 +321,7 @@ export default function QuarterlyClientReviewPage() {
     setSending(true);
     setSendError(null);
     try {
-      const res = await publicQuarterlyReview.submit(token, decision, note || undefined);
+      const res = await publicReportReview.submit(token, decision, note || undefined);
       setData(res);
       setDecision(null);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -334,16 +356,23 @@ export default function QuarterlyClientReviewPage() {
 
   const open = data.status === 'pending';
   const report = data.report;
+  const reportType = (report as { report_type?: string }).report_type ?? 'quarterly';
+  const typeName = TYPE_NAMES[reportType] ?? 'report';
+  const isEarnings = reportType === 'earnings';
+  const earningsSections = isEarnings ? earningsViewSections(report) : [];
+  const earningsCover = earningsSections.find(isCoverMode) ?? null;
+  const earningsCoverKey = (report as { view?: { cover_template_key?: string | null } }).view?.cover_template_key ?? null;
   const { key: templateKey, brand } = readCoverSelection(report);
   const coverValues = (report.cover && typeof report.cover === 'object' && 'values' in report.cover
     ? (report.cover as { values?: Record<string, unknown> }).values
     : null) ?? {};
   const coverTitle = typeof coverValues.title === 'string' ? coverValues.title : null;
-  const sections: ProducedSection[] = (report.sections ?? []).slice().sort(byDisplayOrder).map(toProduced)
-    .filter((s) => !isCoverSection(s));
+  const sections: { section_code: string; title: string; mode?: string | null }[] = isEarnings
+    ? earningsSections.filter((s) => !isCoverMode(s))
+    : (report.sections ?? []).slice().sort(byDisplayOrder).map(toProduced).filter((s) => !isCoverSection(s));
   const titleFor = (code: string | null) => (code ? sections.find((s) => s.section_code === code)?.title ?? code : 'Whole report');
   const commentsFor = (code: string | null) => data.comments.filter((c) => c.section_code === code);
-  const pdfUrl = publicQuarterlyReview.pdfUrl(token);
+  const pdfUrl = publicReportReview.pdfUrl(token);
 
   return (
     <div style={{ minHeight: '100vh', background: '#F4F5FB' }}>
@@ -353,7 +382,7 @@ export default function QuarterlyClientReviewPage() {
           <div style={{ flex: '1 1 320px', minWidth: 0 }}>
             {open ? (
               <>
-                <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: INK }}>Review your quarterly report</h1>
+                <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: INK }}>Review your {typeName}</h1>
                 <p style={{ margin: '4px 0 0', fontSize: 13, color: MUTED, lineHeight: 1.5 }}>
                   Read the report, comment on any section, then approve it or ask for changes. You can only send your review once.
                 </p>
@@ -385,7 +414,13 @@ export default function QuarterlyClientReviewPage() {
       <div style={{ maxWidth: DOC_WIDTH + 340, margin: '0 auto', padding: '20px 16px 40px', display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap', justifyContent: 'center' }}>
         {/* Document */}
         <div style={{ flex: `1 1 ${Math.min(DOC_WIDTH, 560)}px`, maxWidth: DOC_WIDTH, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20, ['--brand-primary' as string]: brand?.primary ?? ACCENT, ['--brand-secondary' as string]: brand?.secondary ?? ACCENT }}>
-          <CoverRenderer companyName={data.company_name} period={report.period ?? null} title={coverTitle} brand={brand} templateKey={templateKey} maxWidth={DOC_WIDTH} />
+          {isEarnings ? (
+            earningsCover && (
+              <EditableProse section={earningsCover} deliverable coverTemplateKey={earningsCoverKey} locked onSave={noSave} />
+            )
+          ) : (
+            <CoverRenderer companyName={data.company_name} period={report.period ?? null} title={coverTitle} brand={brand} templateKey={templateKey} maxWidth={DOC_WIDTH} />
+          )}
           <div className="card" style={{ padding: '28px 32px' }}>
             {sections.map((s, i) => (
               <section key={s.section_code} id={`section-${s.section_code}`} style={{ marginBottom: 34 }}>
@@ -394,8 +429,10 @@ export default function QuarterlyClientReviewPage() {
                 </h2>
                 {s.mode === 'attach' ? (
                   <p style={{ fontSize: 13, color: MUTED }}>This section is an attached document. You’ll find it in the PDF.</p>
+                ) : isEarnings ? (
+                  <EditableProse section={s as EarningsProducedSection} deliverable showAnalysis locked onSave={noSave} />
                 ) : (
-                  <EditableSectionContent section={s} editing={false} saving={false} error={null} onSave={() => {}} onCancel={() => {}} showAnalysis />
+                  <EditableSectionContent section={s as ProducedSection} editing={false} saving={false} error={null} onSave={() => {}} onCancel={() => {}} showAnalysis />
                 )}
                 {commentsFor(s.section_code).length > 0 && (
                   <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>

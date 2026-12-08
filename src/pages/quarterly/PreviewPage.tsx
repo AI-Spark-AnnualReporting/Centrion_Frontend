@@ -23,7 +23,7 @@ import {
   isTableOfContentsSection,
   isFinancialTable,
 } from '@/components/quarterly/sectionState';
-import { SentToClientBanner } from '@/components/quarterly/SentToClientBanner';
+import { SentToClientBanner } from '@/components/client-review/SentToClientBanner';
 
 // ─── colours (match Coverage / Gaps / Outline conventions) ────────────────────
 const ACCENT = '#4040C8';

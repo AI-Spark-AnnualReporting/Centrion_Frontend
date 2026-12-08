@@ -1,14 +1,15 @@
-// Quarterly "send to client for approval" — the staff card + send dialog, and
-// the client's public review page. Plan:
-// Centriton/.claude/plans/quarterly-client-approval-flow.md
+// "Send to client for approval" (quarterly, earnings, board) — the staff card +
+// send dialog, and the client's public review page. Plans:
+// Centriton/.claude/plans/quarterly-client-approval-flow.md,
+// Centriton/.claude/plans/earnings-board-client-approval-flow.md
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-import { ShareWithClientDialog, emailProblem } from '@/components/quarterly/ShareWithClientDialog';
-import { ClientReviewCard } from '@/components/quarterly/ClientReviewCard';
-import QuarterlyClientReviewPage from '@/pages/QuarterlyClientReviewPage';
+import { ShareWithClientDialog, emailProblem } from '@/components/client-review/ShareWithClientDialog';
+import { ClientReviewCard } from '@/components/client-review/ClientReviewCard';
+import ReportClientReviewPage from '@/pages/ReportClientReviewPage';
 import type { ClientReviewPayload, ClientReviewState } from '@/types/quarterly';
 
 const pub = {
@@ -30,8 +31,9 @@ vi.mock('@/lib/api', () => {
   }
   return {
     ApiError,
-    publicQuarterlyReview: new Proxy({}, { get: (_t, k: string) => (pub as Record<string, unknown>)[k] }),
+    publicReportReview: new Proxy({}, { get: (_t, k: string) => (pub as Record<string, unknown>)[k] }),
     quarterlyReports: {},
+    normalizeEarningsSections: (raw: { sections?: unknown[] }) => ({ sections: raw.sections ?? [] }),
   };
 });
 
@@ -51,7 +53,7 @@ const pendingCurrent = {
   email_status: 'sent', client_note: null, comments: [], message: null,
   resend_count: 0, resends_left: 3, next_resend_at: '2026-12-10T10:00:00Z',
   resend_blocker: 'You can resend after 10 Dec 2026, 10:00 UTC.',
-  link: 'http://app/quarterly-review/tok',
+  link: 'http://app/report-review/tok',
 };
 
 function cardProps(s: ClientReviewState, isSpark = true) {
@@ -78,8 +80,8 @@ function payload(over: Partial<ClientReviewPayload> = {}): ClientReviewPayload {
 
 function renderPage() {
   return render(
-    <MemoryRouter initialEntries={['/quarterly-review/tok']}>
-      <Routes><Route path="/quarterly-review/:token" element={<QuarterlyClientReviewPage />} /></Routes>
+    <MemoryRouter initialEntries={['/report-review/tok']}>
+      <Routes><Route path="/report-review/:token" element={<ReportClientReviewPage />} /></Routes>
     </MemoryRouter>,
   );
 }
@@ -120,9 +122,9 @@ describe('ShareWithClientDialog', () => {
     fireEvent.click(send);
     fireEvent.click(send);
     expect(onSend).toHaveBeenCalledTimes(1);
-    resolve({ version_no: 2, client_email: 'client@acme.test', link: 'http://app/quarterly-review/x', email_status: 'sent' });
+    resolve({ version_no: 2, client_email: 'client@acme.test', link: 'http://app/report-review/x', email_status: 'sent' });
     expect(await screen.findByText('Sent to the client')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('http://app/quarterly-review/x')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('http://app/report-review/x')).toBeInTheDocument();
   });
 
   it('says so plainly when the email failed', async () => {
@@ -182,7 +184,7 @@ describe('ClientReviewCard', () => {
 
 // ── client page ─────────────────────────────────────────────────────────────
 
-describe('QuarterlyClientReviewPage', () => {
+describe('ReportClientReviewPage', () => {
   it('explains a dead link', async () => {
     const { ApiError } = await import('@/lib/api');
     pub.get.mockRejectedValue(new (ApiError as unknown as new (s: number) => Error)(404));
@@ -243,5 +245,27 @@ describe('QuarterlyClientReviewPage', () => {
     expect(await screen.findByText('Thank you, you approved this report')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve the report' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Download PDF' })).toHaveAttribute('href', 'http://api/pdf/tok');
+  });
+});
+
+describe('ReportClientReviewPage per report type', () => {
+  it('names a board report in the banner', async () => {
+    const p = payload();
+    (p.report as unknown as Record<string, unknown>).report_type = 'board_report';
+    pub.get.mockResolvedValue(p);
+    renderPage();
+    expect(await screen.findByText('Review your board report')).toBeInTheDocument();
+  });
+
+  it('draws an earnings release from its own section list', async () => {
+    const p = payload();
+    Object.assign(p.report as unknown as Record<string, unknown>, {
+      report_type: 'earnings',
+      view: { sections: [{ section_code: 's05', title: 'Highlights', status: 'produced', included: true, mode: 'generate', content: 'Revenue grew.', display_order: 5 }] },
+    });
+    pub.get.mockResolvedValue(p);
+    renderPage();
+    expect(await screen.findByText('Review your earnings release')).toBeInTheDocument();
+    expect(screen.getByText('Highlights')).toBeInTheDocument();
   });
 });

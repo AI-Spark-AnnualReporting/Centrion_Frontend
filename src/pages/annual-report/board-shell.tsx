@@ -8,6 +8,7 @@
 
 import { useNavigate } from 'react-router-dom';
 import { BOARD_STEPS } from './useBoardReport';
+import { SentToClientBanner } from '@/components/client-review/SentToClientBanner';
 import { ACCENT, ACCENT_TINT, BORDER, FAINT, INK, MONO, MUTED } from './board-ui';
 
 type StepState = 'done' | 'active' | 'upcoming';
@@ -136,6 +137,8 @@ export function BoardStepShell({
     <div>
       <div className="print-hide">
         <BoardStepper activeStep={step} reportId={reportId} locked={locked} />
+        {/* Steps before Report are frozen once the report goes to the client. */}
+        {step !== 5 && <SentToClientBanner reportId={reportId} margin="0 0 14px" />}
         <div
           style={{
             marginBottom: 14,

@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { useAuth } from '@/context/AuthContext';
-import type { EarningsApproveBlocker, EarningsExportFormat } from '@/types/earnings';
+import type { EarningsExportFormat } from '@/types/earnings';
 import { ReportStatusCard } from '@/components/shared/ReportStatusCard';
 import { INK, MUTED, FAINT, DANGER } from './tokens';
-import { isAdminLevel } from '@/constants/roles';
 
 function SectionHeader({ children }: { children: React.ReactNode }) {
   return (
@@ -22,15 +20,13 @@ function SectionHeader({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Right-hand publish panel: status, read-only included list, optional report
-// details, export (PDF/Word), and approve-and-lock with a blocker list on 409.
+// Right-hand publish panel: status, optional report details, cover picker and
+// export (PDF/Word, once approved). Approve & lock was removed (2026-12-08): the
+// client approves through the Client review card, or a Hub reviewer does.
 export function PublishBar({
   details,
   locked,
   approvedAt,
-  blockers,
-  approving,
-  onApprove,
   onExport,
   onOpenCoverPicker,
 }: {
@@ -40,17 +36,10 @@ export function PublishBar({
   // generic "final & locked" — omit (or pass null) when the backend hasn't
   // supplied a real approval timestamp, never fabricate one.
   approvedAt?: string | null;
-  blockers: EarningsApproveBlocker[] | null;
-  approving: boolean;
-  onApprove: () => void;
   onExport: (format: EarningsExportFormat) => Promise<void>;
   // Opens the cover-design + brand-color picker. Omitted → the card is hidden.
   onOpenCoverPicker?: () => void;
 }) {
-  const { user } = useAuth();
-  // Approve & lock is admin-only — a non-admin has nothing to do with the
-  // button, so it isn't there at all rather than sitting greyed out.
-  const isAdmin = isAdminLevel(user?.role);
   const [exporting, setExporting] = useState<EarningsExportFormat | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -116,42 +105,6 @@ export function PublishBar({
         </div>
       )}
 
-      {/* Approve & lock */}
-      {isAdmin && !locked && (
-        <div>
-          <button
-            className="btn bp"
-            style={{ width: '100%', opacity: approving ? 0.6 : 1 }}
-            onClick={onApprove}
-            disabled={approving}
-          >
-            {approving ? 'Approving…' : 'Approve & lock'}
-          </button>
-          {blockers && blockers.length > 0 && (
-            <div
-              role="alert"
-              style={{
-                marginTop: 10,
-                padding: '12px 14px',
-                borderRadius: 8,
-                background: '#FEF2F2',
-                border: '1px solid #FECACA',
-              }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#DC2626', marginBottom: 6 }}>
-                Resolve before approving:
-              </div>
-              <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {blockers.map((b, i) => (
-                  <li key={i} style={{ fontSize: 12, color: '#B91C1C' }}>
-                    {b.message}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

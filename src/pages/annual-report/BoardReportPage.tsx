@@ -15,7 +15,8 @@ import { boardReports } from '@/lib/api';
 import { Spinner } from '@/components/shared/Spinner';
 import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { EditableSectionContent } from '@/components/quarterly/EditableSectionContent';
-import { ApproveConfirmDialog } from '@/components/quarterly/ApproveConfirmDialog';
+import { useClientReviewState } from '@/hooks/use-client-review-state';
+import { ClientReviewRail, WithClientBanner } from '@/components/client-review/ClientReviewRail';
 import { DownloadMenu } from '@/components/quarterly/DownloadMenu';
 import { ReportHubPanel } from '@/components/communications/ReportHubPanel';
 import { ReportStatusCard } from '@/components/shared/ReportStatusCard';
@@ -31,7 +32,6 @@ import {
   isBoardCoverSection,
   isBoardExcluded,
   numberBoardHeadings,
-  readCompletionFromError,
   toBoardProduced,
 } from './board-helpers';
 import BoardProfileCards from './BoardProfileCards';
@@ -41,7 +41,6 @@ import { useRememberBoardStep } from './board-resume';
 import { useBoardCover } from './useBoardCover';
 import { useFitFrame } from './useFitFrame';
 import { ACCENT, AMBER, BORDER_SOFT, FAINT, GREEN, INK, MUTED, Notice } from './board-ui';
-import { isAdminLevel } from '@/constants/roles';
 
 const BRAND = 'var(--brand-primary, #4040C8)';
 const DOC_WIDTH = 820;
@@ -78,10 +77,6 @@ export default function BoardReportPage() {
   const [savedCode, setSavedCode] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
 
-  const [approveOpen, setApproveOpen] = useState(false);
-  const [approving, setApproving] = useState(false);
-  const [approveError, setApproveError] = useState<string | null>(null);
-  const [approvedNow, setApprovedNow] = useState(false);
 
   // Sections with nothing in them yet — excluded from the document itself
   // (see `readyBody` below) and surfaced once via this popup instead, so the
@@ -89,9 +84,22 @@ export default function BoardReportPage() {
   const [showMissingNotice, setShowMissingNotice] = useState(false);
   const missingNoticeShownRef = useRef(false);
 
-  const isLocked = locked || approvedNow;
-  // Approving is one-way, so on the board pack it's the admin's call alone.
-  const isAdmin = isAdminLevel(user?.role);
+  // Client review ("send to client for approval"). Approve & Lock was removed
+  // (2026-12-08): the client approves through a private link, or a Hub
+  // reviewer does. A status change between two reads reloads the report.
+  const { state: review, error: reviewError, reload: reloadReview } = useClientReviewState(
+    companyId, reportId, () => { void load().catch(() => {}); },
+  );
+  // The review state also carries the report's status, so a client approval
+  // locks this page without waiting for useBoardReport to be fetched again.
+  const reviewApproved = ['approved', 'locked', 'published'].includes(review?.report_status ?? '');
+  const isLocked = locked || reviewApproved;
+  // Editable: not approved, and never sent or the client asked for changes.
+  // Until the review state loads nothing is editable; if it can't load, fall
+  // back to `isLocked` — the backend refuses a frozen edit with 409 anyway.
+  const editLocked = isLocked || (review ? !review.can_edit : reviewError === null);
+  const withClient = review?.with_client ?? false;
+  const isSpark = user?.role === 'spark_internal';
   // The cover design & colours, shared with the Review step.
   const cover = useBoardCover(reportId, {
     templateKey: assembled?.cover?.template_key ?? null,
@@ -166,32 +174,6 @@ export default function BoardReportPage() {
     return () => clearTimeout(t);
   }, [savedCode]);
 
-  const handleApprove = useCallback(async () => {
-    setApproving(true);
-    setApproveError(null);
-    try {
-      await boardReports.approve(reportId);
-      setApprovedNow(true);
-      setApproveOpen(false);
-      // Editing is gated behind the pencil; drop any open editor so the
-      // read-only view takes over cleanly.
-      setEditingCode(null);
-      boardReports.getCompletion(reportId).then(setCompletion).catch(() => {});
-    } catch (err: unknown) {
-      // The 409 body IS the completion payload, so the dialog can list exactly
-      // what is missing without a second request.
-      const blocked = readCompletionFromError(err);
-      if (blocked) {
-        setCompletion(blocked);
-        setApproveError('This report is not ready to approve yet.');
-      } else {
-        setApproveError(errorMessage(err, 'Could not approve the report.'));
-      }
-    } finally {
-      setApproving(false);
-    }
-  }, [reportId]);
-
   const { frameRef, tailRef, height: frameHeight } = useFitFrame([
     loading,
     sections.length,
@@ -210,11 +192,6 @@ export default function BoardReportPage() {
           .map((s) => [s.section_code, s.number as number]),
       ),
     [assembled],
-  );
-
-  const titleByCode = useMemo(
-    () => new Map(outline.map((s) => [s.section_code, s.title])),
-    [outline],
   );
 
   // The cover is drawn by CoverRenderer. `isCoverSection` from the quarterly
@@ -254,7 +231,7 @@ export default function BoardReportPage() {
     <BoardStepShell
       step={5}
       reportId={reportId}
-      locked={isLocked}
+      locked={isLocked || !!review?.sent}
       period={period}
       title="Board of Directors report"
       sub="The finished document, exactly as it exports. Edits and refinements live on the Review step."
@@ -334,7 +311,7 @@ export default function BoardReportPage() {
           {/* Only an approved report exports: the file is the deliverable, and a
               PDF of a half-written draft is the one thing that must not be able
               to leave the building. */}
-          <span title={isLocked ? undefined : 'Approve & Lock to enable export.'}>
+          <span title={isLocked ? undefined : 'Export opens once the report is approved.'}>
             <DownloadMenu
               companyId={companyId}
               reportId={reportId}
@@ -345,7 +322,7 @@ export default function BoardReportPage() {
               }
             />
           </span>
-          {!isLocked && (
+          {!editLocked && !review?.sent && (
             <button
               type="button"
               className="btn bs"
@@ -355,27 +332,11 @@ export default function BoardReportPage() {
               Choose cover design &amp; colors
             </button>
           )}
-          {/* Admin only — a non-admin has nothing to do with this button, so it
-              isn't there at all rather than sitting greyed out. */}
-          {!isLocked && isAdmin && (
-            <button
-              className="btn bp"
-              // Not gated on readiness — approving with gaps is allowed. The
-              // confirm dialog itself is where an incomplete report gets
-              // called out, listing exactly what has no data before the
-              // operator commits to a one-way lock.
-              onClick={() => {
-                setApproveError(null);
-                setApproveOpen(true);
-              }}
-              style={{ padding: '9px 20px', fontSize: 12.5, fontWeight: 700 }}
-            >
-              Approve &amp; Lock
-            </button>
-          )}
         </div>
 
         {(error || reportError) && <Notice tone="red">{error ?? reportError}</Notice>}
+
+        <WithClientBanner review={review} />
 
         {loading ? (
           <div className="card">
@@ -439,7 +400,7 @@ export default function BoardReportPage() {
                     key={s.section_code}
                     section={s}
                     number={numberByCode.get(s.section_code) ?? null}
-                    locked={isLocked}
+                    locked={editLocked}
                     editing={editingCode === s.section_code}
                     saving={savingCode === s.section_code}
                     saved={savedCode === s.section_code}
@@ -474,7 +435,29 @@ export default function BoardReportPage() {
               }}
             >
               <ReportStatusCard approved={isLocked} approvedAt={null} />
-              <ReportHubPanel reportId={reportId} showStatus={false} readOnly={isLocked} />
+              {review && (
+                <ClientReviewRail
+                  companyId={companyId}
+                  reportId={reportId}
+                  review={review}
+                  reload={reloadReview}
+                  sectionTitles={Object.fromEntries(readyBody.map((b) => [b.section_code, b.title ?? b.section_code]))}
+                  onJumpToSection={(code) =>
+                    document.getElementById(`sec-${code}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  onSent={() => setEditingCode(null)}
+                />
+              )}
+              {/* Hidden for Spark staff, like annual: they drive the client
+                  review, the company's own people run the internal one. */}
+              {!isSpark && (
+                <ReportHubPanel
+                  reportId={reportId}
+                  showStatus={false}
+                  readOnly={isLocked || withClient}
+                  onChanged={() => { void load().catch(() => {}); void reloadReview(); }}
+                />
+              )}
             </div>
             </div>
           </div>
@@ -484,7 +467,7 @@ export default function BoardReportPage() {
             top bar is for what you do with the finished report. A locked report
             has nothing to go back to: the earlier steps can't be edited. */}
         <div ref={tailRef} className="print-hide" style={{ marginTop: 18 }}>
-          {!isLocked && (
+          {!isLocked && !review?.sent && (
             <button
               className="btn bs"
               onClick={() => navigate(`/board-report/${reportId}/preview`)}
@@ -496,26 +479,6 @@ export default function BoardReportPage() {
         </div>
 
         {cover.picker}
-
-        {approveOpen && (
-          <ApproveConfirmDialog
-            approving={approving}
-            error={approveError}
-            title="Approve and lock this board report?"
-            onConfirm={handleApprove}
-            onClose={() => setApproveOpen(false)}
-          >
-            {completion && !completion.can_approve && (
-              <>
-                <div style={{ marginTop: 10, fontSize: 12.5, fontWeight: 700, color: AMBER }}>
-                  You haven&rsquo;t added any data for some sections — they&rsquo;ll be left out of the
-                  exported report. Are you sure you want to approve and lock it as-is?
-                </div>
-                <BlockerList completion={completion} titleByCode={titleByCode} />
-              </>
-            )}
-          </ApproveConfirmDialog>
-        )}
 
         {showMissingNotice && missingBody.length > 0 && (
           <MissingSectionsModal
@@ -576,53 +539,6 @@ function BlockerChips({ completion, reportId }: { completion: BoardCompletion; r
     </>
   );
 }
-
-function BlockerList({
-  completion,
-  titleByCode,
-}: {
-  completion: BoardCompletion;
-  titleByCode: Map<string, string>;
-}) {
-  const groups: [string, string[]][] = [
-    ['Awaiting this year’s data', completion.awaiting_data],
-    ['Carried forward, needs confirming', completion.pending_confirmation],
-    ['Not produced yet', completion.not_produced],
-  ];
-  const shown = groups.filter(([, codes]) => codes.length > 0);
-  if (!shown.length) return null;
-
-  return (
-    <div
-      style={{
-        marginTop: 14,
-        padding: '12px 14px',
-        borderRadius: 10,
-        background: 'rgba(245,158,11,.08)',
-        border: '1px solid rgba(245,158,11,.3)',
-      }}
-    >
-      <div style={{ fontSize: 12, fontWeight: 800, color: AMBER, marginBottom: 8 }}>
-        {completion.ready} of {completion.total} sections ready
-      </div>
-      {shown.map(([label, codes]) => (
-        <div key={label} style={{ marginBottom: 8 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: AMBER, marginBottom: 3 }}>
-            {label} ({codes.length})
-          </div>
-          <div style={{ fontSize: 11.5, color: MUTED, lineHeight: 1.6 }}>
-            {codes.map((c) => titleByCode.get(c) ?? c).join(' · ')}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ─── sections left out of the finished document ────────────────────────────
-//
-// Shown once, the first time a visit finds sections with no content — and
-// reopenable afterwards via the pill next to the readiness chip.
 
 function MissingSectionsModal({
   sections,

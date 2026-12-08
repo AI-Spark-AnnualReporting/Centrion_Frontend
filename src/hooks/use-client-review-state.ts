@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { quarterlyReports } from '@/lib/api';
+import { clientReview } from '@/lib/api';
 import type { ClientReviewState } from '@/types/quarterly';
 
 // How often the card re-reads while the page is open, so the client's answer
@@ -28,7 +28,7 @@ export function useClientReviewState(
   const reload = useCallback(async () => {
     if (!companyId || !reportId) return;
     try {
-      const next = await quarterlyReports.getClientReview(companyId, reportId);
+      const next = await clientReview.get(companyId, reportId);
       const key = `${next.report_status}|${next.current?.version_no ?? 0}|${next.current?.status ?? 'none'}`;
       if (lastKey.current !== null && lastKey.current !== key) onChangeRef.current?.();
       lastKey.current = key;

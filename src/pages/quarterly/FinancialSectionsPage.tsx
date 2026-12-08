@@ -29,7 +29,7 @@ import {
   type FinancialsResponse,
   type SheetStructureChoice,
 } from '@/types/quarterly';
-import { SentToClientBanner } from '@/components/quarterly/SentToClientBanner';
+import { SentToClientBanner } from '@/components/client-review/SentToClientBanner';
 
 const ACCENT = '#4040C8';
 const GREEN = '#2E9B57';

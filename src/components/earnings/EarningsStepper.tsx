@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { SentToClientBanner } from '@/components/client-review/SentToClientBanner';
 import { INK, ACCENT, ACCENT_TINT, BORDER, FAINT } from './tokens';
 
 const STEPS: { label: string; path: (reportId: string) => string }[] = [
@@ -28,17 +29,31 @@ type StepState = 'done' | 'active' | 'upcoming';
 // the user could not click through to the thing they had already built, and the
 // only way forward was to re-run the whole build. Omitted, it falls back to the
 // old URL-derived behaviour.
-export function EarningsStepper({
-  activeStep,
-  reportId,
-  locked = false,
-  reachedStep,
-}: {
+type EarningsStepperProps = {
   activeStep: number;
   reportId?: string | null;
   locked?: boolean;
   reachedStep?: number;
-}) {
+};
+
+/** The step bar, plus — on the steps before Report — the "sent to the client"
+ * banner once the report has been sent (those steps are frozen from then on). */
+export function EarningsStepper(props: EarningsStepperProps) {
+  const { activeStep, reportId } = props;
+  return (
+    <>
+      <EarningsStepperBar {...props} />
+      {activeStep !== 4 && reportId && <SentToClientBanner reportId={reportId} margin="0 16px 14px 0" />}
+    </>
+  );
+}
+
+function EarningsStepperBar({
+  activeStep,
+  reportId,
+  locked = false,
+  reachedStep,
+}: EarningsStepperProps) {
   const navigate = useNavigate();
   const activeIndex = activeStep - 1; // 0-based
 

@@ -2,10 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useRememberStep } from './earnings-resume';
 import { useAuth } from '@/context/AuthContext';
-import { earnings, agentRuns, ApiError } from '@/lib/api';
+import { earnings, agentRuns } from '@/lib/api';
 import { startedRun } from '@/lib/run-handle';
 import { Spinner } from '@/components/shared/Spinner';
-import type { EarningsProducedSection, EarningsApproveBlocker, EarningsExportFormat, EarningsReportSummary } from '@/types/earnings';
+import type { EarningsProducedSection, EarningsExportFormat, EarningsReportSummary } from '@/types/earnings';
+import { useClientReviewState } from '@/hooks/use-client-review-state';
+import { ClientReviewRail, WithClientBanner } from '@/components/client-review/ClientReviewRail';
 import { byDisplayOrder } from '@/components/quarterly/sectionState';
 import { DOC_WIDTH } from '@/components/quarterly/CoverRenderer';
 import { earningsSectionState, isCoverMode } from './preview-helpers';
@@ -31,37 +33,6 @@ function apiErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message || fallback : fallback;
 }
 
-// Read an approve 409 blocker list defensively from the ApiError body.
-function readBlockers(body: unknown): EarningsApproveBlocker[] {
-  const rec = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-  const detail = rec.detail;
-  const arr: unknown[] = Array.isArray(rec.blockers)
-    ? (rec.blockers as unknown[])
-    : Array.isArray(detail)
-      ? (detail as unknown[])
-      : Array.isArray((detail as Record<string, unknown>)?.blockers)
-        ? ((detail as Record<string, unknown>).blockers as unknown[])
-        : [];
-  if (arr.length === 0) {
-    // A plain string detail becomes a single blocker.
-    if (typeof detail === 'string' && detail) return [{ section_code: null, message: detail }];
-    return [];
-  }
-  return arr
-    .map((b): EarningsApproveBlocker | null => {
-      if (typeof b === 'string') return { section_code: null, message: b };
-      if (b && typeof b === 'object') {
-        const o = b as Record<string, unknown>;
-        const msg = o.message ?? o.reason ?? o.detail;
-        if (typeof msg === 'string') {
-          return { section_code: typeof o.section_code === 'string' ? o.section_code : null, message: msg };
-        }
-      }
-      return null;
-    })
-    .filter((b): b is EarningsApproveBlocker => b !== null);
-}
-
 // A report is done-and-locked once it's reached any of these statuses — same
 // set the dashboard cards already use to decide "View" vs "Continue".
 const FINISHED_STATUSES = ['approved', 'locked', 'published', 'complete', 'completed'];
@@ -85,14 +56,25 @@ export default function EarningsReportPage() {
   const [sectionsLocked, setSectionsLocked] = useState(false);
   const [reportStatus, setReportStatus] = useState<EarningsReportSummary | null>(null);
   const locked = sectionsLocked || FINISHED_STATUSES.includes(reportStatus?.status ?? '');
+
+  // Client review ("send to client for approval"). A status change between two
+  // reads (the client answered, or a Hub reviewer approved) reloads the report.
+  const { state: review, error: reviewError, reload: reloadReview } = useClientReviewState(
+    companyId, reportId, () => setRetryKey((k) => k + 1),
+  );
+  // Editable: not approved, and never sent or the client asked for changes.
+  // Until the review state loads nothing is editable (no flash of edit controls
+  // on a report the client has); if it can't load, fall back to `locked` — the
+  // backend refuses a frozen edit with 409 anyway.
+  const editLocked = locked || (review ? !review.can_edit : reviewError === null);
+  const withClient = review?.with_client ?? false;
+  const isSpark = user?.role === 'spark_internal';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
   const [runInfo, setRunInfo] = useState<{ run_id: string; poll_url: string } | null>(null);
   const [activeCode, setActiveCode] = useState<string | null>(null);
-  const [approving, setApproving] = useState(false);
-  const [blockers, setBlockers] = useState<EarningsApproveBlocker[] | null>(null);
 
   // ── Cover design + brand color (mirrors the quarterly picker) ──
   const [coverTemplates, setCoverTemplates] = useState<CoverTemplate[]>([]);
@@ -362,14 +344,14 @@ export default function EarningsReportPage() {
           content: prev.content ?? '',
           acknowledge: true,
         });
-        // The gate is judged server-side, so a stale blocker list would keep
-        // showing a resolved problem.
-        setBlockers([]);
+        // The send gate is judged server-side; re-read it so "Send to client"
+        // unlocks as soon as the last flag is accepted.
+        void reloadReview();
       } catch {
         setSections((list) => list.map((s) => (s.section_code === code && prev ? prev : s)));
       }
     },
-    [reportId, sections],
+    [reportId, sections, reloadReview],
   );
 
   // ── Export ──────────────────────────────────────────────────────────────────
@@ -381,38 +363,6 @@ export default function EarningsReportPage() {
     [reportId],
   );
 
-  // ── Approve & lock ──────────────────────────────────────────────────────────
-  const handleApprove = async () => {
-    if (!reportId) return;
-    // Client-side gate: an unacknowledged grounding flag blocks approval.
-    const flagged = sections.filter((s) => s.grounding_flag && !s.grounding_acknowledged);
-    if (flagged.length > 0) {
-      setBlockers(
-        flagged.map((s) => ({
-          section_code: s.section_code,
-          message: `${s.title} has an unacknowledged figure flag`,
-        })),
-      );
-      return;
-    }
-    setApproving(true);
-    setBlockers(null);
-    setError(null);
-    try {
-      await earnings.approveEarningsReport(reportId);
-      setSectionsLocked(true);
-    } catch (err: unknown) {
-      if (err instanceof ApiError && err.status === 409) {
-        const list = readBlockers(err.body);
-        setBlockers(list.length ? list : [{ section_code: null, message: 'This report cannot be approved yet.' }]);
-      } else {
-        setError(apiErrorMessage(err, 'Failed to approve the report.'));
-      }
-    } finally {
-      setApproving(false);
-    }
-  };
-
   const selectSection = (code: string) => {
     setActiveCode(code);
     document.getElementById(`earnings-sec-${code}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -422,7 +372,7 @@ export default function EarningsReportPage() {
   if (loading) {
     return (
       <div>
-        <EarningsStepper activeStep={4} reportId={reportId} locked={locked} />
+        <EarningsStepper activeStep={4} reportId={reportId} locked={locked || !!review?.sent} />
         <div className="card" style={{ padding: 0 }}>
           <Spinner pad={80} />
         </div>
@@ -433,7 +383,7 @@ export default function EarningsReportPage() {
   if (error && sections.length === 0) {
     return (
       <div>
-        <EarningsStepper activeStep={4} reportId={reportId} locked={locked} />
+        <EarningsStepper activeStep={4} reportId={reportId} locked={locked || !!review?.sent} />
         <div
           className="card"
           role="alert"
@@ -493,16 +443,18 @@ export default function EarningsReportPage() {
 
   return (
     <div>
-      <EarningsStepper activeStep={4} reportId={reportId} locked={locked} />
+      <EarningsStepper activeStep={4} reportId={reportId} locked={locked || !!review?.sent} />
       <div style={{ marginBottom: 16 }}>
         <h1 style={{ fontSize: 15, fontWeight: 800, color: INK, margin: '0 0 4px' }}>
           Your earnings report
         </h1>
         <p style={{ margin: 0, fontSize: 12, color: MUTED, maxWidth: 620 }}>
-          The finished report, end to end. Edit any section in place, then export it or send
-          it for review.
+          The finished report, end to end. Edit any section in place, then send it to the
+          client for approval. Export opens once it is approved.
         </p>
       </div>
+
+      <WithClientBanner review={review} />
 
       {error && sections.length > 0 && (
         <div className="card" role="alert" style={{ padding: '12px 16px', marginBottom: 14 }}>
@@ -580,7 +532,7 @@ export default function EarningsReportPage() {
                       section={coverSection}
                       deliverable
                       coverTemplateKey={coverTemplateKey}
-                      locked={locked}
+                      locked={editLocked}
                       onSave={(content) => handleSaveSection(coverSection.section_code, content)}
                       onSaveInput={(text) => handleSaveSectionInput(coverSection.section_code, text)}
                       onExtractInput={(file) => handleExtractSectionInput(coverSection.section_code, file)}
@@ -621,7 +573,7 @@ export default function EarningsReportPage() {
                           // offer to rewrite it. The Analyse / Re-analyse control
                           // stays on Preview, where the figures are still editable.
                           showAnalysis
-                          locked={locked}
+                          locked={editLocked}
                           onSave={(content) => handleSaveSection(s.section_code, content)}
                           onSaveInput={(text) => handleSaveSectionInput(s.section_code, text)}
                           onExtractInput={(file) => handleExtractSectionInput(s.section_code, file)}
@@ -650,12 +602,28 @@ export default function EarningsReportPage() {
             <PublishBar
               locked={locked}
               approvedAt={reportStatus?.approved_at ?? null}
-              blockers={blockers}
-              approving={approving}
-              onApprove={handleApprove}
               onExport={handleExport}
             />
-            {reportId && <ReportHubPanel reportId={reportId} showStatus={false} readOnly={locked} />}
+            {reportId && review && (
+              <ClientReviewRail
+                companyId={companyId}
+                reportId={reportId}
+                review={review}
+                reload={reloadReview}
+                sectionTitles={Object.fromEntries(sections.map((x) => [x.section_code, x.title]))}
+                onJumpToSection={selectSection}
+              />
+            )}
+            {/* Hidden for Spark staff, like annual: they drive the client
+                review, the company's own people run the internal one. */}
+            {reportId && !isSpark && (
+              <ReportHubPanel
+                reportId={reportId}
+                showStatus={false}
+                readOnly={locked || withClient}
+                onChanged={() => setRetryKey((k) => k + 1)}
+              />
+            )}
           </div>
 
         </div>
