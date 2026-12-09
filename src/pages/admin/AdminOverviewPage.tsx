@@ -168,59 +168,6 @@ export default function AdminOverviewPage() {
       {/* A cloud company's admin finds the plan on Usage now. On-premises keeps
           it here (the license key box), and so do Spark staff (they can't open Usage). */}
       {showLicenseCard && <LicenseCard />}
-      {/* Stat cards */}
-      <div style={{ display: 'flex', gap: 14 }}>
-        <StatCard
-          icon={
-            <svg viewBox="0 0 14 14" width="15" height="15" fill="none">
-              <circle cx="7" cy="4.5" r="2.5" stroke="currentColor" strokeWidth="1.3" />
-              <path d="M2 12c0-2.8 2.2-5 5-5s5 2.2 5 5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-            </svg>
-          }
-          value={String(data.active_users)}
-          label="Active users"
-          hint={`of ${data.total_seats} seats`}
-          hintColor="#9BA3C4"
-        />
-        <StatCard
-          icon={
-            <svg viewBox="0 0 14 14" width="15" height="15" fill="none">
-              <rect x="2" y="1.5" width="10" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.3" />
-              <path d="M4.5 5h5M4.5 7.5h5M4.5 10h3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-            </svg>
-          }
-          value={String(data.reports_this_quarter)}
-          label="Reports this quarter"
-          hint={fmtPct(data.reports_qoq_pct)}
-          hintColor="#16A34A"
-        />
-        <StatCard
-          icon={
-            <svg viewBox="0 0 14 14" width="15" height="15" fill="none">
-              <ellipse cx="7" cy="3.5" rx="4.5" ry="2" stroke="currentColor" strokeWidth="1.3" />
-              <path d="M2.5 3.5v7c0 1.1 2 2 4.5 2s4.5-.9 4.5-2v-7M2.5 7c0 1.1 2 2 4.5 2s4.5-.9 4.5-2" stroke="currentColor" strokeWidth="1.3" />
-            </svg>
-          }
-          value={`${data.document_storage_gb} GB`}
-          label="Document storage"
-          hint={`of ${data.storage_limit_gb} GB · ${storagePct}% used`}
-          hintColor="#9BA3C4"
-        />
-        <StatCard
-          amber
-          icon={
-            <svg viewBox="0 0 14 14" width="15" height="15" fill="none">
-              <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.3" />
-              <path d="M7 4v3.2M7 9.4v.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
-          }
-          value={String(data.pending_actions)}
-          label="Pending actions"
-          hint={`${data.pending_invites} invites · ${data.pending_onboarding} onboarding · Needs review`}
-          hintColor="#B45309"
-        />
-      </div>
-
       {/* Chart + system health */}
       <div style={{ display: 'flex', gap: 14 }}>
         <Card style={{ flex: 3, minWidth: 0 }}>
