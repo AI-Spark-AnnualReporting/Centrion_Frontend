@@ -53,3 +53,36 @@ describe('Create Arabic URLs per report type', () => {
     expect(container.textContent).toBe('');
   });
 });
+
+import { SectionContent } from '@/components/quarterly/SectionContent';
+
+describe('earnings segment grid (rows with cells only)', () => {
+  it('prints labels and figures, never the internal row code', () => {
+    const content = {
+      title: 'أداء القطاعات',
+      tables: [{
+        title: 'القطاعات التشغيلية',
+        matrix_columns: [{ key: 'Corporate', label: 'القطاع المؤسسي' }, { key: 'Upstream', label: 'قطاع المنبع' }],
+        rows: [{
+          code: 's07_segment_performance::custom__n4_external_revenue::8cba4584',
+          label: 'الإيرادات الخارجية',
+          cells: [{ key: 'Corporate', display: 'SAR 458M' }, { key: 'Upstream', display: 'SAR 268,626M' }],
+          citation: { source_ref: 'p.2' },
+        }],
+      }],
+    };
+    const { container } = render(
+      <SectionContent
+        section={{
+          section_code: 's07_segment_performance', title: 'أداء القطاعات', display_order: 4, source_type: 'Hybrid',
+          mode: 'table', status: 'produced', content: JSON.stringify(content), feeder_status: 'ready', analysis: null,
+        }}
+      />,
+    );
+    const text = container.textContent ?? '';
+    expect(text).toContain('الإيرادات الخارجية');
+    expect(text).toContain('قطاع المنبع');
+    expect(text).toContain('268,626');
+    expect(text).not.toContain('custom__n4');
+  });
+});

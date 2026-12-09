@@ -511,8 +511,15 @@ function TableBlock({ table, showTitle }: { table: NormTable; showTitle: boolean
   // Financial shape (label + current_display[/prior/change]) vs generic object rows.
   // An explicit column list settles it: only grids carry one, so a grid with a
   // column literally named "value" can't be misread as a financial statement.
+  // A grid (matrix_columns + per-row `cells`) is financial too: the earnings
+  // release's segment rows carry their values only in `cells`, with no
+  // current_display, and fell through to the generic table, which printed each
+  // row's internal `code` and dropped every figure (Arabic earnings page).
+  const isGrid =
+    (table.matrixColumns?.length ?? 0) > 0 && rows.some((r) => Array.isArray(cell(r, 'cells')));
   const financial =
-    !table.columns && rows.some((r) => cell(r, 'current_display', 'current', 'value') != null);
+    !table.columns &&
+    (isGrid || rows.some((r) => cell(r, 'current_display', 'current', 'value') != null));
 
   return (
     <div style={{ marginBottom: 24, overflowX: 'auto' }}>
