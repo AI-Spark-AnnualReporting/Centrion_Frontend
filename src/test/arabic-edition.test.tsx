@@ -86,3 +86,23 @@ describe('earnings segment grid (rows with cells only)', () => {
     expect(text).not.toContain('custom__n4');
   });
 });
+
+import { ReportLanguageContext } from '@/components/quarterly/SectionContent';
+import type { ProducedSection } from '@/types/quarterly';
+
+describe('the Metric header', () => {
+  const section = {
+    section_code: 's1', title: 'x', display_order: 1, source_type: 'Extraction', mode: 'table', status: 'produced',
+    content: JSON.stringify({ rows: [{ label: 'Revenue', current_display: 'SAR 1M' }] }), feeder_status: 'ready', analysis: null,
+  } as ProducedSection;
+  it('reads البند on the Arabic page', () => {
+    const { container } = render(
+      <ReportLanguageContext.Provider value="arabic"><SectionContent section={section} /></ReportLanguageContext.Provider>,
+    );
+    expect(container.querySelector('th')?.textContent).toBe('البند');
+  });
+  it('stays Metric everywhere else', () => {
+    const { container } = render(<SectionContent section={section} />);
+    expect(container.querySelector('th')?.textContent).toBe('Metric');
+  });
+});

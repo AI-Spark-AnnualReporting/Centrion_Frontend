@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { DownloadMenu } from '@/components/quarterly/DownloadMenu';
-import { SectionContent } from '@/components/quarterly/SectionContent';
+import { ReportLanguageContext, SectionContent } from '@/components/quarterly/SectionContent';
 import { TranslationProgress } from '@/components/quarterly/TranslationProgress';
 import {
   ArabicApiError, arabicEdition, englishReportPath, type ArabicReport, type ArabicReportKind, type ArabicTarget,
@@ -276,7 +276,9 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
                     <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, color: BRAND }}>{String(index + 1).padStart(2, '0')}</span>
                     <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: BRAND, lineHeight: 1.4 }}>{section.title}</h2>
                   </div>
-                  <SectionContent section={section} showAnalysis companyId={companyId} />
+                  <ReportLanguageContext.Provider value="arabic">
+                    <SectionContent section={section} showAnalysis companyId={companyId} />
+                  </ReportLanguageContext.Provider>
                 </section>
               ))}
             </div>

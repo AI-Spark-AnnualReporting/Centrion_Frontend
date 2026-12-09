@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ProducedSection } from '@/types/quarterly';
 import type { DocumentBankResponse } from '@/types/report';
+
+// The language a report is shown in. The Arabic report page sets 'arabic', so
+// the table header it prints itself ("Metric") reads in Arabic there; every
+// other page keeps the English default.
+export const ReportLanguageContext = createContext<'english' | 'arabic'>('english');
 import { documents, getAuthToken } from '@/lib/api';
 import { readNarrativeEnvelope } from '@/lib/sectionEnvelope';
 import { asStringArray, fullKey, isDataImage } from '@/components/quarterly/sectionState';
@@ -594,6 +599,7 @@ function FinancialTable({
   // The caption's scale letter: only cells in exactly that unit drop it.
   scale?: string;
 }) {
+  const isArabic = useContext(ReportLanguageContext) === 'arabic';
   // A grid wins over a comparison: eight categories times two periods is not a table
   // anyone can read, and a section printed as a grid is not comparing.
   const matrix = matrixColumns ?? [];
@@ -614,7 +620,7 @@ function FinancialTable({
     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
       <thead>
         <tr style={{ borderBottom: `2px solid ${BRAND}` }}>
-          <th style={{ ...TH, textAlign: 'left' }}>Metric</th>
+          <th style={{ ...TH, textAlign: isArabic ? 'right' : 'left' }}>{isArabic ? 'البند' : 'Metric'}</th>
           {!matrix.length && <th style={{ ...TH, textAlign: 'right' }}>{currentHeader}</th>}
           {matrix.length > 0 &&
             matrix.map((c) => (
