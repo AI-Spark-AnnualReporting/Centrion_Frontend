@@ -1,6 +1,11 @@
-// Translator (Validators -> Translator): a Word document into Arabic.
+// Translator (Validators -> Translator): a Word document, English -> Arabic
+// or Arabic -> English (the user picks the direction).
 // Served by the SAR backend, /api/v1/translator/*.
 // Plan: Centriton/.claude/plans/document-translator.md
+
+/** The language a translation goes INTO: "ar" = English -> Arabic,
+ *  "en" = Arabic -> English. */
+export type TranslatorLanguage = "ar" | "en";
 
 /** Where in the Word file a block sits. */
 export type TranslatorPart = "body" | "header" | "footer" | "footnote" | "endnote";
@@ -40,6 +45,15 @@ export interface TranslatorJob {
   done: number;
   total: number;
   error: string | null;
-  /** The Arabic file's name, e.g. "Report - Arabic.docx". */
+  /** The translated file's name, e.g. "Report - Arabic.docx". */
   file_name: string;
+  /** The language the job translates into. Missing from an older server
+   *  (then it is Arabic). */
+  target_language?: TranslatorLanguage;
+}
+
+/** GET /translator/jobs/{id}/content */
+export interface TranslatorContent {
+  blocks: TranslatorBlock[];
+  target_language: TranslatorLanguage;
 }

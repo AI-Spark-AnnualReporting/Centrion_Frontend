@@ -19,7 +19,34 @@
 .tr-bar { width: 56px; height: 1.5px; background: #D6D9EA; margin: 0 14px; }
 .tr-bar.is-done { background: #4040C8; }
 
-/* Upload: one page folded down the middle, English | Arabic. */
+/* Direction: two radio cards. The real radio input is visually hidden but
+   stays focusable; the card shows its state. */
+.tr-dir { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.tr-dir-legend { font-size: 11.5px; font-weight: 700; color: #5A6080; margin-bottom: 8px; padding: 0; }
+.tr-dir-options { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 10px; }
+.tr-dir-option { position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 14px; background: #fff; border: 1.5px solid #E1E4F0; border-radius: 12px; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+.tr-dir-option:hover { border-color: #B9BCEB; }
+.tr-dir-option input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.tr-dir-option.is-on { border-color: #4040C8; background: #F7F7FE; box-shadow: 0 0 0 3px rgba(64,64,200,.10); }
+.tr-dir-option:has(input:focus-visible) { outline: 2px solid #4040C8; outline-offset: 2px; }
+.tr-dir-option.is-off { opacity: .55; cursor: not-allowed; }
+.tr-dir-pair { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.tr-dir-chip { min-width: 30px; height: 26px; padding: 0 6px; border-radius: 7px; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: #F1F2F8; color: #5A6080; border: 1px solid #E6E8F2; }
+.tr-dir-chip.tr-arabic { font-size: 14px; font-weight: 700; }
+.tr-dir-option.is-on .tr-dir-chip.is-to { background: #4040C8; border-color: #4040C8; color: #fff; }
+.tr-dir-arrow { color: #9BA3C4; font-size: 12px; }
+.tr-dir-words { min-width: 0; flex: 1; }
+.tr-dir-words b { display: block; font-size: 13px; color: #1A1D2E; }
+.tr-dir-words span { display: block; font-size: 11px; color: #5A6080; margin-top: 1px; }
+.tr-dir-radio { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #C9CDE0; flex-shrink: 0; display: grid; place-items: center; background: #fff; }
+.tr-dir-option.is-on .tr-dir-radio { border-color: #4040C8; }
+.tr-dir-option.is-on .tr-dir-radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4040C8; }
+
+/* "This looks like it's already in the language you picked." */
+.tr-mismatch { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #FFF8EB; border: 1px solid #F6D9A8; color: #7A4A06; border-radius: 10px; padding: 9px 12px; font-size: 12px; }
+.tr-mismatch b { font-weight: 700; }
+
+/* Upload: one page folded down the middle, source | translation. */
 .tr-drop { position: relative; display: block; background: #fff; border: 1.5px dashed #CDD1E6; border-radius: 18px; overflow: hidden; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
 .tr-drop:hover, .tr-drop.is-dragging { border-color: #4040C8; }
 .tr-drop.is-dragging { box-shadow: 0 0 0 4px rgba(64,64,200,.10); }
@@ -28,7 +55,11 @@
 .tr-sheet { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #E6E8F2; }
 .tr-half { position: relative; padding: 30px 40px 26px; min-width: 0; }
 .tr-half.en { background: #FBFBFE; }
-.tr-half.ar { direction: rtl; text-align: right; border-left: 1px solid #E6E8F2; }
+.tr-half.ar { direction: rtl; text-align: right; }
+.tr-half + .tr-half { border-left: 1px solid #E6E8F2; }
+/* Room for the EN → ع badge on the fold, whichever language sits on that side. */
+.tr-half:first-child { padding-right: 64px; }
+.tr-half + .tr-half { padding-left: 64px; }
 .tr-lang { font-size: 10.5px; font-weight: 700; color: #9BA3C4; }
 .tr-sample-title { font-size: 19px; font-weight: 800; color: #1A1D2E; letter-spacing: -.2px; margin-top: 8px; }
 .tr-half.ar .tr-sample-title { font-weight: 700; font-size: 20px; letter-spacing: 0; }
@@ -64,7 +95,9 @@
 .tr-ready-text b { font-size: 14px; color: #1A1D2E; }
 .tr-ready-text div { font-size: 12px; color: #5A6080; margin-top: 2px; overflow-wrap: anywhere; }
 .tr-desk { margin-top: 18px; background: #E9EBF4; border-radius: 16px; padding: 28px 20px; display: flex; justify-content: center; }
-.tr-a4 { width: 100%; max-width: 760px; background: #fff; border-radius: 4px; box-shadow: 0 10px 30px rgba(26,29,46,.10); padding: 30px 56px 26px; direction: rtl; text-align: right; color: #1A1D2E; }
+/* The page reads the way its dir attribute says (rtl for Arabic, ltr for
+   English): sides below are start/end, never left/right. */
+.tr-a4 { width: 100%; max-width: 760px; background: #fff; border-radius: 4px; box-shadow: 0 10px 30px rgba(26,29,46,.10); padding: 30px 56px 26px; text-align: start; color: #1A1D2E; }
 .tr-a4-head, .tr-a4-foot { font-size: 11px; color: #9BA3C4; }
 .tr-a4-head { border-bottom: 1px solid #EEF0F6; padding-bottom: 10px; margin-bottom: 22px; }
 .tr-a4-foot { border-top: 1px solid #EEF0F6; padding-top: 10px; margin-top: 26px; }
@@ -74,14 +107,15 @@
 .tr-a4 h4 { font-size: 14.5px; font-weight: 700; margin: 14px 0 4px; line-height: 1.5; }
 .tr-a4 > :first-child, .tr-a4-head + * { margin-top: 0; }
 .tr-a4 p { font-size: 13.5px; line-height: 2; color: #2B2F45; margin-top: 6px; }
-.tr-a4 ul, .tr-a4 ol { padding-right: 20px; margin: 6px 0; }
+.tr-a4 ul, .tr-a4 ol { padding-inline-start: 20px; margin: 6px 0; }
 .tr-a4 ul { list-style: disc; }
 .tr-a4 ol { list-style: decimal; }
 .tr-a4 li { font-size: 13.5px; line-height: 1.95; color: #2B2F45; }
-.tr-a4 li.is-nested { margin-right: 18px; list-style: circle; }
+.tr-a4 li.is-nested { margin-inline-start: 18px; list-style: circle; }
 .tr-a4-table { overflow-x: auto; margin-top: 10px; }
 .tr-a4 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.tr-a4 td { padding: 7px 10px; border-bottom: 1px solid #EEF0F6; text-align: right; vertical-align: top; font-variant-numeric: tabular-nums; }
+.tr-a4 td { padding: 7px 10px; border-bottom: 1px solid #EEF0F6; text-align: start; vertical-align: top; font-variant-numeric: tabular-nums; }
+.tr-a4[dir="ltr"] p, .tr-a4[dir="ltr"] li { line-height: 1.75; }
 .tr-a4 tr:first-child td { background: #F4F4FD; font-weight: 700; border-bottom: 1.5px solid #DADDF0; }
 .tr-a4-notes { margin-top: 22px; padding-top: 10px; border-top: 1px solid #EEF0F6; }
 .tr-a4-notes p { font-size: 12px; line-height: 1.8; }
@@ -92,10 +126,12 @@
 @media (max-width: 900px) {
   .tr-keeps { grid-template-columns: 1fr; }
   .tr-sheet { grid-template-columns: 1fr; }
-  .tr-half.ar { border-left: none; border-top: 1px solid #E6E8F2; }
+  .tr-half + .tr-half { border-left: none; border-top: 1px solid #E6E8F2; }
+  .tr-half:first-child, .tr-half + .tr-half { padding-left: 28px; padding-right: 28px; }
+  .tr-dir-options { grid-template-columns: 1fr; }
   .tr-fold { display: none; }
   .tr-a4 { padding: 24px 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tr-drop, .tr-strip { transition: none; }
+  .tr-drop, .tr-strip, .tr-dir-option { transition: none; }
 }

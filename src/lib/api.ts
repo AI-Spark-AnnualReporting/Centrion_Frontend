@@ -227,7 +227,7 @@ import type {
   SessionStatus,
 } from "@/types/cycles";
 import type { ValidationJob, ValidationJobSummary } from "@/types/annual-report-validator";
-import type { TranslatorBlock, TranslatorJob, TranslatorReadResult } from "@/types/translator";
+import type { TranslatorBlock, TranslatorContent, TranslatorJob, TranslatorLanguage, TranslatorReadResult } from "@/types/translator";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL ?? "http://localhost:8000"
@@ -6288,24 +6288,31 @@ export const sarTranslator = {
   },
 
   // Start translating the checked blocks. `consent` = the user ticked the box.
-  start: (fileName: string, blocks: TranslatorBlock[], consent: boolean): Promise<{ job_id: string }> =>
+  // `targetLanguage` = the language to translate INTO ("ar" or "en").
+  start: (
+    fileName: string,
+    blocks: TranslatorBlock[],
+    consent: boolean,
+    targetLanguage: TranslatorLanguage,
+  ): Promise<{ job_id: string }> =>
     sarRequest<{ job_id: string }>("/api/v1/translator/translate", {
       method: "POST",
-      body: { file_name: fileName, blocks, consent },
+      body: { file_name: fileName, blocks, consent, target_language: targetLanguage },
     }),
 
   poll: (jobId: string): Promise<TranslatorJob> =>
     sarRequest<TranslatorJob>(`/api/v1/translator/jobs/${encodeURIComponent(jobId)}`),
 
-  // The finished Arabic, read back from the saved file, for the ready screen.
-  content: async (jobId: string): Promise<TranslatorBlock[]> => {
-    const raw = await sarRequest<{ blocks: TranslatorBlock[] }>(
+  // The finished translation, read back from the saved file, for the ready
+  // screen, with the language it is in (an older server sends none: Arabic).
+  content: async (jobId: string): Promise<TranslatorContent> => {
+    const raw = await sarRequest<{ blocks?: TranslatorBlock[]; target_language?: TranslatorLanguage }>(
       `/api/v1/translator/jobs/${encodeURIComponent(jobId)}/content`,
     );
-    return raw.blocks ?? [];
+    return { blocks: raw.blocks ?? [], target_language: raw.target_language === "en" ? "en" : "ar" };
   },
 
-  // The Arabic .docx. Authed and binary, so not sarRequest(). The file name
+  // The translated .docx. Authed and binary, so not sarRequest(). The file name
   // comes from the job (SAR's CORS does not expose Content-Disposition).
   download: async (jobId: string): Promise<Blob> => {
     const full = `${SAR_BASE_URL}/api/v1/translator/jobs/${encodeURIComponent(jobId)}/download`;

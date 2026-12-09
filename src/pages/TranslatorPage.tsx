@@ -1,13 +1,17 @@
-// Translator (Validators -> Translator): translate a Word document into Arabic.
-// For client admins and Spark internal. Served by the SAR backend.
+// Translator (Validators -> Translator): translate a Word document, English ->
+// Arabic or Arabic -> English. The user picks the direction by hand (radio
+// cards); nothing is chosen for them. For client admins and Spark internal.
+// Served by the SAR backend.
 //
 // One page, five states:
-//   upload    pick a .docx; it is read on the server (no AI)
-//   review    every part of the document as an editable box, a consent tick
-//             box, and "Translate to Arabic" (greyed until ticked)
-//   running   progress, polled every 3 s; the job id is kept for this browser
-//             tab, so a refresh comes back to it
-//   done      download the Arabic Word file
+//   upload    pick the direction and a .docx; it is read on the server (no AI)
+//   review    every part of the document as an editable box, the direction
+//             again, a consent tick box, and "Translate to Arabic / English"
+//             (greyed until ticked)
+//   running   the full-screen Centriyon loader, driven by the real job
+//             (polled every 3 s); the job id is kept for this browser tab, so
+//             a refresh comes back to it
+//   done      download the translated Word file, and see it as a page
 //   failed    the server's plain message; "Try again" re-sends the same
 //             edited content when the page still has it
 //
@@ -21,11 +25,14 @@ import { AlertTriangle, Check, Download, FileText, Loader2 } from "lucide-react"
 import { ApiError, sarTranslator } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import RerunCostDialog from "@/pages/onboarding/RerunCostDialog";
+import AiLoadingScreen from "@/pages/onboarding/AiLoadingScreen";
 import { TranslatorContentEditor } from "@/components/translator/TranslatorContentEditor";
-import { TranslatorArabicPreview } from "@/components/translator/TranslatorArabicPreview";
+import { TranslatorDirectionPicker } from "@/components/translator/TranslatorDirectionPicker";
+import { TranslatorResultPreview } from "@/components/translator/TranslatorResultPreview";
+import { languageName } from "@/components/translator/translatorLanguage";
 import "./translator.css";
 import { DARK, MUTED, PRIMARY, RED } from "@/pages/compliance/compliance-ui";
-import type { TranslatorBlock, TranslatorJob } from "@/types/translator";
+import type { TranslatorBlock, TranslatorJob, TranslatorLanguage } from "@/types/translator";
 
 const POLL_MS = 3000;
 // A few failed polls in a row (a network blip) are retried before giving up.
@@ -35,13 +42,51 @@ const JOB_STORAGE_KEY = "translator.job";
 const NOT_DOCX_MESSAGE = "Only Word files (.docx) can be translated.";
 const CONSENT_TEXT = "I have read the content above and it is exactly what I want translated.";
 
+// The full-screen loader's tips: true facts about this translator.
+const LOADER_TIPS = [
+  "Every figure is hidden from the AI and put back exactly as written, so no number can change.",
+  "Names and job titles are fixed once at the start, so they read the same on every page.",
+  "Long documents are split into parts, and up to six parts are translated at the same time.",
+  "Headings, lists, tables, the header and the footer keep their order in the Word file.",
+  "You can leave this page and come back to it in this tab: the translation keeps going.",
+];
+
 type State =
   | { stage: "upload" }
   | { stage: "reading"; fileName: string }
   | { stage: "review"; fileName: string }
   | { stage: "running"; fileName: string; jobId: string }
-  | { stage: "done"; fileName: string; jobId: string; arabicName: string }
+  | { stage: "done"; fileName: string; jobId: string; outputName: string }
   | { stage: "failed"; fileName: string; message: string };
+
+/** The language a document is mostly written in, from its letters; null when
+ *  it has too few letters to tell, or is evenly mixed. */
+function mostlyWrittenIn(blocks: TranslatorBlock[]): TranslatorLanguage | null {
+  let arabic = 0;
+  let latin = 0;
+  for (const block of blocks) {
+    const texts = block.kind === "table" ? (block.rows ?? []).flat() : [block.text];
+    for (const text of texts) {
+      arabic += (text.match(/[\u0600-\u06FF\u0750-\u077F]/g) ?? []).length;
+      latin += (text.match(/[A-Za-z]/g) ?? []).length;
+    }
+  }
+  const letters = arabic + latin;
+  if (letters < 20) return null;
+  if (arabic / letters >= 0.7) return "ar";
+  if (latin / letters >= 0.7) return "en";
+  return null;
+}
+
+/** The other direction: Arabic -> English when the target is Arabic, and back. */
+function otherLanguage(language: TranslatorLanguage): TranslatorLanguage {
+  return language === "ar" ? "en" : "ar";
+}
+
+/** "English → Arabic" for a translation into Arabic, "Arabic → English" into English. */
+function directionLabel(target: TranslatorLanguage): string {
+  return target === "ar" ? "English → Arabic" : "Arabic → English";
+}
 
 /** The plain message for an error from the server or the network. */
 function messageOf(error: unknown, fallback: string): string {
@@ -58,9 +103,9 @@ function hasText(blocks: TranslatorBlock[]): boolean {
   );
 }
 
-function rememberJob(jobId: string, fileName: string) {
+function rememberJob(jobId: string, fileName: string, targetLanguage: TranslatorLanguage) {
   try {
-    sessionStorage.setItem(JOB_STORAGE_KEY, JSON.stringify({ jobId, fileName }));
+    sessionStorage.setItem(JOB_STORAGE_KEY, JSON.stringify({ jobId, fileName, targetLanguage }));
   } catch {
     /* private mode: a refresh simply won't come back to the job */
   }
@@ -74,12 +119,16 @@ function forgetJob() {
   }
 }
 
-function rememberedJob(): { jobId: string; fileName: string } | null {
+function rememberedJob(): { jobId: string; fileName: string; targetLanguage: TranslatorLanguage } | null {
   try {
     const raw = sessionStorage.getItem(JOB_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (typeof parsed?.jobId === "string" && typeof parsed?.fileName === "string") return parsed;
+    if (typeof parsed?.jobId === "string" && typeof parsed?.fileName === "string") {
+      // A job remembered before Arabic -> English existed has no language: Arabic.
+      const targetLanguage: TranslatorLanguage = parsed.targetLanguage === "en" ? "en" : "ar";
+      return { jobId: parsed.jobId, fileName: parsed.fileName, targetLanguage };
+    }
   } catch {
     /* a broken entry: start fresh */
   }
@@ -101,6 +150,10 @@ export default function TranslatorPage() {
   const [startError, setStartError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [askingCost, setAskingCost] = useState(false);
+  // The language to translate INTO. English -> Arabic until the user picks.
+  const [targetLanguage, setTargetLanguage] = useState<TranslatorLanguage>(
+    () => rememberedJob()?.targetLanguage ?? "ar",
+  );
 
   // Any change to the content after it was read: needed for the "leave the
   // page?" warning, and it un-ticks consent (what was agreed to changed).
@@ -173,8 +226,8 @@ export default function TranslatorPage() {
     setStarting(true);
     setStartError(null);
     try {
-      const { job_id } = await sarTranslator.start(fileName, blocks, true);
-      rememberJob(job_id, fileName);
+      const { job_id } = await sarTranslator.start(fileName, blocks, true, targetLanguage);
+      rememberJob(job_id, fileName, targetLanguage);
       setEdited(false);
       setState({ stage: "running", fileName, jobId: job_id });
     } catch (error) {
@@ -191,7 +244,8 @@ export default function TranslatorPage() {
 
   const onJobFinished = useCallback((job: TranslatorJob | null, fileName: string, error?: string) => {
     if (job && job.status === "completed") {
-      setState({ stage: "done", fileName, jobId: job.job_id, arabicName: job.file_name });
+      if (job.target_language) setTargetLanguage(job.target_language);
+      setState({ stage: "done", fileName, jobId: job.job_id, outputName: job.file_name });
       return;
     }
     forgetJob();
@@ -212,14 +266,18 @@ export default function TranslatorPage() {
   return (
     <div className="tr-page w-full">
       <h1 className="tr-title">Translator</h1>
-      <p className="tr-lede">Turn a Word document into Arabic. You check every part before it is translated.</p>
-      <StepRail stage={state.stage} />
+      <p className="tr-lede">
+        Translate a Word document from English to Arabic, or from Arabic to English. You check every part before it is translated.
+      </p>
+      <StepRail stage={state.stage} targetLanguage={targetLanguage} />
 
       {(state.stage === "upload" || state.stage === "reading") && (
         <UploadCard
           reading={state.stage === "reading" ? state.fileName : null}
           error={uploadError}
           onPick={(file) => void pickFile(file)}
+          targetLanguage={targetLanguage}
+          onTargetLanguage={setTargetLanguage}
         />
       )}
 
@@ -234,15 +292,27 @@ export default function TranslatorPage() {
           error={startError}
           onTranslate={askToTranslate}
           onStartOver={startOver}
+          targetLanguage={targetLanguage}
+          onTargetLanguage={setTargetLanguage}
         />
       )}
 
       {state.stage === "running" && (
-        <RunningCard jobId={state.jobId} fileName={state.fileName} onFinished={onJobFinished} />
+        <RunningScreen
+          jobId={state.jobId}
+          fileName={state.fileName}
+          targetLanguage={targetLanguage}
+          onFinished={onJobFinished}
+        />
       )}
 
       {state.stage === "done" && (
-        <DoneCard jobId={state.jobId} arabicName={state.arabicName} onStartOver={startOver} />
+        <DoneCard
+          jobId={state.jobId}
+          outputName={state.outputName}
+          targetLanguage={targetLanguage}
+          onStartOver={startOver}
+        />
       )}
 
       {state.stage === "failed" && (
@@ -271,12 +341,22 @@ function Card({ children }: { children: ReactNode }) {
   );
 }
 
-// The sample on the upload card: one page folded down the middle, English on
-// the left and the same lines in Arabic on the right. The figures are tinted
-// and sit at the same place on both sides: the numbers come through unchanged.
-function MirrorSample() {
+// The sample on the upload card: one page folded down the middle, the source
+// language on the left and the same lines translated on the right (it flips
+// with the direction). The figures are tinted and sit at the same place on
+// both sides: the numbers come through unchanged.
+function MirrorSample({ targetLanguage }: { targetLanguage: TranslatorLanguage }) {
+  const englishHalf = <EnglishSampleHalf key="en" />;
+  const arabicHalf = <ArabicSampleHalf key="ar" />;
   return (
     <div className="tr-sheet" aria-hidden="true">
+      {targetLanguage === "ar" ? [englishHalf, arabicHalf] : [arabicHalf, englishHalf]}
+    </div>
+  );
+}
+
+function EnglishSampleHalf() {
+  return (
       <div className="tr-half en">
         <div className="tr-lang">English</div>
         <div className="tr-sample-title">Annual Report 2025</div>
@@ -290,6 +370,11 @@ function MirrorSample() {
           <span>Total assets</span><span>157,300</span><span>141,920</span>
         </div>
       </div>
+  );
+}
+
+function ArabicSampleHalf() {
+  return (
       <div className="tr-half ar tr-arabic" dir="rtl" lang="ar">
         <div className="tr-lang">العربية</div>
         <div className="tr-sample-title">التقرير السنوي 2025</div>
@@ -303,7 +388,6 @@ function MirrorSample() {
           <span>إجمالي الموجودات</span><span>157,300</span><span>141,920</span>
         </div>
       </div>
-    </div>
   );
 }
 
@@ -311,10 +395,14 @@ function UploadCard({
   reading,
   error,
   onPick,
+  targetLanguage,
+  onTargetLanguage,
 }: {
   reading: string | null;
   error: string | null;
   onPick: (file: File | null) => void;
+  targetLanguage: TranslatorLanguage;
+  onTargetLanguage: (target: TranslatorLanguage) => void;
 }) {
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -323,8 +411,15 @@ function UploadCard({
     .filter(Boolean)
     .join(" ");
 
+  const into = languageName(targetLanguage);
   return (
     <div>
+      <TranslatorDirectionPicker
+        name="translator-direction-upload"
+        value={targetLanguage}
+        onChange={onTargetLanguage}
+        disabled={busy}
+      />
       {/* The whole card takes a click or a dropped file; the button is the
           keyboard way in (the file input itself is hidden). */}
       <div
@@ -351,8 +446,11 @@ function UploadCard({
           }}
           style={{ display: "none" }}
         />
-        <MirrorSample />
-        <div className="tr-fold" aria-hidden="true">EN <span style={{ color: MUTED }}>→</span> <span className="tr-arabic">ع</span></div>
+        <MirrorSample targetLanguage={targetLanguage} />
+        <div className="tr-fold" aria-hidden="true">
+          {targetLanguage === "ar" ? <>EN <span style={{ color: MUTED }}>→</span> <span className="tr-arabic">ع</span></>
+            : <><span className="tr-arabic">ع</span> <span style={{ color: MUTED }}>→</span> EN</>}
+        </div>
         <div className="tr-strip">
           <div className="tr-strip-icon">
             {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileText className="h-5 w-5" />}
@@ -387,22 +485,32 @@ function UploadCard({
       <div className="tr-keeps">
         <div className="tr-keep">
           <div className="tr-keep-mark" aria-hidden="true">#</div>
-          <div><b>Numbers stay exact</b><span>Every figure is checked against the English before the file is made.</span></div>
+          <div><b>Numbers stay exact</b><span>Every figure is checked against the original before the file is made.</span></div>
         </div>
         <div className="tr-keep">
           <div className="tr-keep-mark" aria-hidden="true">¶</div>
           <div><b>Your structure comes across</b><span>Headings, lists, tables, header and footer stay in order.</span></div>
         </div>
         <div className="tr-keep">
-          <div className="tr-keep-mark tr-arabic" aria-hidden="true">ع</div>
-          <div><b>Ready for Word</b><span>A right-to-left Arabic .docx you can open and edit.</span></div>
+          {targetLanguage === "ar"
+            ? <div className="tr-keep-mark tr-arabic" aria-hidden="true">ع</div>
+            : <div className="tr-keep-mark" aria-hidden="true">Aa</div>}
+          <div>
+            <b>Ready for Word</b>
+            <span>
+              {targetLanguage === "ar" ? "A right-to-left" : "A left-to-right"} {into} .docx you can open and edit.
+            </span>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-const STEPS = ["Upload", "Check the text", "Download Arabic"];
+/** The three steps; the last one names the language the file comes out in. */
+function stepLabels(targetLanguage: TranslatorLanguage): string[] {
+  return ["Upload", "Check the text", `Download ${languageName(targetLanguage)}`];
+}
 
 /** Which step a page state belongs to (0-based). */
 function stepOf(stage: State["stage"]): number {
@@ -412,16 +520,16 @@ function stepOf(stage: State["stage"]): number {
 }
 
 // The flow is a real sequence, so it is numbered; done steps get a tick.
-function StepRail({ stage }: { stage: State["stage"] }) {
+function StepRail({ stage, targetLanguage }: { stage: State["stage"]; targetLanguage: TranslatorLanguage }) {
   const now = stepOf(stage);
   const finished = stage === "done";
   return (
     <ol className="tr-rail" aria-label="Steps">
-      {STEPS.map((label, index) => {
+      {stepLabels(targetLanguage).map((label, index) => {
         const done = index < now || (finished && index === now);
         const state = done ? "is-done" : index === now ? "is-now" : "";
         return (
-          <li key={label} style={{ display: "flex", alignItems: "center" }} aria-current={index === now && !finished ? "step" : undefined}>
+          <li key={index} style={{ display: "flex", alignItems: "center" }} aria-current={index === now && !finished ? "step" : undefined}>
             {index > 0 && <span className={`tr-bar${index <= now ? " is-done" : ""}`} aria-hidden="true" />}
             <span className={`tr-step ${state}`}>
               <span className="tr-dot" aria-hidden="true">{done ? <Check size={13} strokeWidth={3} /> : index + 1}</span>
@@ -444,6 +552,8 @@ function ReviewCard({
   error,
   onTranslate,
   onStartOver,
+  targetLanguage,
+  onTargetLanguage,
 }: {
   fileName: string;
   blocks: TranslatorBlock[];
@@ -454,8 +564,14 @@ function ReviewCard({
   error: string | null;
   onTranslate: () => void;
   onStartOver: () => void;
+  targetLanguage: TranslatorLanguage;
+  onTargetLanguage: (target: TranslatorLanguage) => void;
 }) {
   const canTranslate = consent && hasText(blocks) && !starting;
+  // A guard, not a choice: if the text is mostly in the language it would be
+  // translated INTO, the direction is probably the wrong way round.
+  const writtenIn = mostlyWrittenIn(blocks);
+  const looksBackwards = writtenIn !== null && writtenIn === targetLanguage;
   return (
     <Card>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
@@ -473,6 +589,28 @@ function ReviewCard({
       <TranslatorContentEditor blocks={blocks} onChange={onChange} />
 
       <div style={{ borderTop: "1px solid #EEF0F6", marginTop: 20, paddingTop: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+        <TranslatorDirectionPicker
+          name="translator-direction-review"
+          value={targetLanguage}
+          onChange={onTargetLanguage}
+          disabled={starting}
+        />
+        {looksBackwards && (
+          <div className="tr-mismatch" role="status">
+            <span>
+              Most of this text is already in <b>{languageName(targetLanguage)}</b>. Did you mean{" "}
+              <b>{directionLabel(otherLanguage(targetLanguage))}</b>?
+            </span>
+            <button
+              type="button"
+              className="btn bs bsm"
+              onClick={() => onTargetLanguage(otherLanguage(targetLanguage))}
+              disabled={starting}
+            >
+              Switch to {directionLabel(otherLanguage(targetLanguage))}
+            </button>
+          </div>
+        )}
         <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 12.5, color: DARK, cursor: "pointer" }}>
           <input
             type="checkbox"
@@ -491,7 +629,7 @@ function ReviewCard({
             title={!consent ? "Tick the box above first" : undefined}
             style={{ fontSize: 13, padding: "10px 20px", opacity: canTranslate ? 1 : 0.5, cursor: canTranslate ? "pointer" : "not-allowed" }}
           >
-            {starting ? "Starting…" : "Translate to Arabic"}
+            {starting ? "Starting…" : `Translate to ${languageName(targetLanguage)}`}
           </button>
           {!hasText(blocks) && (
             <span style={{ fontSize: 11.5, color: MUTED }}>There is no text left to translate.</span>
@@ -507,22 +645,48 @@ function ReviewCard({
   );
 }
 
-function stageText(job: TranslatorJob | null): string {
-  if (!job || job.stage === "preparing" || !job.stage) return "Reading the whole document first…";
-  if (job.stage === "writing") return "Writing the Arabic Word file…";
-  return `Translating part ${Math.min(job.done + 1, job.total)} of ${job.total}…`;
+/** Where the loader's bar stands for a job: the glossary is the first few
+ *  percent, the parts fill most of the bar, writing the file is the end. */
+function jobProgress(job: TranslatorJob | null): number {
+  if (!job || !job.stage || job.stage === "preparing") return 4;
+  if (job.stage === "writing") return 95;
+  if (job.total <= 0) return 8;
+  return 8 + Math.round((Math.min(job.done, job.total) / job.total) * 86);
 }
 
-function RunningCard({
+/** Which of the loader's three steps is running (0-based). */
+function jobStep(job: TranslatorJob | null): number {
+  if (!job || !job.stage || job.stage === "preparing") return 0;
+  if (job.stage === "writing") return 2;
+  return 1;
+}
+
+/** The line under the loader's bar: something true about this moment. */
+function jobCaption(job: TranslatorJob | null): string {
+  if (!job || !job.stage || job.stage === "preparing") return "Reading the whole document first…";
+  if (job.stage === "writing") return "Almost there…";
+  if (job.total <= 0) return "Translating…";
+  return `Part ${Math.min(job.done + 1, job.total)} of ${job.total}`;
+}
+
+// The full-screen Centriyon loader (the brand tile in the spinning ring) while
+// the job runs, the same one the Annual Report Validator and Earnings use. It
+// is driven by the real job, polled every 3 s. Success lets the bar finish its
+// fill before the ready screen; a failure goes straight to the failure card.
+function RunningScreen({
   jobId,
   fileName,
+  targetLanguage,
   onFinished,
 }: {
   jobId: string;
   fileName: string;
+  targetLanguage: TranslatorLanguage;
   onFinished: (job: TranslatorJob | null, fileName: string, error?: string) => void;
 }) {
   const [job, setJob] = useState<TranslatorJob | null>(null);
+  // The finished job, held until the loader has filled its bar.
+  const [completed, setCompleted] = useState<TranslatorJob | null>(null);
   const finished = useRef(onFinished);
   finished.current = onFinished;
 
@@ -540,6 +704,10 @@ function RunningCard({
         setJob((previous) => (previous && previous.status === "running" && next.status === "running" && next.done < previous.done
           ? { ...next, done: previous.done }
           : next));
+        if (next.status === "completed") {
+          setCompleted(next);
+          return;
+        }
         if (next.status !== "running") {
           finished.current(next, fileName);
           return;
@@ -562,41 +730,55 @@ function RunningCard({
     };
   }, [jobId, fileName]);
 
-  const percent = job && job.total > 0 ? Math.round((job.done / job.total) * 100) : 0;
+  // A refresh mid-job knows the language only from the job itself.
+  const language = job?.target_language ?? targetLanguage;
+  const into = languageName(language);
+  const showDone = useCallback(() => {
+    if (completed) finished.current(completed, fileName);
+  }, [completed, fileName]);
+
   return (
-    <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <Loader2 className="h-5 w-5 animate-spin" style={{ color: PRIMARY }} />
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: DARK }}>Translating {fileName}</div>
-          <div style={{ fontSize: 12, color: "#5A6080", marginTop: 2 }}>{stageText(job)}</div>
-        </div>
-      </div>
-      <div
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        style={{ height: 6, background: "#EEF0F6", borderRadius: 99, marginTop: 14, overflow: "hidden" }}
-      >
-        <div style={{ width: `${Math.max(percent, 3)}%`, height: "100%", background: PRIMARY, transition: "width .4s" }} />
-      </div>
-      <p style={{ fontSize: 11, color: MUTED, marginTop: 10 }}>
-        Long documents take a few minutes. You can leave this page open, or come back to it in this tab.
-      </p>
-    </Card>
+    // Fixed to the viewport, like the other full-screen loaders: in normal page
+    // flow it would sit inside the sidebar layout and scroll with the page.
+    <div style={{ position: "fixed", inset: 0, zIndex: 1400, overflowY: "auto" }}>
+      <AiLoadingScreen
+        title={`Translating into ${into}`}
+        subtitle={fileName}
+        doneTitle={`Your ${into} file is ready`}
+        doneSubtitle="Opening it…"
+        milestones={[
+          "Fixing the names and terms for the whole document",
+          `Translating into ${into}, part by part`,
+          `Writing the ${into} Word file`,
+        ]}
+        controlledProgress={jobProgress(job)}
+        activeMilestone={jobStep(job)}
+        progressCaption={jobCaption(job)}
+        tips={LOADER_TIPS}
+        done={completed !== null}
+        onDone={showDone}
+        footer={
+          <p style={{ fontSize: 11.5, color: MUTED, margin: 0 }}>
+            Long documents take a few minutes. You can leave this page and come back to it in this tab.
+          </p>
+        }
+      />
+    </div>
   );
 }
 
 function DoneCard({
   jobId,
-  arabicName,
+  outputName,
+  targetLanguage,
   onStartOver,
 }: {
   jobId: string;
-  arabicName: string;
+  outputName: string;
+  targetLanguage: TranslatorLanguage;
   onStartOver: () => void;
 }) {
+  const into = languageName(targetLanguage);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -609,7 +791,7 @@ function DoneCard({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = arabicName || "Arabic translation.docx";
+      link.download = outputName || `${into} translation.docx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -626,18 +808,18 @@ function DoneCard({
       <div className="tr-ready">
         <div className="tr-ready-mark" aria-hidden="true"><Check size={18} strokeWidth={3} /></div>
         <div className="tr-ready-text">
-          <b>The Arabic version is ready</b>
-          <div>{arabicName}</div>
+          <b>The {into} version is ready</b>
+          <div>{outputName}</div>
         </div>
         <button type="button" className="btn bp" onClick={() => void download()} disabled={downloading} style={{ padding: "10px 18px", fontSize: 12.5 }}>
-          <Download className="h-4 w-4" /> {downloading ? "Downloading…" : "Download Arabic Word file"}
+          <Download className="h-4 w-4" /> {downloading ? "Downloading…" : `Download ${into} Word file`}
         </button>
         <button type="button" className="btn bs" onClick={onStartOver} style={{ padding: "10px 18px", fontSize: 12.5 }}>
           Translate another file
         </button>
       </div>
       {error && <p role="alert" className="tr-error">{error}</p>}
-      <TranslatorArabicPreview jobId={jobId} />
+      <TranslatorResultPreview jobId={jobId} language={targetLanguage} />
     </div>
   );
 }

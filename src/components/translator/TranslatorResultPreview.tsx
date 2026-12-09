@@ -1,5 +1,6 @@
-// Translator: the finished Arabic, shown as a page on the "ready" screen.
-// Read-only. The content is read back from the saved Word file by the server
+// Translator: the finished translation, shown as a page on the "ready" screen:
+// right to left for Arabic, left to right for English. Read-only. The content
+// is read back from the saved Word file by the server
 // (GET /translator/jobs/{id}/content), so it is exactly what the download holds.
 //
 // Everything is rendered as React text, never as HTML: "**bold**" becomes a
@@ -8,9 +9,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { ApiError, sarTranslator } from "@/lib/api";
-import type { TranslatorBlock } from "@/types/translator";
+import type { TranslatorBlock, TranslatorLanguage } from "@/types/translator";
+import { languageName } from "./translatorLanguage";
 
-const NOTES_HEADING = "الحواشي";
+/** What changes on the page with the language: direction, labels, font. */
+const PAGE_LANGUAGE: Record<TranslatorLanguage, { dir: "rtl" | "ltr"; notes: string; label: string; className: string }> = {
+  ar: { dir: "rtl", notes: "الحواشي", label: "Arabic translation", className: "tr-a4 tr-arabic" },
+  en: { dir: "ltr", notes: "Notes", label: "English translation", className: "tr-a4" },
+};
 
 /** "a **b** c" -> ["a ", <strong>b</strong>, " c"]; {PAGE} / {NUMPAGES} -> "#". */
 function inline(text: string): ReactNode[] {
@@ -94,14 +100,15 @@ function plainLines(block: TranslatorBlock): string[] {
   return [block.text];
 }
 
-export function ArabicPage({ blocks }: { blocks: TranslatorBlock[] }) {
+export function TranslatedPage({ blocks, language }: { blocks: TranslatorBlock[]; language: TranslatorLanguage }) {
+  const look = PAGE_LANGUAGE[language];
   const body = blocks.filter((b) => b.part === "body");
   const header = blocks.filter((b) => b.part === "header");
   const footer = blocks.filter((b) => b.part === "footer");
   const notes = blocks.filter((b) => b.part === "footnote" || b.part === "endnote");
 
   return (
-    <article className="tr-a4 tr-arabic" dir="rtl" lang="ar" aria-label="Arabic translation">
+    <article className={look.className} dir={look.dir} lang={language} aria-label={look.label}>
       {header.length > 0 && (
         <header className="tr-a4-head">
           {header.flatMap(plainLines).map((line, i) => <p key={i}>{inline(line)}</p>)}
@@ -120,7 +127,7 @@ export function ArabicPage({ blocks }: { blocks: TranslatorBlock[] }) {
       )}
       {notes.length > 0 && (
         <section className="tr-a4-notes">
-          <h4>{NOTES_HEADING}</h4>
+          <h4>{look.notes}</h4>
           {notes.map((note, i) => <p key={note.id || i}>{i + 1}. {inline(plainLines(note).join("\n"))}</p>)}
         </section>
       )}
@@ -133,9 +140,14 @@ export function ArabicPage({ blocks }: { blocks: TranslatorBlock[] }) {
   );
 }
 
-/** Loads the Arabic for a finished job and shows it as a page. */
-export function TranslatorArabicPreview({ jobId }: { jobId: string }) {
+/**
+ * Loads a finished job's translation and shows it as a page.
+ * `language` is what the page already knows (for the loading line); the
+ * server's answer says for sure which way the page reads.
+ */
+export function TranslatorResultPreview({ jobId, language }: { jobId: string; language: TranslatorLanguage }) {
   const [blocks, setBlocks] = useState<TranslatorBlock[] | null>(null);
+  const [shownLanguage, setShownLanguage] = useState<TranslatorLanguage>(language);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -149,15 +161,19 @@ export function TranslatorArabicPreview({ jobId }: { jobId: string }) {
     let cancelled = false;
     sarTranslator
       .content(jobId)
-      .then((result) => { if (!cancelled) setBlocks(result); })
+      .then((result) => {
+        if (cancelled) return;
+        setShownLanguage(result.target_language);
+        setBlocks(result.blocks);
+      })
       .catch((err) => {
         if (cancelled) return;
         setError(err instanceof ApiError && err.status < 500
           ? err.message
-          : "The Arabic text could not be shown. You can still download the file.");
+          : `The ${languageName(language)} text could not be shown. You can still download the file.`);
       });
     return () => { cancelled = true; };
-  }, [jobId, attempt]);
+  }, [jobId, attempt, language]);
 
   return (
     <div className="tr-desk">
@@ -168,10 +184,10 @@ export function TranslatorArabicPreview({ jobId }: { jobId: string }) {
         </div>
       ) : blocks === null ? (
         <div className="tr-preview-status">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading the Arabic text…
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading the {languageName(language)} text…
         </div>
       ) : (
-        <ArabicPage blocks={blocks} />
+        <TranslatedPage blocks={blocks} language={shownLanguage} />
       )}
     </div>
   );
