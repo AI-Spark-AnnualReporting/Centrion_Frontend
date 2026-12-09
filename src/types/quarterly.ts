@@ -1091,6 +1091,8 @@ export interface ClientReviewCurrent extends ClientReviewVersion {
 
 export interface ClientReviewState {
   report_id: string;
+  // "arabic" for the Arabic edition's own review (Create Arabic).
+  language?: 'english' | 'arabic';
   report_status: string | null;
   sent: boolean;
   with_client: boolean;
@@ -1112,6 +1114,8 @@ export interface ClientShareResult {
 
 export interface ClientReviewPayload {
   status: ClientReviewStatus;
+  // "arabic": the client is reviewing the Arabic edition (shown right to left).
+  language?: 'english' | 'arabic';
   version_no: number;
   company_name: string | null;
   client_email: string;

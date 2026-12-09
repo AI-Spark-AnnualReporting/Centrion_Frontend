@@ -33,6 +33,14 @@ export interface TranslationJob {
 
 export interface ArabicReport extends AssembledReportResponse {
   arabic_created_at?: string | null;
+  word_count?: number;
+}
+
+/** One section's hand edit (Edit Arabic): its new text, and its heading if it has one. */
+export interface ArabicSectionEdit {
+  section_code: string;
+  text: string;
+  heading?: string;
 }
 
 /** An error that keeps the HTTP status, so callers can tell 404/409 apart. */
@@ -106,6 +114,14 @@ export const arabicEdition = {
   /** The Arabic edition. Throws ArabicApiError status 404 when not created yet. */
   get: (target: ArabicTarget, signal?: AbortSignal) =>
     getJson<ArabicReport>(reportUrl(target, "arabic"), "Couldn't load the Arabic report", { signal }),
+
+  /** Edit Arabic: save the hand edits to text sections. 409 while with the client / approved. */
+  save: (target: ArabicTarget, sections: ArabicSectionEdit[]) =>
+    getJson<ArabicReport>(reportUrl(target, "arabic"), "Couldn't save the Arabic report", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sections }),
+    }),
 
   /** Download the Arabic PDF or Word file. */
   download: async (target: ArabicTarget, format: "pdf" | "docx"): Promise<void> => {

@@ -377,6 +377,7 @@ export default function AssembledReportPage() {
                   Choose cover design & colors
                 </button>
               )}
+              <ArabicReportButton companyId={companyId} reportId={reportId ?? null} approved={false} />
             </>
           )}
         </div>

@@ -312,7 +312,7 @@ export default function BoardReportPage() {
           {/* Only an approved report exports: the file is the deliverable, and a
               PDF of a half-written draft is the one thing that must not be able
               to leave the building. */}
-          {isLocked && <ArabicReportButton kind="board" companyId={companyId} reportId={reportId} />}
+          <ArabicReportButton kind="board" companyId={companyId} reportId={reportId} approved={isLocked} />
           <span title={isLocked ? undefined : 'Export opens once the report is approved.'}>
             <DownloadMenu
               companyId={companyId}

@@ -6,6 +6,10 @@ import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { DownloadMenu } from '@/components/quarterly/DownloadMenu';
 import { ReportLanguageContext, SectionContent } from '@/components/quarterly/SectionContent';
 import { TranslationProgress } from '@/components/quarterly/TranslationProgress';
+import { ClientReviewRail } from '@/components/client-review/ClientReviewRail';
+import { formatApprovedDate } from '@/components/shared/ReportStatusCard';
+import { useClientReviewState } from '@/hooks/use-client-review-state';
+import type { ClientReviewState } from '@/types/quarterly';
 import {
   ArabicApiError, arabicEdition, englishReportPath, type ArabicReport, type ArabicReportKind, type ArabicTarget,
 } from '@/lib/quarterlyArabicApi';
@@ -86,6 +90,9 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
   // Quarterly's API URLs carry the company; earnings and board read it from the login.
   const ready = !!reportId && (kind !== 'quarterly' || !!companyId);
   const target: ArabicTarget = { kind, companyId, reportId: reportId ?? '' };
+  // The Arabic edition's own client review (its own link and versions).
+  const reviewState = useClientReviewState(companyId, reportId, undefined, 'arabic');
+  const review = reviewState.state;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const askedToCreate = searchParams.get('create') === '1';
@@ -171,11 +178,13 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, kind, companyId, reportId]);
 
+  const reloadReview = reviewState.reload;
   const finished = useCallback(() => {
     setRunning(false);
     setJobId(null);
     setReloadKey((k) => k + 1);
-  }, []);
+    void reloadReview();
+  }, [reloadReview]);
 
   if (!ready || !reportId) return null;
 
@@ -184,6 +193,21 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
   const sections = (report?.sections ?? []).map(toProducedSection);
   const createdAt = formatWhen(report?.arabic_created_at);
   const englishPage = englishReportPath(kind, reportId);
+  const sectionTitles = Object.fromEntries(sections.map((s) => [s.section_code, s.title]));
+  // Annual's rules: Create again is off for good once the Arabic was sent to
+  // the client; Edit Arabic is off while they have it and after they approve.
+  const sentToClient = !!review?.sent;
+  const editBlocked = review
+    ? review.with_client
+      ? 'The Arabic report is with the client. You can edit it once they answer.'
+      : !review.can_edit
+        ? 'The client approved this Arabic report, so it can’t be changed.'
+        : null
+    : null;
+  const againBlocked = sentToClient
+    ? 'The Arabic was already sent to the client. Use Edit Arabic to make changes.'
+    : null;
+  const wordCount = (report as { word_count?: number } | null)?.word_count;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
@@ -196,20 +220,32 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
           </Link>
           <div style={{ minWidth: 0 }}>
             <h1 style={{ fontSize: 20, fontWeight: 800, color: DARK, margin: 0, lineHeight: 1.2, display: 'flex', alignItems: 'center', gap: 8 }}>
-              Arabic report
+              Arabic Report{values.title ? ` — ${values.title}` : ''}
               <span lang="ar" style={{ fontSize: 12, fontWeight: 700, padding: '2px 9px', borderRadius: 99, background: '#EEF0FF', color: '#3730A3' }}>العربية</span>
             </h1>
             <p style={{ margin: '4px 0 0', fontSize: 12, color: MUTED }}>
               {report
-                ? `${createdAt ? `Created ${createdAt} · ` : ''}from the approved English report · read-only`
+                ? `${createdAt ? `Created ${createdAt} · ` : ''}from the approved English report${typeof wordCount === 'number' ? ` · ${wordCount.toLocaleString()} words` : ''}`
                 : 'Made from the approved English report.'}
             </p>
           </div>
         </div>
         {report && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button type="button" onClick={() => setConfirmAgain(true)} disabled={running}
-              style={{ fontSize: 12.5, fontWeight: 700, padding: '9px 16px', borderRadius: 8, color: DARK, background: '#fff', border: '1px solid #D1D5DB', cursor: running ? 'default' : 'pointer', opacity: running ? 0.6 : 1 }}>
+            {editBlocked || running ? (
+              <button type="button" disabled title={editBlocked ?? undefined}
+                style={{ fontSize: 12.5, fontWeight: 700, padding: '9px 16px', borderRadius: 8, color: DARK, background: '#fff', border: '1px solid #D1D5DB', opacity: 0.6 }}>
+                Edit Arabic
+              </button>
+            ) : (
+              <Link to={`${englishPage}/arabic/edit`}
+                style={{ fontSize: 12.5, fontWeight: 700, padding: '9px 16px', borderRadius: 8, color: DARK, background: '#fff', border: '1px solid #D1D5DB', textDecoration: 'none' }}>
+                Edit Arabic
+              </Link>
+            )}
+            <button type="button" onClick={() => setConfirmAgain(true)} disabled={running || !!againBlocked}
+              title={againBlocked ?? undefined}
+              style={{ fontSize: 12.5, fontWeight: 700, padding: '9px 16px', borderRadius: 8, color: DARK, background: '#fff', border: '1px solid #D1D5DB', cursor: running || againBlocked ? 'default' : 'pointer', opacity: running || againBlocked ? 0.6 : 1 }}>
               Create again
             </button>
             <DownloadMenu companyId={companyId} reportId={reportId} label="Export Arabic"
@@ -258,7 +294,8 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
             </div>
           </div>
         ) : (
-          <div dir="rtl" lang="ar" className="qr-arabic-edition" style={{ maxWidth: DOC_WIDTH, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'center', gap: 18 }}>
+          <div dir="rtl" lang="ar" className="qr-arabic-edition" style={{ flex: `0 1 ${DOC_WIDTH}px`, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
             <style>{`.qr-arabic-edition, .qr-arabic-edition * { font-family: ${ARABIC_FONT} !important; }`}</style>
             <CoverRenderer
               companyName={values.company_name ?? null}
@@ -271,7 +308,7 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
             />
             <div className="card" style={{ padding: '32px 40px', maxWidth: DOC_WIDTH }}>
               {sections.map((section, index) => (
-                <section key={section.section_code} style={{ marginBottom: 34 }}>
+                <section key={section.section_code} id={`ar-section-${section.section_code}`} style={{ marginBottom: 34, scrollMarginTop: 16 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
                     <span style={{ fontFamily: MONO, fontSize: 12, fontWeight: 700, color: BRAND }}>{String(index + 1).padStart(2, '0')}</span>
                     <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: BRAND, lineHeight: 1.4 }}>{section.title}</h2>
@@ -283,6 +320,22 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
               ))}
             </div>
           </div>
+          {/* Rail: the Arabic's status and its own client review, as annual. */}
+          <aside style={{ flex: '0 0 300px', position: 'sticky', top: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <ArabicStatusCard review={review} />
+            {review && (
+              <ClientReviewRail
+                companyId={companyId}
+                reportId={reportId}
+                review={review}
+                reload={reviewState.reload}
+                sectionTitles={sectionTitles}
+                onJumpToSection={(code) => document.getElementById(`ar-section-${code}`)?.scrollIntoView({ behavior: 'smooth' })}
+                language="arabic"
+              />
+            )}
+          </aside>
+          </div>
         )}
       </div>
 
@@ -291,7 +344,7 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
           <div style={{ background: '#fff', borderRadius: 14, padding: '24px 26px', maxWidth: 440, width: '100%' }}>
             <h2 id="qr-ar-again" style={{ margin: 0, fontSize: 17, fontWeight: 800, color: DARK }}>Create the Arabic report again?</h2>
             <p style={{ margin: '8px 0 20px', fontSize: 13, color: '#374151' }}>
-              This translates the English again and replaces the current Arabic report.
+              This translates the English again and replaces the Arabic report, including any changes made by hand.
             </p>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button type="button" className="bs" style={{ fontSize: 13, padding: '8px 16px' }} onClick={() => setConfirmAgain(false)}>Cancel</button>
@@ -314,6 +367,32 @@ export default function ArabicReportPage({ kind = 'quarterly' }: { kind?: Arabic
           onClose={() => { setRunning(false); setJobId(null); }}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * The Arabic edition's status, from its own client review (annual's card):
+ * Approved once the client approved it, otherwise Draft, with what changes it.
+ */
+function ArabicStatusCard({ review }: { review: ClientReviewState | null }) {
+  const latest = review?.current ?? null;
+  const approved = latest?.status === 'approved';
+  const on = approved ? formatApprovedDate(latest?.decided_at ?? null) : null;
+  return (
+    <div className="card" style={{ padding: '14px 16px' }}>
+      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: '#9BA3C4', marginBottom: 6 }}>Report status</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ width: 9, height: 9, borderRadius: 99, background: approved ? '#16A34A' : '#D97706', flexShrink: 0 }} />
+        <span style={{ fontSize: 13.5, fontWeight: 800, color: '#0F172A' }}>{approved ? 'Approved' : 'Draft'}</span>
+      </div>
+      <p style={{ margin: '4px 0 0', paddingLeft: approved ? 17 : 0, fontSize: 12, color: '#475569' }}>
+        {approved
+          ? (on ? `Approved by client ${on}` : 'Approved by client')
+          : review?.sent
+            ? 'Changes are made with Edit Arabic.'
+            : 'Made from the approved English report. Create again makes it again from the English.'}
+      </p>
     </div>
   );
 }

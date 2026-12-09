@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { clientReview } from '@/lib/api';
+import { clientReview, type ReviewLanguage } from '@/lib/api';
 import type { ClientReviewState } from '@/types/quarterly';
 import { ClientReviewCard } from './ClientReviewCard';
 import { ShareWithClientDialog } from './ShareWithClientDialog';
@@ -19,6 +19,7 @@ export function ClientReviewRail({
   sectionTitles,
   onJumpToSection,
   onSent,
+  language = 'english',
 }: {
   companyId: string | null;
   reportId: string;
@@ -28,6 +29,8 @@ export function ClientReviewRail({
   onJumpToSection: (code: string) => void;
   /** Called after a successful send (e.g. to close an open section editor). */
   onSent?: () => void;
+  /** "arabic" = send the Arabic edition (its own link and versions). */
+  language?: ReviewLanguage;
 }) {
   const { user } = useAuth();
   // Only Spark staff send to the client (the backend allows spark_internal only).
@@ -42,12 +45,12 @@ export function ClientReviewRail({
       const res = await clientReview.share(companyId, reportId, {
         email,
         ...(message ? { message } : {}),
-      });
+      }, language);
       onSent?.();
       void reload();
       return res;
     },
-    [companyId, reportId, reload, onSent],
+    [companyId, reportId, reload, onSent, language],
   );
 
   const handleResend = useCallback(async () => {
@@ -55,14 +58,14 @@ export function ClientReviewRail({
     setResending(true);
     setResendError(null);
     try {
-      await clientReview.resend(companyId, reportId);
+      await clientReview.resend(companyId, reportId, language);
       await reload();
     } catch (err: unknown) {
       setResendError(err instanceof Error ? err.message : 'Could not resend the link.');
     } finally {
       setResending(false);
     }
-  }, [companyId, reportId, reload]);
+  }, [companyId, reportId, reload, language]);
 
   return (
     <>

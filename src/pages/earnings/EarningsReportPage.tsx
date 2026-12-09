@@ -605,7 +605,7 @@ export default function EarningsReportPage() {
               approvedAt={reportStatus?.approved_at ?? null}
               onExport={handleExport}
             />
-            {locked && reportId && <ArabicReportButton kind="earnings" companyId={companyId} reportId={reportId} />}
+            {reportId && <ArabicReportButton kind="earnings" companyId={companyId} reportId={reportId} approved={locked} />}
             {reportId && review && (
               <ClientReviewRail
                 companyId={companyId}

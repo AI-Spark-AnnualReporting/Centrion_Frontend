@@ -106,3 +106,32 @@ describe('the Metric header', () => {
     expect(container.querySelector('th')?.textContent).toBe('Metric');
   });
 });
+
+describe('annual parity: the Create Arabic button', () => {
+  beforeEach(() => fetchWithAuth.mockReset());
+
+  it('shows greyed out with annual’s reason before approval, and asks nothing', () => {
+    const { getByRole } = render(<ArabicReportButton kind="earnings" companyId="c" reportId="e1" approved={false} />);
+    const button = getByRole('button');
+    expect(button).toBeDisabled();
+    expect(button.textContent).toContain('Create Arabic');
+    expect(button.getAttribute('title')).toBe('The client approves the report first, then the Arabic version can be created.');
+    expect(fetchWithAuth).not.toHaveBeenCalled();
+  });
+
+  it('reads Open Arabic → once the Arabic exists', async () => {
+    fetchWithAuth.mockImplementation(() => ok({ sections: [] }));
+    const { findByText } = render(<ArabicReportButton kind="board" companyId="c" reportId="b1" />);
+    expect(await findByText('Open Arabic')).toBeTruthy();
+    expect(await findByText('→')).toBeTruthy();
+  });
+
+  it('Edit Arabic saves with PUT to each type’s URL', async () => {
+    fetchWithAuth.mockImplementation(() => ok({ sections: [] }));
+    await arabicEdition.save({ kind: 'board', companyId: null, reportId: 'b1' }, [{ section_code: 'BR02', text: 'نص' }]);
+    const [url, init] = fetchWithAuth.mock.calls[0];
+    expect(url).toBe('/api/v1/board/reports/b1/arabic');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body)).toEqual({ sections: [{ section_code: 'BR02', text: 'نص' }] });
+  });
+});

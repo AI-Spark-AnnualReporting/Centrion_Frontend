@@ -2148,20 +2148,25 @@ function unwrapProducedSection(r: ProducedSectionResponse): ProducedSection {
 // the client approves through a private link, or a Hub reviewer does. Plans:
 // Centriton/.claude/plans/quarterly-client-approval-flow.md,
 // Centriton/.claude/plans/earnings-board-client-approval-flow.md
-const clientReviewPath = (companyId: string, reportId: string, tail = "") =>
-  `/api/v1/reports/${encodeURIComponent(companyId)}/${encodeURIComponent(reportId)}/client-review${tail}`;
+// `language` "arabic" = the report's Arabic edition (Create Arabic), which has
+// its own link and its own versions, like annual's Arabic.
+export type ReviewLanguage = "english" | "arabic";
+const clientReviewPath = (companyId: string, reportId: string, tail = "", language: ReviewLanguage = "english") =>
+  `/api/v1/reports/${encodeURIComponent(companyId)}/${encodeURIComponent(reportId)}/client-review${tail}` +
+  (language === "arabic" ? "?language=arabic" : "");
 
 export const clientReview = {
-  get: (companyId: string, reportId: string, signal?: AbortSignal) =>
-    request<ClientReviewState>(clientReviewPath(companyId, reportId), { signal }),
+  get: (companyId: string, reportId: string, signal?: AbortSignal, language: ReviewLanguage = "english") =>
+    request<ClientReviewState>(clientReviewPath(companyId, reportId, "", language), { signal }),
 
   // Spark staff only. Sends the next version to one client email.
-  share: (companyId: string, reportId: string, body: { email: string; message?: string }) =>
-    request<ClientShareResult>(clientReviewPath(companyId, reportId, "/share"), { method: "POST", body }),
+  share: (companyId: string, reportId: string, body: { email: string; message?: string },
+          language: ReviewLanguage = "english") =>
+    request<ClientShareResult>(clientReviewPath(companyId, reportId, "/share", language), { method: "POST", body }),
 
   // Spark staff only. A new link to the same email; the old one stops working.
-  resend: (companyId: string, reportId: string) =>
-    request<ClientShareResult>(clientReviewPath(companyId, reportId, "/resend"), { method: "POST" }),
+  resend: (companyId: string, reportId: string, language: ReviewLanguage = "english") =>
+    request<ClientShareResult>(clientReviewPath(companyId, reportId, "/resend", language), { method: "POST" }),
 };
 
 // ── The client's review link (no login) ──────────────────────────────────────

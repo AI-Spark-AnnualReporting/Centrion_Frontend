@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ApiError, normalizeEarningsSections, publicReportReview } from '@/lib/api';
+import { ReportLanguageContext } from '@/components/quarterly/SectionContent';
 import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { EditableSectionContent } from '@/components/quarterly/EditableSectionContent';
 import { byDisplayOrder, isCoverSection } from '@/components/quarterly/sectionState';
@@ -357,8 +358,11 @@ export default function ReportClientReviewPage() {
   const open = data.status === 'pending';
   const report = data.report;
   const reportType = (report as { report_type?: string }).report_type ?? 'quarterly';
-  const typeName = TYPE_NAMES[reportType] ?? 'report';
-  const isEarnings = reportType === 'earnings';
+  // The Arabic edition (Create Arabic): drawn with the shared renderer, right
+  // to left, in the Arabic font, whatever the report type.
+  const isArabic = data.language === 'arabic' || (report as { language?: string }).language === 'arabic';
+  const typeName = `${isArabic ? 'Arabic ' : ''}${TYPE_NAMES[reportType] ?? 'report'}`;
+  const isEarnings = reportType === 'earnings' && !isArabic;
   const earningsSections = isEarnings ? earningsViewSections(report) : [];
   const earningsCover = earningsSections.find(isCoverMode) ?? null;
   const earningsCoverKey = (report as { view?: { cover_template_key?: string | null } }).view?.cover_template_key ?? null;
@@ -413,13 +417,23 @@ export default function ReportClientReviewPage() {
 
       <div style={{ maxWidth: DOC_WIDTH + 340, margin: '0 auto', padding: '20px 16px 40px', display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap', justifyContent: 'center' }}>
         {/* Document */}
-        <div style={{ flex: `1 1 ${Math.min(DOC_WIDTH, 560)}px`, maxWidth: DOC_WIDTH, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20, ['--brand-primary' as string]: brand?.primary ?? ACCENT, ['--brand-secondary' as string]: brand?.secondary ?? ACCENT }}>
+        <div
+          dir={isArabic ? 'rtl' : undefined}
+          lang={isArabic ? 'ar' : undefined}
+          className={isArabic ? 'client-arabic-edition' : undefined}
+          style={{ flex: `1 1 ${Math.min(DOC_WIDTH, 560)}px`, maxWidth: DOC_WIDTH, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20, ['--brand-primary' as string]: brand?.primary ?? ACCENT, ['--brand-secondary' as string]: brand?.secondary ?? ACCENT }}>
+          {isArabic && (
+            <style>{`.client-arabic-edition, .client-arabic-edition *:not(button) { font-family: 'Noto Naskh Arabic', 'Geeza Pro', 'Arial', serif !important; }`}</style>
+          )}
           {isEarnings ? (
             earningsCover && (
               <EditableProse section={earningsCover} deliverable coverTemplateKey={earningsCoverKey} locked onSave={noSave} />
             )
           ) : (
-            <CoverRenderer companyName={data.company_name} period={report.period ?? null} title={coverTitle} brand={brand} templateKey={templateKey} maxWidth={DOC_WIDTH} />
+            <CoverRenderer
+              companyName={isArabic && typeof coverValues.company_name === 'string' ? coverValues.company_name : data.company_name}
+              period={isArabic && typeof coverValues.period_label === 'string' ? coverValues.period_label : report.period ?? null}
+              title={coverTitle} brand={brand} templateKey={templateKey} maxWidth={DOC_WIDTH} />
           )}
           <div className="card" style={{ padding: '28px 32px' }}>
             {sections.map((s, i) => (
@@ -432,7 +446,9 @@ export default function ReportClientReviewPage() {
                 ) : isEarnings ? (
                   <EditableProse section={s as EarningsProducedSection} deliverable showAnalysis locked onSave={noSave} />
                 ) : (
-                  <EditableSectionContent section={s as ProducedSection} editing={false} saving={false} error={null} onSave={() => {}} onCancel={() => {}} showAnalysis />
+                  <ReportLanguageContext.Provider value={isArabic ? 'arabic' : 'english'}>
+                    <EditableSectionContent section={s as ProducedSection} editing={false} saving={false} error={null} onSave={() => {}} onCancel={() => {}} showAnalysis />
+                  </ReportLanguageContext.Provider>
                 )}
                 {commentsFor(s.section_code).length > 0 && (
                   <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>

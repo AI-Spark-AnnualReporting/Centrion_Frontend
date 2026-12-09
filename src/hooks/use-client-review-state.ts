@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { clientReview } from '@/lib/api';
+import { clientReview, type ReviewLanguage } from '@/lib/api';
 import type { ClientReviewState } from '@/types/quarterly';
 
 // How often the card re-reads while the page is open, so the client's answer
@@ -18,6 +18,8 @@ export function useClientReviewState(
   companyId: string | null,
   reportId: string | undefined,
   onStatusChange?: () => void,
+  // "arabic" = the Arabic edition's own review (Create Arabic).
+  language: ReviewLanguage = 'english',
 ) {
   const [state, setState] = useState<ClientReviewState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export function useClientReviewState(
   const reload = useCallback(async () => {
     if (!companyId || !reportId) return;
     try {
-      const next = await clientReview.get(companyId, reportId);
+      const next = await clientReview.get(companyId, reportId, undefined, language);
       const key = `${next.report_status}|${next.current?.version_no ?? 0}|${next.current?.status ?? 'none'}`;
       if (lastKey.current !== null && lastKey.current !== key) onChangeRef.current?.();
       lastKey.current = key;
@@ -37,7 +39,7 @@ export function useClientReviewState(
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Could not load the client review.');
     }
-  }, [companyId, reportId]);
+  }, [companyId, reportId, language]);
 
   useEffect(() => {
     lastKey.current = null;

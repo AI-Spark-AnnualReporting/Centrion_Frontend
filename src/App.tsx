@@ -45,6 +45,7 @@ import OutlinePage from "./pages/quarterly/OutlinePage";
 import PreviewPage from "./pages/quarterly/PreviewPage";
 import AssembledReportPage from "./pages/quarterly/AssembledReportPage";
 import ArabicReportPage from "./pages/quarterly/ArabicReportPage";
+import ArabicEditPage from "./pages/quarterly/ArabicEditPage";
 import EarningsSetupPage from "./pages/earnings/EarningsSetupPage";
 import EarningsOutlinePage from "./pages/earnings/EarningsOutlinePage";
 import EarningsPreviewPage from "./pages/earnings/EarningsPreviewPage";
@@ -241,6 +242,7 @@ const App = () => (
             <Route path="/quarterly-report/:reportId/preview" element={<PreviewPage />} />
             <Route path="/quarterly-report/:reportId/report" element={<AssembledReportPage />} />
             <Route path="/quarterly-report/:reportId/report/arabic" element={<ArabicReportPage />} />
+            <Route path="/quarterly-report/:reportId/report/arabic/edit" element={<ArabicEditPage />} />
           </Route>
           <Route path="/reports/processing" element={<ProcessingPage />} />
           <Route path="/reports/:reportId" element={<ReportDetailPage />} />
@@ -259,6 +261,7 @@ const App = () => (
             <Route path="/earnings/:reportId/preview" element={<EarningsPreviewPage />} />
             <Route path="/earnings/:reportId/report" element={<EarningsReportPage />} />
             <Route path="/earnings/:reportId/report/arabic" element={<ArabicReportPage kind="earnings" />} />
+            <Route path="/earnings/:reportId/report/arabic/edit" element={<ArabicEditPage kind="earnings" />} />
           </Route>
           <Route element={<ProtectedRoute requiredFeature="kpi_normalizer" />}>
             <Route path="/kpi" element={<KPIPage />} />
@@ -422,6 +425,14 @@ const App = () => (
               element={
                 <PerReport>
                   <ArabicReportPage kind="board" />
+                </PerReport>
+              }
+            />
+            <Route
+              path="/board-report/:reportId/report/arabic/edit"
+              element={
+                <PerReport>
+                  <ArabicEditPage kind="board" />
                 </PerReport>
               }
             />
