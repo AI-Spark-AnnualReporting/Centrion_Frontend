@@ -1,5 +1,6 @@
 // Spark admin → AI credits. Three parts on one page:
-//   1. The AI cost one credit covers ($0.02). The low-balance warning % is
+//   1. The AI cost one credit covers ($0.02) and Spark's margin (percentage
+//      or flat). The low-balance warning % is
 //      set in the backend's .env, not here.
 //   1b. Credit packs: up to 5, the same for every cloud client; never below
 //      the AI cost (credits x the current credit value).
@@ -22,7 +23,8 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { sparkAiCredits } from '@/lib/api';
 import type {
-  ActionGroup, ActionGroupInfo, ActionRow, CreditPack, CreditPackDraft, CreditSettings, ModelPrice, ModelUsedBy,
+  ActionGroup, ActionGroupInfo, ActionRow, CreditPack, CreditPackDraft, CreditSettings, MarginType, ModelPrice,
+  ModelUsedBy, SettingsChanges,
 } from '@/types/ai-credits';
 
 const PER_WORDS: Record<ActionRow['per'], string> = {
@@ -124,44 +126,107 @@ export default function SparkAiCreditsPage() {
 
 // The low-balance warning percent isn't edited here: it's set in the backend's
 // .env (AI_CREDITS_LOW_BALANCE_PERCENT), so only a developer can change it.
+// Spark's margin sits next to the credit value and is saved with it.
+// Plan: Centriton/.claude/plans/ai-credits-margin.md
 function CreditValueCard({ settings, onSave }: {
   settings: CreditSettings;
-  onSave: (changes: { credit_value_usd: number }) => void;
+  onSave: (changes: SettingsChanges) => void;
 }) {
+  const savedType: MarginType = settings.margin_type ?? 'percent';
+  const savedMargin = settings.margin_value ?? 0;
   const [creditValue, setCreditValue] = useState(String(settings.credit_value_usd));
+  const [marginType, setMarginType] = useState<MarginType>(savedType);
+  const [marginText, setMarginText] = useState(String(savedMargin));
   useEffect(() => {
     setCreditValue(String(settings.credit_value_usd));
+    setMarginType(settings.margin_type ?? 'percent');
+    setMarginText(String(settings.margin_value ?? 0));
   }, [settings]);
 
   const value = readAmount(creditValue);
+  const margin = readAmount(marginText);
   const valueChanged = value !== settings.credit_value_usd;
-  const valid = value !== null && value > 0;
+  const marginChanged = marginType !== savedType || margin !== savedMargin;
+  const marginValid = margin !== null && margin <= MAX_MARGIN;
+  const valid = value !== null && value > 0 && marginValid;
 
   const save = () => {
-    if (value !== null) onSave({ credit_value_usd: value });
+    if (value === null || margin === null) return;
+    const changes: SettingsChanges = {};
+    if (valueChanged) changes.credit_value_usd = value;
+    if (marginChanged) {
+      changes.margin_type = marginType;
+      changes.margin_value = margin;
+    }
+    onSave(changes);
   };
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr)) auto', gap: 12, alignItems: 'stretch' }}>
-      <label className="card" style={{ padding: 16, fontSize: 12, fontWeight: 700, color: '#5A6080' }}>
-        1 credit covers this much AI cost
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
-          $ <input className="inp" inputMode="decimal" aria-label="Credit value in dollars" value={creditValue}
-            onChange={(e) => setCreditValue(e.target.value)} />
-        </span>
-        <span style={{ display: 'block', fontWeight: 500, fontSize: 11, marginTop: 6, color: valueChanged ? '#D97706' : '#9BA3C4' }}>
-          {valueChanged
-            ? 'Changing it changes every price clients see from now on. Past charges stay as they were.'
-            : 'Every charge = real AI cost ÷ this amount.'}
-        </span>
-      </label>
-      <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-        <button type="button" className="btn bp" disabled={!valid || !valueChanged} onClick={save}>
+    // One card, one Save: the two settings sit side by side (stacked on narrow
+    // screens) and the Save button closes the card at the bottom right.
+    <div className="card" style={{ padding: 16 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
+        <label style={{ flex: '1 1 300px', fontSize: 12, fontWeight: 700, color: '#5A6080' }}>
+          1 credit covers this much AI cost
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
+            $ <input className="inp" inputMode="decimal" aria-label="Credit value in dollars" value={creditValue}
+              onChange={(e) => setCreditValue(e.target.value)} />
+          </span>
+          <span style={{ display: 'block', fontWeight: 500, fontSize: 11, marginTop: 6, color: valueChanged ? '#D97706' : '#9BA3C4' }}>
+            {valueChanged
+              ? 'Changing it changes every price clients see from now on. Past charges stay as they were.'
+              : 'Every charge = (real AI cost + margin) ÷ this amount.'}
+          </span>
+        </label>
+        <div style={{ flex: '1 1 300px', fontSize: 12, fontWeight: 700, color: '#5A6080' }}>
+          Spark margin on top of the AI cost
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
+            <div role="group" aria-label="Margin type" style={{ display: 'flex', background: '#EEF0F7', borderRadius: 8, padding: 3 }}>
+              <MarginTypeButton label="Percentage" selected={marginType === 'percent'} onClick={() => setMarginType('percent')} />
+              <MarginTypeButton label="Flat" selected={marginType === 'flat'} onClick={() => setMarginType('flat')} />
+            </div>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {marginType === 'flat' && '$'}
+              <input className="inp" inputMode="decimal" aria-label="Margin amount" value={marginText}
+                style={{ width: 100 }} onChange={(e) => setMarginText(e.target.value)} />
+              {marginType === 'percent' && '%'}
+            </span>
+          </div>
+          <span style={{ display: 'block', fontWeight: 500, fontSize: 11, marginTop: 6, color: marginValid ? '#9BA3C4' : '#DC2626' }}>
+            {marginValid ? marginHint(marginType) : `Enter a number from 0 to ${MAX_MARGIN}.`}
+          </span>
+        </div>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
+        <button type="button" className="btn bp" disabled={!valid || !(valueChanged || marginChanged)} onClick={save}>
           Save settings
         </button>
       </div>
     </div>
   );
+}
+
+const MAX_MARGIN = 1000;   // the backend refuses more (percent or dollars)
+
+/** One side of the Percentage / Flat switch. */
+function MarginTypeButton({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-pressed={selected} onClick={onClick}
+      style={{
+        height: 30, padding: '0 14px', border: 'none', borderRadius: 6, fontSize: 12, cursor: 'pointer',
+        background: selected ? '#FFFFFF' : 'transparent', color: selected ? '#1A1D2E' : '#5A6080',
+        fontWeight: selected ? 700 : 600, boxShadow: selected ? '0 1px 2px rgba(26,29,46,0.15)' : 'none',
+      }}>
+      {label}
+    </button>
+  );
+}
+
+/** The hint under the margin: when it's added. A flat margin is added once
+ *  per AI job, however many OpenAI calls it makes. */
+export function marginHint(type: MarginType): string {
+  if (type === 'flat') return 'Added once per AI job.';
+  return 'Added to every AI answer.';
 }
 
 // ── 1b. Credit packs (one list for every cloud client) ──────────────
