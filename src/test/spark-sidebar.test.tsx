@@ -327,3 +327,41 @@ describe("Annual Report Validator link for spark_internal", () => {
     expect(leaveCompany).not.toHaveBeenCalled();
   });
 });
+
+// Translator (Validators -> Translator): client admin under Reports Validator,
+// no license needed; Spark gets its own entry, with or without a client picked.
+// Plan: Centriton/.claude/plans/document-translator.md
+describe("Translator link", () => {
+  beforeEach(() => {
+    licensedModules = [];
+    licenseStatus = "none";
+  });
+
+  it("gives an admin the Translator under Reports Validator, with no license needed", async () => {
+    mockAuth = { user: ADMIN, logout: vi.fn(), leaveCompany, actingCompany: null };
+    renderSidebar();
+    fireEvent.click(screen.getByText("Reports Validator"));
+    fireEvent.click(await screen.findByText("Translator"));
+    expect(screen.getByTestId("path")).toHaveTextContent("/translator");
+  });
+
+  it.each(["ir", "project_manager", "hod"])("does not give %s the Translator", async (otherRole) => {
+    mockAuth = { user: { ...ADMIN, role: otherRole }, logout: vi.fn(), leaveCompany, actingCompany: null };
+    renderSidebar();
+    const validators = screen.queryByText("Reports Validator");
+    if (validators) fireEvent.click(validators);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByText("Translator")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["with a client picked", { id: "cmp_1", name: "Acme" }],
+    ["before a client is picked", null],
+  ])("gives Spark the Translator %s, opening in-app", (_label, actingCompany) => {
+    mockAuth = { user: SPARK, logout: vi.fn(), leaveCompany, actingCompany };
+    renderSidebar();
+    fireEvent.click(screen.getByText("Translator"));
+    expect(screen.getByTestId("path")).toHaveTextContent("/translator");
+    expect(sparkStudioUrl).not.toHaveBeenCalledWith("/translator");
+  });
+});

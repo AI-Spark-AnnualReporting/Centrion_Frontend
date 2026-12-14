@@ -18,7 +18,7 @@ const sparkPlans = { get: vi.fn(), create: vi.fn(), update: vi.fn(), subscribers
 const subscriptions = { plans: vi.fn(), current: vi.fn(), startCheckout: vi.fn(), pay: vi.fn(), requestQuote: vi.fn() };
 // The plan editor reads the credit value for its AI credits card.
 const sparkAiCredits = {
-  settings: vi.fn(() => Promise.resolve({ credit_value_usd: 0.02, low_balance_percent: 20, action_minimums: {} })),
+  settings: vi.fn(() => Promise.resolve({ credit_value_usd: 0.02, margin_type: "percent", margin_value: 0, low_balance_percent: 20, action_minimums: {} })),
 };
 // The checkout previews AI credits that move to the new plan.
 const aiCredits = { summary: vi.fn(() => Promise.resolve({ subscription: null })) };

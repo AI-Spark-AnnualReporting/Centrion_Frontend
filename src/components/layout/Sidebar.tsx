@@ -62,6 +62,8 @@ const REPORTS_VALIDATION_CHILDREN: { key: string; label: string; path: string; f
   // inside their own company.
   // Also needs the company's license to include the module (see isModuleShownByLicense).
   { key: 'annual-report-validator', label: 'Annual Report Validator', path: '/annual-report-validator', adminOnly: true },
+  // A Word document into Arabic. No license module: every client admin.
+  { key: 'translator', label: 'Translator', path: '/translator', adminOnly: true },
 ];
 
 // Annual Report Validator is a licensed module with no feature key, so the
@@ -387,6 +389,17 @@ export function Sidebar() {
           >
             {icons.doc}
             Annual Report Validator
+          </button>
+          {/* Spark's sidebar has no Validators group, so the Translator gets
+              its own entry here. Like the validator it belongs to no client,
+              so it is offered with or without one picked. Free for Spark;
+              the page asks about the cost before each translation. */}
+          <button
+            className={`sb-item ${location.pathname === '/translator' ? 'act' : ''}`}
+            onClick={() => handleNav('/translator')}
+          >
+            {icons.doc}
+            Translator
           </button>
           <div className="sb-div" />
         </div>

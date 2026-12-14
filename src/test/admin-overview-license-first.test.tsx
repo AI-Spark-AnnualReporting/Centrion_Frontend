@@ -9,6 +9,14 @@ import { MemoryRouter } from 'react-router-dom';
 
 const overview = vi.fn();
 let cardMounts = 0;
+// Spark staff keep the License card on the Admin Console; a cloud company
+// admin finds the plan on Usage instead (so the card is hidden for them).
+let userRole = 'spark_internal';
+
+vi.mock('@/context/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'u1', company_id: 'co-1', role: userRole } }),
+}));
+vi.mock('@/lib/deployment', () => ({ IS_ON_PREM: false }));
 
 vi.mock('@/lib/api', () => ({ adminConsole: { overview: () => overview() } }));
 vi.mock('@/components/license/LicenseCard', async () => {
@@ -42,6 +50,7 @@ const renderPage = () =>
 describe('Admin Console: License card first', () => {
   beforeEach(() => {
     cardMounts = 0;
+    userRole = 'spark_internal';
     overview.mockReset();
   });
 
@@ -80,5 +89,13 @@ describe('Admin Console: License card first', () => {
     expect(await screen.findByText('Overview down')).toBeInTheDocument();
     expect(screen.getByText('LICENSE CARD')).toBeInTheDocument();
     expect(cardMounts).toBe(1);
+  });
+
+  it('hides the License card from a cloud company admin, and the page still renders', async () => {
+    userRole = 'admin';
+    overview.mockResolvedValue(OVERVIEW);
+    renderPage();
+    await waitFor(() => expect(screen.getByText('Reports generated')).toBeInTheDocument());
+    expect(screen.queryByText('LICENSE CARD')).toBeNull();
   });
 });
