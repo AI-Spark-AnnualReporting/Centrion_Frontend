@@ -35,15 +35,6 @@ export default defineConfig(({ mode }) => {
           target: apiTarget,
           changeOrigin: true,
         },
-        // Published digital reports (the animated report websites): the app's
-        // own address /r/<site>/... is served by the backend's public route, the
-        // same rule vercel.json has in the cloud. This is what makes the link
-        // work in dev and in the on-prem install, which runs this server.
-        "/r/": {
-          target: apiTarget,
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/r\//, "/api/v1/public/digital-reports/"),
-        },
       },
     },
     plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),

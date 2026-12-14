@@ -2,7 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     { "source": "/sar/:path*", "destination": "https://ai-annual-reporting-frontend.vercel.app/:path*" },
-    { "source": "/r/:path*", "destination": "https://centrion-backend-gbe4a7a7d2h5dkde.canadacentral-01.azurewebsites.net/api/v1/public/digital-reports/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
