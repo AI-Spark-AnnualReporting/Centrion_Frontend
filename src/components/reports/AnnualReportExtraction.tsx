@@ -336,15 +336,28 @@ function ContentsPagesPerReport({ reports }: { reports: ExtractedReport[] }) {
   );
 }
 
+// Where the contents page was read from, in plain words.
+const CONTENTS_SOURCE_WORDS: Record<string, string> = {
+  vision: "the report's contents page",
+  bookmarks: "the PDF's bookmarks",
+  user_upload: 'your upload',
+  docx_contents: "the Word file's contents page",
+  docx_headings: "the Word file's headings",
+  docx_ai: 'the Word file (read by AI)',
+};
+
+/** "the report's contents page" for a known source; the raw value otherwise; null for none. */
+function contentsSourceWords(source: string | undefined): string | null {
+  if (!source || source === 'none') return null;
+  return CONTENTS_SOURCE_WORDS[source] ?? source;
+}
+
 export function ContentsPage({ detail }: { detail: ReportOutlineDetail | null }) {
   if (!detail) return <Empty text="No contents page was stored for this report." />;
   return (
     <div>
       <FactRow label="Found" value={detail.found ? 'Yes' : 'No'} />
-      <FactRow
-        label="Read from"
-        value={detail.source === 'user_upload' ? 'your upload' : detail.source}
-      />
+      <FactRow label="Read from" value={contentsSourceWords(detail.source)} />
       <FactRow label="Confidence" value={detail.confidence} />
       <FactRow label="Contents page number(s)" value={detail.pages?.join(', ')} />
       <FactRow label="Pages in the report" value={detail.page_count} />

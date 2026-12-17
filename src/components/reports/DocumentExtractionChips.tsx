@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertCircle, ArrowLeft, CheckCircle2, MinusCircle, XCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, FileUp, MinusCircle, XCircle } from 'lucide-react';
 import type { AnnualReportExtraction as Extraction, LiveStep } from '@/types/company';
 import {
   ContentsPage,
@@ -191,7 +191,7 @@ function CategoryDetails({ category, steps, data, documentId, filename, onConten
             categoryKey={category.key}
             data={data}
             documentId={documentId}
-            failed={categoryState(steps) === 'failed'}
+            running={categoryState(steps) === 'running'}
             onContentsUploaded={onContentsUploaded}
           />
         </>
@@ -225,24 +225,29 @@ function StatusLine({ steps }: { steps: LiveStep[] }) {
 }
 
 /** What was found for Contents, Departments or ESG. */
-function CategoryBody({ categoryKey, data, documentId, failed, onContentsUploaded }: {
+function CategoryBody({ categoryKey, data, documentId, running, onContentsUploaded }: {
   categoryKey: CategoryKey;
   data: Extraction;
   documentId: string;
-  /** The category's chip is red ("Not extracted"). */
-  failed: boolean;
+  /** The category's chip is still "Working on it…". */
+  running: boolean;
   onContentsUploaded?: () => void;
 }) {
   if (categoryKey === 'contents') {
     const report = data.reports.find((item) => item.document.id === documentId) ?? null;
     const reportId = report?.document.report_id ?? null;
-    // The upload is offered only when nothing was read: never over a contents page
-    // that was found, and never while a run is still reading.
-    const offerUpload = failed && !report?.contents_page?.found && !!reportId && !!onContentsUploaded;
+    // The upload is offered whether or not a contents page was found (a new one
+    // replaces it), but never while a run is still reading: the run's own result
+    // would land on top of the upload.
+    const offerUpload = !running && !!reportId && !!onContentsUploaded;
     return (
       <>
         {offerUpload && reportId && onContentsUploaded && (
-          <ContentsPageUpload reportId={reportId} onUploaded={onContentsUploaded} />
+          <ContentsUploadArea
+            reportId={reportId}
+            found={!!report?.contents_page?.found}
+            onUploaded={onContentsUploaded}
+          />
         )}
         <PopupPart title="Sections (what the Previous option shows)">
           <Sections sections={data.sections} />
@@ -262,6 +267,58 @@ function CategoryBody({ categoryKey, data, documentId, failed, onContentsUploade
   }
   // ESG: the frameworks found are the step's own value, already on the status line.
   return null;
+}
+
+/**
+ * The contents-page upload in the Contents popup. With nothing found the box is open
+ * straight away. With a contents page found it is one button, "Upload a different
+ * contents page", that opens the box in replace mode. After a good read the box closes
+ * and says so, and the popup below shows the new contents page.
+ */
+function ContentsUploadArea({ reportId, found, onUploaded }: {
+  reportId: string;
+  found: boolean;
+  onUploaded: () => void;
+}) {
+  const [open, setOpen] = useState(!found);
+  const [updated, setUpdated] = useState(false);
+
+  function handleUploaded() {
+    setOpen(false);
+    setUpdated(true);
+    onUploaded();
+  }
+
+  if (open) {
+    return (
+      <ContentsPageUpload
+        reportId={reportId}
+        replacing={found}
+        onUploaded={handleUploaded}
+        onCancel={found ? () => setOpen(false) : undefined}
+      />
+    );
+  }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      <button
+        type="button"
+        className="btn bs bsm"
+        onClick={() => {
+          setUpdated(false);
+          setOpen(true);
+        }}
+      >
+        <FileUp size={14} aria-hidden="true" />
+        Upload a different contents page
+      </button>
+      {updated && (
+        <span role="status" style={{ fontSize: 12, fontWeight: 700, color: '#0B7A53' }}>
+          Contents page updated.
+        </span>
+      )}
+    </div>
+  );
 }
 
 /**

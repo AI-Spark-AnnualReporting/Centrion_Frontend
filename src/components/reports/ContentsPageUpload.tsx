@@ -4,9 +4,10 @@ import { useAuth } from '@/context/AuthContext';
 import { ApiError, companies as companiesApi } from '@/lib/api';
 import { MAX_IMAGES, MAX_MB, contentsFilesProblem } from './contentsUploadRules';
 
-// Shown in the Contents popup only when the automatic read found no contents page.
-// The user uploads just the contents page — one PDF, or 1-3 screenshots — and one
-// AI call reads it. On success the page reloads its data and the chip turns green.
+// The upload box in the Contents popup. Offered whether or not the automatic read
+// found a contents page: the user uploads just the contents page — one PDF, or 1-5
+// screenshots — and one AI call reads it. A new upload replaces the stored one. On
+// success the page reloads its data and the chip turns green.
 
 const boxStyle: CSSProperties = {
   border: '1.5px dashed #C7CBF0',
@@ -15,10 +16,14 @@ const boxStyle: CSSProperties = {
   padding: '14px 16px',
 };
 
-export default function ContentsPageUpload({ reportId, onUploaded }: {
+export default function ContentsPageUpload({ reportId, onUploaded, replacing = false, onCancel }: {
   reportId: string;
   /** Called after a successful read, so the page reloads what it shows. */
   onUploaded: () => void;
+  /** A contents page is already stored, and this upload will replace it. */
+  replacing?: boolean;
+  /** Closes the box (offered only when replacing: with nothing stored it stays open). */
+  onCancel?: () => void;
 }) {
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;
@@ -27,8 +32,9 @@ export default function ContentsPageUpload({ reportId, onUploaded }: {
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
-  // Spark only: an AI read was already paid for in this popup, so the next one asks.
-  const [readsSoFar, setReadsSoFar] = useState(0);
+  // Spark only: an AI read was already paid for, so the next one asks. Replacing a
+  // stored contents page counts: the automatic read that found it was the first.
+  const [readsSoFar, setReadsSoFar] = useState(replacing ? 1 : 0);
   const [confirming, setConfirming] = useState(false);
 
   /** Add picked files to the list. A mix the server would refuse shows its error at once. */
@@ -83,11 +89,20 @@ export default function ContentsPageUpload({ reportId, onUploaded }: {
 
   return (
     <div style={boxStyle}>
-      <div style={{ fontSize: 13, fontWeight: 800, color: '#1A1D2E' }}>Upload your contents page</div>
-      <div style={{ fontSize: 12, color: '#5A6080', marginTop: 3, lineHeight: 1.5 }}>
-        Upload a screenshot or PDF that shows only the report&rsquo;s contents page. One PDF, or up
-        to {MAX_IMAGES} images (PNG or JPG), {MAX_MB} MB each.
+      <div style={{ fontSize: 13, fontWeight: 800, color: '#1A1D2E' }}>
+        {replacing ? 'Upload a different contents page' : 'Upload your contents page'}
       </div>
+      <div style={{ fontSize: 12, color: '#5A6080', marginTop: 3, lineHeight: 1.5 }}>
+        Upload a screenshot or PDF that shows only the report&rsquo;s contents page, in English or
+        Arabic. Page numbers aren&rsquo;t needed. One PDF, or up to {MAX_IMAGES} images (PNG, JPG or
+        WebP), {MAX_MB} MB each.
+      </div>
+      {replacing && (
+        <div style={{ fontSize: 12, color: '#7A4A06', marginTop: 6, lineHeight: 1.5 }}>
+          This replaces the contents page shown below. For your latest report, its sections are
+          updated too.
+        </div>
+      )}
 
       {files.length > 0 && (
         <ul aria-label="Files to read" style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -156,6 +171,11 @@ export default function ContentsPageUpload({ reportId, onUploaded }: {
         >
           {reading ? 'Reading your contents page…' : 'Read contents page'}
         </button>
+        {onCancel && !reading && !confirming && (
+          <button type="button" className="btn bs" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
         {reading && (
           <span style={{ fontSize: 11.5, color: '#5A6080' }}>This can take up to a minute.</span>
         )}
