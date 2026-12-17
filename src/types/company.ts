@@ -41,7 +41,11 @@ export interface CreateCompanyResponse {
 // the two differ on an Arabic report. `page` is routinely null: many contents pages
 // print numbers only against sub-entries, and some print none at all.
 export interface ReportOutlineEntry {
+  /** The title in English (translated when the report is Arabic). */
   title: string;
+  /** The title in Arabic (translated when the report is English). */
+  title_ar?: string | null;
+  /** The title exactly as printed in the report. */
   title_verbatim?: string;
   page?: number | null;
   level?: number;
@@ -56,7 +60,7 @@ export interface ReportOutlineEntry {
 // Different things to tell a user, so keep them distinguishable.
 export interface ReportOutlineDetail {
   found?: boolean;
-  source?: 'bookmarks' | 'vision' | 'none' | 'user_upload';
+  source?: 'bookmarks' | 'vision' | 'none' | 'user_upload' | 'docx_contents' | 'docx_headings' | 'docx_ai';
   confidence?: 'high' | 'medium' | 'low' | null;
   reason?: string | null;
   failed_checks?: string[];

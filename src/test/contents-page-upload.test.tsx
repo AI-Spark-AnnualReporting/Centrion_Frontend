@@ -1,12 +1,16 @@
-// Upload a contents page when the automatic read found none.
+// Upload a contents page — whether or not the automatic read found one.
 //
 // What must hold:
-//   - The upload box is in the Contents popup ONLY when nothing was read
-//     (red chip, no contents page found). Never over a found one.
-//   - The file rules match the server: one PDF, or 1-3 PNG/JPG/WebP, 10 MB each.
+//   - Nothing found: the upload box is open in the Contents popup straight away.
+//   - Found: one "Upload a different contents page" button; the box it opens says
+//     the upload replaces the current one, and Cancel closes it without sending.
+//   - Never while the run is still reading (its result would land on the upload).
+//   - The file rules match the server: one PDF, or 1-5 PNG/JPG/WebP, 10 MB each.
 //     A bad set is refused on screen, before any request.
-//   - A good read reloads the page's data; a refused one shows the server's words.
-//   - Spark is asked inline before a second paid read; everyone else is not.
+//   - A good read reloads the page's data and says so; a refused one shows the
+//     server's words.
+//   - Spark is asked inline before a second paid read (replacing a found contents
+//     page is one); everyone else is not.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -31,6 +35,7 @@ vi.mock('@/lib/api', () => ({
 }));
 
 import DocumentExtractionChips from '@/components/reports/DocumentExtractionChips';
+import { ContentsPage } from '@/components/reports/AnnualReportExtraction';
 import { contentsFilesProblem } from '@/components/reports/contentsUploadRules';
 import { ApiError } from '@/lib/api';
 
@@ -63,7 +68,8 @@ function data(state: LiveStep['state'], found: boolean): Extraction {
       financials: null,
     }],
     errors: [],
-    live: { running: false, run: null, steps: [outlineStep(state)] },
+    // A live run is what keeps a 'running' step running (a stalled one is shown as ended).
+    live: { running: state === 'running', run: null, steps: [outlineStep(state)] },
   } as unknown as Extraction;
 }
 
@@ -95,16 +101,18 @@ beforeEach(() => {
 });
 
 describe('file rules (same as the server)', () => {
-  it('takes one PDF, or 1-3 images', () => {
+  it('takes one PDF, or 1-5 images', () => {
     expect(contentsFilesProblem([pdf()])).toBeNull();
     expect(contentsFilesProblem([png(), png('b.jpg')])).toBeNull();
+    expect(contentsFilesProblem(['1', '2', '3', '4', '5'].map((n) => png(`${n}.webp`)))).toBeNull();
   });
 
   it('refuses anything else, in plain words', () => {
     expect(contentsFilesProblem([])).toMatch(/Choose a PDF/);
     expect(contentsFilesProblem([new File(['x'], 'toc.txt')])).toMatch(/PDF, PNG or JPG/);
     expect(contentsFilesProblem([pdf(), png()])).toMatch(/not both/);
-    expect(contentsFilesProblem([png('1.png'), png('2.png'), png('3.png'), png('4.png')])).toMatch(/at most 3/);
+    expect(contentsFilesProblem(['1', '2', '3', '4', '5', '6'].map((n) => png(`${n}.png`)))).toMatch(/at most 5/);
+    expect(contentsFilesProblem([pdf(), png()])).toMatch(/up to 5 images/);
     expect(contentsFilesProblem([png('big.png', 11 * 1024 * 1024)])).toMatch(/big\.png is over 10 MB/);
   });
 });
@@ -115,8 +123,72 @@ describe('Contents popup', () => {
     expect(screen.getByText('Upload your contents page')).toBeInTheDocument();
   });
 
-  it('never offers it over a contents page that was found', () => {
+  it('says page numbers are not needed and Arabic is fine', () => {
+    openContents(data('failed', false));
+    expect(screen.getByText(/Page numbers aren.t needed/)).toBeInTheDocument();
+    expect(screen.getByText(/in English or\s+Arabic/)).toBeInTheDocument();
+  });
+
+  it('offers to replace a contents page that was found, behind one button', () => {
     openContents(data('done', true));
+    expect(screen.queryByText('Upload your contents page')).toBeNull();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a different contents page' }));
+    expect(screen.getByText(/This replaces the contents page shown below/)).toBeInTheDocument();
+    expect(document.querySelector('input[type="file"]')).not.toBeNull();
+  });
+
+  it('replaces it, closes the box and says so', async () => {
+    const reload = openContents(data('done', true));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a different contents page' }));
+    pick([png('new-toc.png')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Read contents page' }));
+
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('Contents page updated.')).toBeInTheDocument();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Upload a different contents page' })).toBeInTheDocument();
+  });
+
+  it('a first upload that works also closes the box and offers a different one', async () => {
+    const reload = openContents(data('failed', false));
+    pick([png()]);
+    fireEvent.click(screen.getByRole('button', { name: 'Read contents page' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('Contents page updated.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload a different contents page' })).toBeInTheDocument();
+  });
+
+  it('Cancel closes the replace box without sending anything', () => {
+    openContents(data('done', true));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a different contents page' }));
+    pick([png()]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it('has no Cancel when nothing was found (the box is the only way forward)', () => {
+    openContents(data('failed', false));
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  });
+
+  it('is not offered while the run is still reading', () => {
+    openContents(data('running', false));
+    expect(screen.getByText('Working on it…')).toBeInTheDocument();
+    expect(screen.queryByText('Upload your contents page')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Upload a different contents page' })).toBeNull();
+  });
+
+  it('is offered on a skipped contents step too', () => {
+    openContents(data('skipped', false));
+    expect(screen.getByText('Upload your contents page')).toBeInTheDocument();
+  });
+
+  it('never shows the box without a report to file it under', () => {
+    const extraction = data('failed', false);
+    (extraction.reports[0].document as { report_id: string | null }).report_id = null;
+    openContents(extraction);
     expect(screen.queryByText('Upload your contents page')).toBeNull();
   });
 
@@ -187,10 +259,48 @@ describe('Spark: a second paid read asks first', () => {
     await waitFor(() => expect(h.upload).toHaveBeenCalledTimes(2));
   });
 
+  it('asks Spark before the first read when it would replace a found contents page', () => {
+    h.user = { role: 'spark_internal', company_id: 'co-1' };
+    openContents(data('done', true));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload a different contents page' }));
+    pick([png()]);
+    fireEvent.click(screen.getByRole('button', { name: 'Read contents page' }));
+    expect(screen.getByText(/charged every time/)).toBeInTheDocument();
+    expect(h.upload).not.toHaveBeenCalled();
+  });
+
   it('never asks anyone else', async () => {
     await failOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Read contents page' }));
     expect(screen.queryByText(/charged every time/)).toBeNull();
     await waitFor(() => expect(h.upload).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('where the contents page was read from, in plain words', () => {
+  it.each([
+    ['vision', "the report's contents page"],
+    ['bookmarks', "the PDF's bookmarks"],
+    ['user_upload', 'your upload'],
+    ['docx_contents', "the Word file's contents page"],
+    ['docx_headings', "the Word file's headings"],
+    ['docx_ai', 'the Word file (read by AI)'],
+  ] as const)('%s', (source, words) => {
+    render(<ContentsPage detail={{ found: true, source, page_count: 10, entries: [] }} />);
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+
+  it('shows Arabic lines as printed, right-to-left aware', () => {
+    render(
+      <ContentsPage
+        detail={{
+          found: true,
+          source: 'docx_contents',
+          entries: [{ title: 'Governance', title_ar: 'الحوكمة', title_verbatim: 'الحوكمة', level: 1 }],
+        }}
+      />,
+    );
+    const line = screen.getByText('الحوكمة');
+    expect(line.closest('[dir="auto"]')).not.toBeNull();
   });
 });
