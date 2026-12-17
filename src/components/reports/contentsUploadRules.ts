@@ -3,7 +3,7 @@
 // screen before anything is sent.
 
 const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp'];
-export const MAX_IMAGES = 3;
+export const MAX_IMAGES = 5;
 export const MAX_MB = 10;
 
 /** The file's lower-case extension, or ''. */
@@ -19,7 +19,9 @@ export function contentsFilesProblem(files: File[]): string | null {
   if (exts.some((ext) => ext !== 'pdf' && !IMAGE_EXTS.includes(ext))) {
     return 'Upload a PDF, PNG or JPG.';
   }
-  if (exts.includes('pdf') && files.length > 1) return 'Upload one PDF, or up to 3 images — not both.';
+  if (exts.includes('pdf') && files.length > 1) {
+    return `Upload one PDF, or up to ${MAX_IMAGES} images — not both.`;
+  }
   if (files.length > MAX_IMAGES) return `Upload at most ${MAX_IMAGES} images.`;
   const tooBig = files.find((file) => file.size > MAX_MB * 1024 * 1024);
   if (tooBig) return `${tooBig.name} is over ${MAX_MB} MB. Upload a smaller file or a screenshot.`;
