@@ -76,7 +76,18 @@ describe("CycleSetupPanel", () => {
     expect(button).toBeEnabled();
     fireEvent.click(button);
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/The cycle stays in draft/)).toBeInTheDocument();
+    expect(screen.getByText(/The project manager then kicks off the cycle/)).toBeInTheDocument();
+  });
+
+  it("says Submitted after a successful submit, instead of offering it again", () => {
+    renderPanel({
+      outlineChosen: true,
+      departmentCount: 1,
+      canSubmit: true,
+      message: "Departments assigned. The project manager can now kick off the cycle.",
+    });
+    expect(screen.getByRole("button", { name: /Submitted/ })).toBeDisabled();
+    expect(screen.getByText(/can now kick off the cycle/)).toBeInTheDocument();
   });
 
   it("stays disabled while the sections are being built", () => {

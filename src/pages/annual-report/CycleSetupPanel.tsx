@@ -97,8 +97,13 @@ export default function CycleSetupPanel({
   const nextIndex = steps.findIndex((s) => !s.done);
 
   let note = `${left} of ${steps.length} steps left`;
-  if (left === 0) note = 'Assigns the departments. The cycle stays in draft.';
+  if (left === 0) note = 'Assigns the departments. The project manager then kicks off the cycle.';
   if (building) note = "Building sections… Submit is available when it's done.";
+
+  // A successful submit leaves a message. Until a department changes again
+  // (the page clears the message then) the button reports it was done,
+  // instead of offering the same submit a second time.
+  const submitted = message !== '' && error === '';
 
   return (
     <aside className="card cycle-setup-panel" aria-label="Cycle setup" style={{ padding: 16, display: 'grid', gap: 12 }}>
@@ -123,9 +128,9 @@ export default function CycleSetupPanel({
         type="button"
         style={{ width: '100%', justifyContent: 'center' }}
         onClick={onSubmit}
-        disabled={!canSubmit || submitting || building}
+        disabled={!canSubmit || submitting || building || submitted}
       >
-        {submitting ? 'Submitting…' : '✓ Submit cycle'}
+        {submitting ? 'Submitting…' : submitted ? '✓ Submitted' : '✓ Submit cycle'}
       </button>
 
       {message || error ? (

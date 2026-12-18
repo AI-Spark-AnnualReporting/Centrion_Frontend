@@ -49,6 +49,9 @@ import {
 
 const PRIMARY = '#4040C8';
 
+/** The outline buttons' text while the chosen outline's sections are being built. */
+const BUILDING_SECTIONS_TEXT = 'Building sections…';
+
 // type=date wants YYYY-MM-DD; cycle dates may carry a time component.
 const toDateInput = (s?: string | null) => (s ? s.slice(0, 10) : '');
 
@@ -228,7 +231,10 @@ function NoOutlineSelected({
       >
         ☰
       </div>
-      <div style={{ fontSize: 14, fontWeight: 800, color: '#1A1D2E', marginTop: 4 }}>No outline selected yet</div>
+      <div style={{ fontSize: 14, fontWeight: 800, color: '#1A1D2E', marginTop: 4 }}>
+        {/* While the chosen outline's sections are built, "not selected" is no longer true. */}
+        {busyText === BUILDING_SECTIONS_TEXT ? 'Building your outline…' : 'No outline selected yet'}
+      </div>
       <div style={{ fontSize: 12, color: '#9BA3C4', maxWidth: 420, lineHeight: 1.5 }}>
         {canManage
           ? "Pick where this report's sections come from: your previous report's structure, or the system's standard sections."
@@ -587,7 +593,9 @@ export default function CycleDetailPage() {
 
   // A new row starts on the department's real lead when it has one, otherwise on
   // "you". Only Spark's screen and request read `lead`; other roles ignore it.
-  const addDepartment = (dept: Department) =>
+  // Any department change makes the last "Submitted" out of date.
+  const addDepartment = (dept: Department) => {
+    setSubmitMsg('');
     setAssigned((prev) =>
       prev.some((a) => a.department_id === dept.id)
         ? prev
@@ -601,15 +609,20 @@ export default function CycleDetailPage() {
             },
           ],
     );
+  };
 
-  const removeDepartment = (departmentId: string) =>
+  const removeDepartment = (departmentId: string) => {
+    setSubmitMsg('');
     setAssigned((prev) => prev.filter((a) => a.department_id !== departmentId));
+  };
 
   // Spark's per-row lead picker: who heads this department's session.
-  const changeDepartmentLead = (departmentId: string, lead: DepartmentLeadChoice) =>
+  const changeDepartmentLead = (departmentId: string, lead: DepartmentLeadChoice) => {
+    setSubmitMsg('');
     setAssigned((prev) =>
       prev.map((a) => (a.department_id === departmentId ? { ...a, lead } : a)),
     );
+  };
 
   // Spark staff run the cycles they submit. A department's real lead heads its
   // session by default; Spark can pick "(you)" per new row, and is the fallback
@@ -702,7 +715,7 @@ export default function CycleDetailPage() {
   // the slow one; the contents page only has to load before the popup can say
   // whether Previous exists.
   let outlineBusyText: string | null = null;
-  if (sectionsBusy) outlineBusyText = 'Building sections…';
+  if (sectionsBusy) outlineBusyText = BUILDING_SECTIONS_TEXT;
   else if (outlineLoading) outlineBusyText = 'Loading…';
 
   if (loading) {
