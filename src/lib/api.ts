@@ -5510,6 +5510,9 @@ export interface SparkCompanyRow {
   name: string;
   /** Annual reporting cycles this company has. Deliberately the only metric. */
   cycle_count: number;
+  /** When this company's newest cycle was created (YYYY-MM-DD), null with no cycle.
+   *  The Companies table shows it and sorts by it, newest first. */
+  latest_cycle_created_at?: string | null;
   /** True when a Spark user created this company (companies.created_by is set).
    *  Only these rows get the Logins action. */
   created_by_spark?: boolean;

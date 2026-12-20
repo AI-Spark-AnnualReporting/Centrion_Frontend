@@ -153,6 +153,30 @@ describe("Spark company directory", () => {
     expect(screen.getByText(/switch to All to see every client/)).toBeInTheDocument();
   });
 
+  it("shows each company's latest cycle date and lists the newest first", async () => {
+    // 2026-12-20: the "Latest cycle" column; no cycle → a dash, at the bottom.
+    companies.mockResolvedValue({
+      companies: [
+        { id: "cmp_2", name: "Bahri", cycle_count: 0, latest_cycle_created_at: null },
+        { id: "cmp_1", name: "Acme Corporation", cycle_count: 4, latest_cycle_created_at: "2026-11-04" },
+        { id: "cmp_3", name: "Zed Holdings", cycle_count: 1, latest_cycle_created_at: "2026-12-20" },
+      ],
+      total: 3,
+      stats: { ...STATS, companies: 3 },
+    });
+    render(<SparkCompaniesPage />);
+    await screen.findByText("Zed Holdings");
+
+    expect(screen.getByText("Latest cycle")).toBeInTheDocument();
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("Zed Holdings");
+    expect(rows[0]).toHaveTextContent("2026-12-20");
+    expect(rows[1]).toHaveTextContent("Acme Corporation");
+    expect(rows[1]).toHaveTextContent("2026-11-04");
+    expect(rows[2]).toHaveTextContent("Bahri");
+    expect(rows[2]).toHaveTextContent("—");
+  });
+
   it("shows no status or progress for a company", async () => {
     const { container } = render(<SparkCompaniesPage />);
     await screen.findByText("Acme Corporation");

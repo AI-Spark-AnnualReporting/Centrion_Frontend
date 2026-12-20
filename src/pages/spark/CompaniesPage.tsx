@@ -73,6 +73,21 @@ const th: React.CSSProperties = {
 
 const td: React.CSSProperties = { fontSize: 12, color: "#1A1D2E", padding: "14px 16px" };
 
+/**
+ * Sort order for the Companies table: the company whose newest cycle was
+ * created most recently comes first. Companies with no cycle go last.
+ * Same date (or both without a cycle): by name, A to Z.
+ * Dates are YYYY-MM-DD strings, so comparing them as text sorts them by date.
+ */
+function byLatestCycle(a: SparkCompanyRow, b: SparkCompanyRow): number {
+  const dateA = a.latest_cycle_created_at ?? "";
+  const dateB = b.latest_cycle_created_at ?? "";
+  if (dateA !== dateB) {
+    return dateA < dateB ? 1 : -1;
+  }
+  return (a.name ?? "").localeCompare(b.name ?? "");
+}
+
 function StatTile({
   icon,
   value,
@@ -891,15 +906,17 @@ export default function SparkCompaniesPage() {
   };
 
   // Search only — the tab is applied server-side. Pinned companies float to the
-  // top; the sort is stable, so each group keeps the server's order.
+  // top; inside each group the newest cycle comes first (see byLatestCycle).
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const matched = q
       ? companies.filter((c) => (c.name ?? "").toLowerCase().includes(q))
       : companies;
-    return [...matched].sort(
-      (a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id)),
-    );
+    return [...matched].sort((a, b) => {
+      const pinOrder = Number(pinned.includes(b.id)) - Number(pinned.includes(a.id));
+      if (pinOrder !== 0) return pinOrder;
+      return byLatestCycle(a, b);
+    });
   }, [companies, search, pinned]);
 
   // Enter a company and go where its work actually is — its annual report,
@@ -1073,6 +1090,7 @@ export default function SparkCompaniesPage() {
               <tr>
                 <th style={th}>Company</th>
                 <th style={th}>Reporting cycles</th>
+                <th style={th}>Latest cycle</th>
                 <th style={{ ...th, width: 120 }} />
               </tr>
             </thead>
@@ -1122,6 +1140,17 @@ export default function SparkCompaniesPage() {
                     ) : (
                       <span style={{ fontSize: 11, color: "#C4C9DD" }}>Not started</span>
                     )}
+                  </td>
+                  <td style={td}>
+                    <span
+                      style={{
+                        fontFamily: "'DM Mono', monospace",
+                        fontSize: 12,
+                        color: c.latest_cycle_created_at ? "#1A1D2E" : "#C4C9DD",
+                      }}
+                    >
+                      {c.latest_cycle_created_at ?? "—"}
+                    </span>
                   </td>
                   <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                     {/* Only companies Spark created have Spark-made logins.
