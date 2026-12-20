@@ -16,8 +16,8 @@ export interface UploadedReportFile {
   period: string | null;
 }
 
-// Same limit as the backend (config.MAX_FILE_SIZE_MB) and Supabase Storage.
-const MAX_UPLOAD_MB = 50;
+// Same limit as the backend (config.ONBOARDING_MAX_FILE_SIZE_MB, previous reports only).
+const MAX_UPLOAD_MB = 70;
 
 /** The message for a file over the upload limit, or null when it fits. */
 function fileTooLargeMessage(file: File): string | null {
@@ -45,9 +45,9 @@ interface RowDef {
 }
 
 const ROWS: RowDef[] = [
-  { icon: '📊', title: 'Annual Report', desc: 'Most recent full-year report · PDF, DOCX up to 50 MB', docType: 'annual', recommended: true },
-  { icon: '🌱', title: 'Sustainability / ESG Report', desc: 'GRI, TCFD or integrated report · PDF up to 50 MB', docType: 'esg' },
-  { icon: '📈', title: 'Financial Statements', desc: 'Audited financials, P&L, balance sheet · PDF up to 50 MB', docType: 'financial' },
+  { icon: '📊', title: 'Annual Report', desc: 'Most recent full-year report · PDF, DOCX up to 70 MB', docType: 'annual', recommended: true },
+  { icon: '🌱', title: 'Sustainability / ESG Report', desc: 'GRI, TCFD or integrated report · PDF up to 70 MB', docType: 'esg' },
+  { icon: '📈', title: 'Financial Statements', desc: 'Audited financials, P&L, balance sheet · PDF up to 70 MB', docType: 'financial' },
   { icon: '📋', title: 'Other Documents', desc: 'Board packs, governance docs, MD&A · any format', docType: 'other' },
 ];
 

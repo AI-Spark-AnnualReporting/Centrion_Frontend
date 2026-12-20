@@ -4,6 +4,7 @@ import type { AnnualReportExtraction as Extraction, LiveStep } from '@/types/com
 import {
   ContentsPage,
   Departments,
+  LeadershipMessagesFound,
   PopupPart,
   Sections,
   SummaryDetails,
@@ -255,6 +256,11 @@ function CategoryBody({ categoryKey, data, documentId, running, onContentsUpload
         <PopupPart title="Contents page read from this report">
           <ContentsPage detail={report?.contents_page ?? null} />
         </PopupPart>
+        {report?.contents_page?.leadership_messages && (
+          <PopupPart title="Leadership messages read from this report">
+            <LeadershipMessagesFound messages={report.contents_page.leadership_messages} />
+          </PopupPart>
+        )}
       </>
     );
   }

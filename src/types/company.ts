@@ -69,6 +69,26 @@ export interface ReportOutlineDetail {
   bookmarks_level1?: string[];
   extracted_at?: string;
   entries?: ReportOutlineEntry[];
+  leadership_messages?: LeadershipMessages;
+}
+
+// The chairman's, CEO's and company-profile sections read from the uploaded report
+// (stored on reports.source_outline). The panel only says whether each was found, so
+// the backend leaves the text out of this response.
+export interface LeadershipMessage {
+  // 'leader': another leader's message the AI found by its title, e.g. CFO's Review.
+  role: 'chairman' | 'ceo' | 'about' | 'leader';
+  section_code: string;
+  title: string | null;
+  found: boolean;
+  word_count: number;
+  pages: number[];
+  reason: string | null;
+}
+
+export interface LeadershipMessages {
+  extracted_at: string;
+  items: LeadershipMessage[];
 }
 
 // Full company profile shown/edited on the Profile page (GET/PATCH
