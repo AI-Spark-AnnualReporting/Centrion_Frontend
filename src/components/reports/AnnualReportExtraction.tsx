@@ -7,6 +7,8 @@ import type {
   ExtractedFinancials,
   ExtractedReport,
   ExtractedSection,
+  LeadershipMessage,
+  LeadershipMessages,
   ReportOutlineDetail,
   ReportOutlineEntry,
 } from '@/types/company';
@@ -365,6 +367,29 @@ export function ContentsPage({ detail }: { detail: ReportOutlineDetail | null })
       <FactRow label="Checks that failed" value={detail.failed_checks?.join(', ')} />
       <FactRow label="Read on" value={formatDate(detail.extracted_at ?? null)} />
       {detail.entries && detail.entries.length > 0 && <ContentsEntries entries={detail.entries} />}
+    </div>
+  );
+}
+
+// What a message is called when the report has no section for it.
+const MESSAGE_ROLE_NAMES: Record<LeadershipMessage['role'], string> = {
+  chairman: "Chairman's message",
+  ceo: "CEO's message",
+  about: 'About the company',
+  leader: "Leader's message",
+};
+
+/** Whether each leadership message was read from this report. Informs only: no text. */
+export function LeadershipMessagesFound({ messages }: { messages: LeadershipMessages }) {
+  return (
+    <div>
+      {messages.items.map((item, index) => (
+        <FactRow
+          key={`${item.role}-${index}`}
+          label={item.title || MESSAGE_ROLE_NAMES[item.role]}
+          value={item.found ? 'Found' : 'Not found'}
+        />
+      ))}
     </div>
   );
 }
