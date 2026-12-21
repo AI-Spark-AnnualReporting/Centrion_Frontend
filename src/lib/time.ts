@@ -56,3 +56,31 @@ export function shortDateTime(input?: string | null): string {
   });
   return `${date} · ${time}`;
 }
+
+// For a "when was this made" column that only needs to stand out while it is
+// recent: under 24 hours it reads "Just now", "5 minutes ago", "3 hours ago";
+// after that it is the plain local date (YYYY-MM-DD), so older rows read the
+// way they always did. `nowMs` is passed in so a page can refresh the labels
+// on a timer, and so tests can fix the clock.
+export function recentOrDate(input: string | null | undefined, nowMs: number): string {
+  if (!input) return "—";
+  // A bare date has no time to measure from (an older backend sends these).
+  if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
+
+  const then = new Date(input);
+  if (Number.isNaN(then.getTime())) return "—";
+
+  const minutes = Math.floor((nowMs - then.getTime()) / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  return localDate(then);
+}
+
+// A Date as YYYY-MM-DD in the viewer's own time zone.
+function localDate(d: Date): string {
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${day}`;
+}

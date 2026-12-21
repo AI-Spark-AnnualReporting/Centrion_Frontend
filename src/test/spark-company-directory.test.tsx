@@ -155,6 +155,7 @@ describe("Spark company directory", () => {
 
   it("shows each company's latest cycle date and lists the newest first", async () => {
     // 2026-12-20: the "Latest cycle" column; no cycle → a dash, at the bottom.
+    // Plain dates (an older backend) are shown as they are.
     companies.mockResolvedValue({
       companies: [
         { id: "cmp_2", name: "Bahri", cycle_count: 0, latest_cycle_created_at: null },
@@ -175,6 +176,32 @@ describe("Spark company directory", () => {
     expect(rows[1]).toHaveTextContent("2026-11-04");
     expect(rows[2]).toHaveTextContent("Bahri");
     expect(rows[2]).toHaveTextContent("—");
+  });
+
+  it("shows a cycle made in the last 24 hours as time ago, and sorts by real time", async () => {
+    // 2026-12-21: full timestamps. Two cycles on the same day sort by time.
+    const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+    companies.mockResolvedValue({
+      companies: [
+        { id: "cmp_1", name: "Acme Corporation", cycle_count: 4, latest_cycle_created_at: minutesAgo(180) },
+        { id: "cmp_3", name: "Zed Holdings", cycle_count: 1, latest_cycle_created_at: minutesAgo(5) },
+        { id: "cmp_2", name: "Bahri", cycle_count: 2, latest_cycle_created_at: "2026-01-15T09:00:00+00:00" },
+      ],
+      total: 3,
+      stats: { ...STATS, companies: 3 },
+    });
+    render(<SparkCompaniesPage />);
+    await screen.findByText("Zed Holdings");
+
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("Zed Holdings");
+    expect(rows[0]).toHaveTextContent("5 minutes ago");
+    expect(rows[1]).toHaveTextContent("Acme Corporation");
+    expect(rows[1]).toHaveTextContent("3 hours ago");
+    expect(rows[2]).toHaveTextContent("Bahri");
+    expect(rows[2]).toHaveTextContent("2026-01-15");
+    // Hovering shows the full date and time.
+    expect(screen.getByText("5 minutes ago")).toHaveAttribute("title");
   });
 
   it("shows no status or progress for a company", async () => {
