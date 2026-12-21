@@ -6,6 +6,14 @@ export interface Sector {
   name: string;
 }
 
+// One country in the company's operational footprint: where it operates today.
+// country_code is ISO 3166-1 alpha-3 (e.g. "SAU"); the name comes from
+// GET /lookups/operating-countries. cities may be empty.
+export interface FootprintCountry {
+  country_code: string;
+  cities: string[];
+}
+
 export interface SectorsResponse {
   sectors: Sector[];
   total: number;
@@ -118,6 +126,8 @@ export interface Company {
   reporting_sector: string | null;
   // Status of the signup-time background profile extraction (processing | done).
   profile_extraction_status?: string | null;
+  // Countries + cities the company operates in today. [] when nothing is set.
+  operational_footprint?: FootprintCountry[];
   // The Spark user who created this company, or null for a self-signup company.
   // Only Spark-created companies can get Spark-made lead logins.
   created_by?: string | null;
@@ -181,6 +191,7 @@ export type CompanyEditableFields = Pick<
   | "has_subsidiaries"
   | "has_sukuk"
   | "reporting_sector"
+  | "operational_footprint"
 >;
 
 // The branding an admin can change via PATCH /companies/me, from the Brand
@@ -268,6 +279,7 @@ export interface ExtractionProfile {
   primary_language: string | null;
   fiscal_year_end_month: number | null;
   website_url: string | null;
+  operational_footprint?: FootprintCountry[];
 }
 
 export interface ExtractedDepartment {

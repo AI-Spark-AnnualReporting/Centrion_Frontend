@@ -4,7 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { TooltipPortal } from '@radix-ui/react-tooltip';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { OnboardingPayload } from '@/types/auth';
-import type { Company, Sector } from '@/types/company';
+import type { Company, FootprintCountry, Sector } from '@/types/company';
 import type { BrandColors, ExtractedGuideline, PickedLogo } from '@/types/brand';
 import { FALLBACK_COLOR_PALETTES } from '@/types/brand';
 import BrandStep from '@/pages/onboarding/BrandStep';
@@ -15,6 +15,7 @@ import UploadReportsStep, { type UploadedReportFile } from '@/pages/onboarding/U
 import RerunCostDialog from '@/pages/onboarding/RerunCostDialog';
 import WizardStepper from '@/pages/onboarding/WizardStepper';
 import AiLoadingScreen from '@/pages/onboarding/AiLoadingScreen';
+import { OperationalFootprintField } from '@/components/profile/OperationalFootprintField';
 import { ApiError, companies, extractCompanyProfile, getSectors, sparkInternal, type ExtractedCompanyProfile } from '@/lib/api';
 import { saveNewLogins } from '@/lib/sparkLogins';
 import { CYCLE_SECTOR_OPTIONS } from '@/types/cycles';
@@ -211,7 +212,7 @@ function OnboardingReviewNotice() {
 // company profile document uploaded on step 1).
 type AiField =
   | 'description' | 'sector' | 'employees' | 'founded' | 'hqCity'
-  | 'fiscalYear' | 'currency' | 'language' | 'exchange';
+  | 'fiscalYear' | 'currency' | 'language' | 'exchange' | 'footprint';
 
 // Which of the company row's values came from the signup scrape. The DB keeps
 // no record of this, so it is inferred, and we only claim "AI" when sure:
@@ -230,6 +231,7 @@ function aiFieldsFromCompanyRow(c: Company): AiField[] {
   if (c.reporting_currency && c.reporting_currency !== 'SAR') fields.push('currency');
   if (c.primary_language && c.primary_language !== 'en') fields.push('language');
   if (c.listed_exchange) fields.push('exchange');
+  if (c.operational_footprint && c.operational_footprint.length > 0) fields.push('footprint');
   return fields;
 }
 
@@ -245,6 +247,7 @@ function aiFieldsFromExtraction(d: ExtractedCompanyProfile): AiField[] {
   if (d.reporting_currency) fields.push('currency');
   if (d.primary_language) fields.push('language');
   if (d.listed_exchange) fields.push('exchange');
+  if (d.operational_footprint && d.operational_footprint.length > 0) fields.push('footprint');
   return fields;
 }
 
@@ -386,6 +389,7 @@ const FIELD_HELP: Record<string, { title: string; line: string; align?: 'start' 
   currency: { title: 'Currency', line: 'The currency your financial figures are reported in.' },
   language: { title: 'Language', line: "Your company's main language." },
   exchange: { title: 'Exchange', line: 'The stock exchange and ticker your company is listed under.' },
+  footprint: { title: 'Where you operate', line: 'The countries and cities where your company has offices, plants, branches or sites today.' },
   shariah: { title: 'Shariah-compliant', line: 'Whether your company follows Shariah principles.' },
   subsidiaries: { title: 'Has subsidiaries', line: 'Whether your company owns other companies.', align: 'center' },
   sukuk: { title: 'Has sukuk', line: 'Whether your company has issued sukuk.', align: 'end' },
@@ -516,6 +520,7 @@ export default function OnboardingPage() {
   const [primaryLanguage, setPrimaryLanguage] = useState<OnboardingPayload['primary_language']>('en');
   const [foundedYear, setFoundedYear] = useState('');
   const [headquarterCity, setHeadquarterCity] = useState('');
+  const [footprint, setFootprint] = useState<FootprintCountry[]>([]); // optional — countries + cities
   const [listedExchange, setListedExchange] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
 
@@ -568,6 +573,7 @@ export default function OnboardingPage() {
     if (c.reporting_currency) setReportingCurrency(c.reporting_currency as OnboardingPayload['reporting_currency']);
     if (c.primary_language) setPrimaryLanguage(c.primary_language as OnboardingPayload['primary_language']);
     if (c.listed_exchange) setListedExchange(c.listed_exchange);
+    if (c.operational_footprint && c.operational_footprint.length > 0) setFootprint(c.operational_footprint);
     if (c.website_url) setWebsiteUrl(c.website_url);
     if (c.company_profile) setCompanyProfile(c.company_profile);
     if (c.reporting_sector) setReportingSector(c.reporting_sector);
@@ -641,6 +647,7 @@ export default function OnboardingPage() {
     if (d.reporting_currency) setReportingCurrency(d.reporting_currency as OnboardingPayload['reporting_currency']);
     if (d.primary_language) setPrimaryLanguage(d.primary_language as OnboardingPayload['primary_language']);
     if (d.listed_exchange) setListedExchange(d.listed_exchange);
+    if (d.operational_footprint && d.operational_footprint.length > 0) setFootprint(d.operational_footprint);
     setAiFilledFields((prev) => new Set([...prev, ...aiFieldsFromExtraction(d)]));
     // website_url is deliberately NOT applied, and sector_name has no field. The
     // Review step has no website input, so taking the document's URL would silently
@@ -704,6 +711,7 @@ export default function OnboardingPage() {
       website_url: websiteUrl.trim() || null,
       headquarter_city: headquarterCity.trim() || null,
       listed_exchange: listedExchange.trim() || null,
+      operational_footprint: footprint,
       // Brand step.
       brand_identity: guideline?.text ?? null,
       brand_colors: brandColors,
@@ -776,6 +784,9 @@ export default function OnboardingPage() {
   const stepNumber = { intel: 1, review: 2, brand: 3, departments: 4, upload: 5 }[step];
   const cards = LEFT_CARDS[step];
 
+  // The footprint is a list, not a text box, so its chip has its own check.
+  const showFootprintChip = aiFilledFields.has('footprint') && footprint.length > 0;
+
   // The "AI extracted" badge only when at least one field still shows its AI chip.
   const anyAiChipShown =
     showAiChip('description', description) ||
@@ -786,7 +797,8 @@ export default function OnboardingPage() {
     showAiChip('fiscalYear', fiscalYearEndMonth) ||
     showAiChip('currency', reportingCurrency) ||
     showAiChip('language', primaryLanguage) ||
-    showAiChip('exchange', listedExchange);
+    showAiChip('exchange', listedExchange) ||
+    showFootprintChip;
 
   return (
     <div className="auth">
@@ -983,6 +995,18 @@ export default function OnboardingPage() {
                   <input className="inp" placeholder="e.g. Tadawul (1010)" value={listedExchange} onChange={(e) => setListedExchange(e.target.value)} />
                 </div>
               </div>
+
+              <OperationalFootprintField
+                value={footprint}
+                onChange={setFootprint}
+                hqCity={headquarterCity}
+                titleExtras={
+                  <>
+                    {showFootprintChip && <AiChip />}
+                    <HelpFor field="footprint" />
+                  </>
+                }
+              />
 
               <div className="ob-check-row">
                 <Checkbox label="Shariah-compliant" checked={isShariah} onChange={setIsShariah} info={<HelpFor field="shariah" />} />

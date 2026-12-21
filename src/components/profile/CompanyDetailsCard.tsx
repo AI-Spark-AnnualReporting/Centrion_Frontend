@@ -6,6 +6,7 @@ import type { Company, CompanyEditableFields, Sector } from '@/types/company';
 import { CYCLE_SECTOR_OPTIONS } from '@/types/cycles';
 import { REPORTING_CURRENCIES } from '@/constants/currency';
 import { isAdminLevel } from '@/constants/roles';
+import { OperationalFootprintField } from '@/components/profile/OperationalFootprintField';
 
 // Fields an admin may PATCH. Save diffs these against the loaded company so we
 // only send what actually changed.
@@ -26,6 +27,7 @@ const EDITABLE_FIELDS: (keyof CompanyEditableFields)[] = [
   'has_subsidiaries',
   'has_sukuk',
   'reporting_sector',
+  'operational_footprint',
 ];
 
 const MONTHS = [
@@ -369,6 +371,16 @@ export function CompanyDetailsCard() {
                 <Toggle label="Has subsidiaries" value={!!form.has_subsidiaries} onChange={(v) => updateField('has_subsidiaries', v)} disabled={!canEdit} />
                 <Toggle label="Has sukuk" value={!!form.has_sukuk} onChange={(v) => updateField('has_sukuk', v)} disabled={!canEdit} />
               </div>
+            </div>
+
+            {/* Section 3c — Where the company operates (admins edit, others read) */}
+            <div style={{ marginBottom: 14 }}>
+              <OperationalFootprintField
+                value={form.operational_footprint ?? []}
+                onChange={(next) => updateField('operational_footprint', next)}
+                hqCity={form.headquarter_city}
+                readOnly={!canEdit}
+              />
             </div>
 
             {/* Section 4 — Description (read-only for everyone) */}

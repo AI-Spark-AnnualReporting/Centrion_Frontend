@@ -17,6 +17,18 @@ export interface CountriesResponse {
   total: number;
 }
 
+// GET /lookups/operating-countries — every ISO country, for the operational
+// footprint picker. Not CountryLookup above (that one is the GCC regulator table).
+export interface OperatingCountry {
+  code: string;
+  name: string;
+}
+
+export interface OperatingCountriesResponse {
+  countries: OperatingCountry[];
+  total: number;
+}
+
 export type MandateStatus = 'mandatory' | 'voluntary' | 'mixed' | (string & {});
 
 export interface RegulatorLookup {

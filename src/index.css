@@ -707,6 +707,52 @@ body {
 .ob-skip-link:hover { color: #4040C8; text-decoration-color: currentColor; }
 .ob-skip-link:focus-visible { outline: 2px solid #4040C8; outline-offset: 2px; border-radius: 4px; }
 
+/* "Where you operate" — operational footprint box (onboarding Review step and
+   the Company Details card). Country rows with city tags; see
+   components/profile/OperationalFootprintField.tsx. */
+.fp-box { margin-top: 18px; padding: 16px; border: 1.5px solid #E2E4F0; border-radius: 14px; background: #FCFCFF; }
+.fp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.fp-pin { color: #4040C8; flex-shrink: 0; }
+.fp-title { margin: 0; font-size: 13.5px; font-weight: 700; color: #1A1D2E; }
+.fp-sum { margin-left: auto; font-size: 11px; font-weight: 700; color: #4040C8; background: #EEEEFF; padding: 3px 9px; border-radius: 20px; white-space: nowrap; }
+.fp-hint { font-size: 11.5px; color: #5A6080; line-height: 1.5; margin: 0 0 12px; max-width: 62ch; }
+.fp-rows { display: flex; flex-direction: column; gap: 8px; }
+.fp-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 10px 10px 14px; border: 1px solid #E2E4F0; border-radius: 12px; background: #fff; }
+.fp-country { flex: 0 0 170px; display: flex; align-items: center; gap: 8px; padding-top: 6px; min-width: 0; }
+.fp-code { font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 600; color: #4040C8; background: #EEEEFF; padding: 2px 6px; border-radius: 5px; }
+.fp-name { font-size: 12.5px; font-weight: 700; color: #1A1D2E; overflow-wrap: anywhere; }
+.fp-cities { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; }
+.fp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px 5px 10px; border: 1px solid #E2E4F0; border-radius: 8px; background: #F7F8FD; font-size: 12px; font-weight: 600; color: #1A1D2E; }
+.fp-hq { font-size: 9px; font-weight: 800; color: #0F766E; background: rgba(20,184,166,.12); padding: 1px 5px; border-radius: 4px; }
+.fp-chip-x { display: inline-flex; border: 0; background: transparent; padding: 0; color: #8A91B4; cursor: pointer; }
+.fp-chip-x:hover { color: #DC2626; }
+.fp-city-inp { flex: 1; min-width: 150px; border: 0; outline: none; background: transparent; padding: 6px 2px; font-family: inherit; font-size: 12px; color: #1A1D2E; }
+.fp-city-inp::placeholder { color: #8A91B4; }
+.fp-del { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: #8A91B4; cursor: pointer; flex-shrink: 0; }
+.fp-del:hover { background: #FDECEC; color: #DC2626; }
+.fp-empty { padding: 16px; border: 1.5px dashed #D2D6E6; border-radius: 12px; background: #FAFBFE; text-align: center; font-size: 12px; color: #5A6080; }
+.fp-add { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 9px 14px; border: 1.5px dashed #C7CBF0; border-radius: 10px; background: #fff; color: #4040C8; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.fp-add:hover { background: #F4F5FF; }
+.fp-err { margin-top: 10px; font-size: 11.5px; font-weight: 600; color: #DC2626; }
+.fp-pop { width: 300px; padding: 8px; background: #fff; border: 1px solid #E2E4F0; border-radius: 12px; box-shadow: 0 18px 48px rgba(26,29,46,.18); }
+.fp-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; margin-bottom: 6px; border: 1.5px solid #4040C8; border-radius: 9px; color: #8A91B4; }
+.fp-search input { flex: 1; border: 0; outline: none; padding: 8px 0; font-family: inherit; font-size: 12px; color: #1A1D2E; background: transparent; }
+.fp-opts { max-height: 220px; overflow-y: auto; }
+.fp-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: #fff; font-family: inherit; font-size: 12px; color: #1A1D2E; text-align: left; cursor: pointer; }
+.fp-opt:hover:not(:disabled) { background: #F4F5FF; }
+.fp-opt:disabled { color: #8A91B4; cursor: default; }
+.fp-opt-code { font-family: 'DM Mono', monospace; font-size: 10px; color: #5A6080; margin-right: 8px; }
+.fp-opt-added { font-size: 10px; font-weight: 700; color: #16A34A; }
+.fp-none { padding: 10px; font-size: 12px; color: #5A6080; }
+.fp-ro { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; }
+.fp-ro li { display: flex; flex-direction: column; gap: 2px; }
+.fp-ro-name { font-size: 12px; font-weight: 700; color: #1A1D2E; }
+.fp-ro-cities { font-size: 11.5px; color: #5A6080; }
+@media (max-width: 720px) {
+  .fp-row { flex-wrap: wrap; }
+  .fp-country { flex-basis: 100%; }
+}
+
 /* The three tick-boxes: 3 across, shrinking with the card; 2 across when narrow
    (minmax(0, …) lets long labels wrap instead of pushing the row off the card). */
 .ob-check-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }

@@ -55,6 +55,7 @@ import type {
 import { clearActingCompany, getActingCompany } from "@/lib/acting-company";
 import { clearAllSparkLoginKeys } from "@/lib/sparkLogins";
 import type { DetectedBrandColors } from "@/types/brand";
+import type { OperatingCountriesResponse } from "@/types/lookups";
 import type {
   ActionList, AiCreditStatus, AiCreditsSummary, CreditPack, CreditPackDraft, CreditSettings, InvoicePage, ModelPriceList, MonthlyUsage, PackCheckout, SettingsChanges,
 } from "@/types/ai-credits";
@@ -67,6 +68,7 @@ import type {
   CreateCompanyRequest,
   CreateCompanyResponse,
   DepartmentSuggestionsResponse,
+  FootprintCountry,
   LatestOutlineResponse,
   ReportOutlineDetail,
   Sector,
@@ -6345,6 +6347,10 @@ export const lookups = {
   countries: <T = unknown>(region?: string) =>
     request<T>("/api/v1/lookups/countries", { query: { region } }),
 
+  // Every ISO country for the operational footprint picker (not the GCC list above).
+  operatingCountries: () =>
+    request<OperatingCountriesResponse>("/api/v1/lookups/operating-countries"),
+
   regulators: <T = unknown>(countryId?: string) =>
     request<T>("/api/v1/lookups/regulators", {
       query: { country_id: countryId },
@@ -6737,6 +6743,8 @@ export interface ExtractedCompanyProfile {
   primary_language: string | null;
   listed_exchange: string | null;
   website_url: string | null;
+  // Countries + cities the AI could prove from the source; null when none.
+  operational_footprint?: FootprintCountry[] | null;
 }
 
 // Single combined extraction — pass a document, a URL, or both; when both are

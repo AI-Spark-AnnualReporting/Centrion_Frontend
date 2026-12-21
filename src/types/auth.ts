@@ -1,5 +1,5 @@
 import type { BrandColors } from "@/types/brand";
-import type { CompanyRecord } from "@/types/company";
+import type { CompanyRecord, FootprintCountry } from "@/types/company";
 
 // Per-user feature-permission system. Computed once at login (role defaults +
 // any admin-granted extras) and baked into both the login response and the JWT
@@ -117,6 +117,8 @@ export interface OnboardingPayload {
   website_url?: string | null;
   headquarter_city?: string | null;
   listed_exchange?: string | null;
+  // Where the company operates today (countries + optional cities).
+  operational_footprint?: FootprintCountry[];
   // Brand step. brand_identity is required by the wizard (min 20 chars) but
   // optional server-side; brand_colors becomes the company's default report
   // brand; logo_base64 is a PNG/JPEG data URI stored inline on the company row.
