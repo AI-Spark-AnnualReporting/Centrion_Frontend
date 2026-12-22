@@ -25,3 +25,7 @@ dist-ssr
 testingai.txt
 esg_api
 meeting-api.txt
+# Environment variables
+.env
+.env.*
+!.env.example
