@@ -434,7 +434,7 @@ export default function BoardPreviewPage() {
         <div className="card" style={{ padding: 40, textAlign: 'center' }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: INK }}>Nothing produced yet</div>
           <div style={{ fontSize: 12, color: FAINT, marginTop: 4 }}>
-            Go back to <b>Sections</b> and choose <b>Generate report</b>.
+            Go back to <b>Outline</b> and choose <b>Generate report</b>.
           </div>
         </div>
       ) : (

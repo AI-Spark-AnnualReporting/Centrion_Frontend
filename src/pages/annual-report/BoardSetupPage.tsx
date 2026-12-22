@@ -267,7 +267,7 @@ export default function BoardSetupPage() {
               cursor: blocked ? 'not-allowed' : 'pointer',
             }}
           >
-            {creating ? 'Creating…' : 'Add source documents →'}
+            {creating ? 'Creating…' : 'Create report & add documents →'}
           </button>
         </div>
       </SetupCard>

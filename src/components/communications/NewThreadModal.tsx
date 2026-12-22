@@ -1115,7 +1115,11 @@ export function NewThreadModal({
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <path d="M12.5 1.5L6 8M12.5 1.5L8.3 12.5l-2.3-4.5L1.5 5.7 12.5 1.5z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
             </svg>
-            {submitting ? 'Starting…' : 'Start thread'}
+            {submitting
+              ? 'Starting…'
+              : mode === 'ai' && shareExternally
+                ? 'Start thread & send email'
+                : 'Start thread'}
           </button>
         </div>
       </div>

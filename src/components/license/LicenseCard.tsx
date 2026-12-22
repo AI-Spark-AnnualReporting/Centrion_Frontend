@@ -139,7 +139,7 @@ export function LicenseCard() {
         </div>
         {!onPrem && (
           <button type="button" className="btn bs bsm" onClick={() => navigate(SUBSCRIPTION_PAGE)}>
-            {data.status === 'none' ? 'Choose a plan' : 'Change plan'}
+            {data.status === 'none' ? 'Choose a plan' : data.status === 'expired' ? 'Renew subscription' : 'Change plan'}
           </button>
         )}
       </div>

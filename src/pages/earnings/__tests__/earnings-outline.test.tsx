@@ -178,7 +178,7 @@ describe('EarningsOutlinePage', () => {
     expect(screen.queryByText('Table of Contents')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Table of Contents/ })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Continue →/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Build report →/ }));
     await waitFor(() => expect(h.saveEarningsOutline).toHaveBeenCalled());
     const payload = h.saveEarningsOutline.mock.calls[0][1];
     expect(payload.sections.some((s: { section_code: string }) => s.section_code === 's02_toc')).toBe(false);
@@ -302,7 +302,7 @@ describe('EarningsOutlinePage', () => {
     await screen.findByText('Report sections');
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Include Outlook/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Continue →/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Build report →/ }));
 
     await waitFor(() =>
       expect(h.saveEarningsOutline).toHaveBeenCalledWith('rep-1', {
@@ -326,7 +326,7 @@ describe('EarningsOutlinePage', () => {
     // makes the figure-grounded ones come out right first time.
     renderPage();
     await screen.findByText('Report sections');
-    fireEvent.click(screen.getByRole('button', { name: /Continue →/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Build report →/ }));
 
     await waitFor(() => expect(h.buildEarningsReport).toHaveBeenCalledWith('rep-1'));
     expect(h.produceEarningsReport).not.toHaveBeenCalled();
@@ -343,7 +343,7 @@ describe('EarningsOutlinePage', () => {
     });
     renderPage();
     await screen.findByText('Report sections');
-    fireEvent.click(screen.getByRole('button', { name: /Continue →/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Build report →/ }));
 
     await waitFor(() => expect(h.buildEarningsReport).toHaveBeenCalledWith('rep-1'));
     expect(h.produceEarningsReport).not.toHaveBeenCalled();
@@ -353,7 +353,7 @@ describe('EarningsOutlinePage', () => {
     h.saveEarningsOutline.mockRejectedValueOnce(new h.MockApiError(422, { detail: 'segment_deep_dive has no data' }));
     renderPage();
     await screen.findByText('Report sections');
-    fireEvent.click(screen.getByRole('button', { name: /Continue →/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Build report →/ }));
     expect(await screen.findByText('segment_deep_dive has no data')).toBeInTheDocument();
     expect(h.navigateMock).not.toHaveBeenCalled();
     expect(h.produceEarningsReport).not.toHaveBeenCalled();
@@ -557,7 +557,7 @@ describe('EarningsOutlinePage', () => {
     await screen.findByText('Segment Performance');
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Exclude Segment Performance' }));
-    fireEvent.click(screen.getByRole('button', { name: /Continue →/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Build report →/ }));
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/Remove Segment Performance\?/)).toBeInTheDocument();
@@ -576,7 +576,7 @@ describe('EarningsOutlinePage', () => {
     await screen.findByText('Segment Performance');
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Exclude Segment Performance' }));
-    fireEvent.click(screen.getByRole('button', { name: /Continue →/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Build report →/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove and continue' }));
 
     await waitFor(() => expect(h.saveEarningsOutline).toHaveBeenCalledTimes(2));
@@ -598,7 +598,7 @@ describe('EarningsOutlinePage', () => {
     await screen.findByText('Segment Performance');
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Exclude Segment Performance' }));
-    fireEvent.click(screen.getByRole('button', { name: /Continue →/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Build report →/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Keep section' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -642,7 +642,7 @@ describe('EarningsOutlinePage', () => {
     fireEvent.change(await screen.findByLabelText('What figures belong here?'), {
       target: { value: 'revenue and EBIT per segment' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Continue →/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Build report →/ }));
 
     await waitFor(() => {
       const [, payload] = h.saveEarningsOutline.mock.calls[0];

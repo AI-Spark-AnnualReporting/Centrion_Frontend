@@ -86,7 +86,7 @@ export default function BoardSectionsPage() {
     };
   }, [reportId, refetch]);
 
-  // Flush on the way out, don't cancel. Clicking "Review sections" (or the
+  // Flush on the way out, don't cancel. Clicking "Continue to outline" (or the
   // stepper) inside the 700ms debounce used to throw the pending PUT away, so a
   // drag-reorder looked applied here and was never sent — every later step then
   // showed the old order, because the server had never heard about the new one.
@@ -169,7 +169,7 @@ export default function BoardSectionsPage() {
         {anyProduced && !locked && (
           <Notice tone="green">
             This report has been generated, so the section list is read-only. <b>Regenerate all</b>{' '}
-            rebuilds it from your documents.
+            on the Outline step rebuilds it from your documents.
           </Notice>
         )}
 
@@ -340,14 +340,13 @@ export default function BoardSectionsPage() {
             }
           >
             {/* Generating moved to the Outline step — the subheadings are decided
-                there, and the report has to be written from them. Both labels go
-                to the same place; only the wording changes with what exists. */}
+                there, and the report has to be written from them. */}
             <button
               className="btn bp"
               onClick={() => navigate(`/board-report/${reportId}/outline`)}
               style={{ padding: '11px 24px', fontSize: 13, fontWeight: 700 }}
             >
-              {anyProduced ? 'Review sections →' : 'Continue to outline →'}
+              Continue to outline →
             </button>
           </StepActions>
         </div>

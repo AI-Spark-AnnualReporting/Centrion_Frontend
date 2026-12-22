@@ -387,7 +387,7 @@ export default function BoardReportPage() {
             <div style={{ fontSize: 12, color: FAINT, marginTop: 4 }}>
               {sections.length === 0 ? (
                 <>
-                  Go back to <b>Sections</b> and choose <b>Generate report</b>.
+                  Go back to <b>Outline</b> and choose <b>Generate report</b>.
                 </>
               ) : (
                 <>

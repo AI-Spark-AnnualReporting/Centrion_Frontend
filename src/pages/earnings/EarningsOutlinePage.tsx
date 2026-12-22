@@ -491,7 +491,7 @@ export default function EarningsOutlinePage() {
           disabled={saving || includedCount === 0}
           style={{ opacity: saving || includedCount === 0 ? 0.6 : 1 }}
         >
-          {saving ? 'Saving…' : 'Continue →'}
+          {saving ? 'Saving…' : 'Build report →'}
         </button>
       </div>
 

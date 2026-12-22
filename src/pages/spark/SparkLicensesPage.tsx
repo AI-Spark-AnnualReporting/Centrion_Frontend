@@ -380,9 +380,17 @@ export default function SparkLicensesPage() {
   const groupLabel = (key: Group) => GROUPS.find((g) => g.key === key)?.label ?? key;
   const groupCount = (key: Group) => tabRows.filter((row) => groupOf(row) === key).length;
 
+  /** The key button's text for a license status. */
+  const keyLabel = (status: SparkLicenseRow['status']): string => {
+    if (status === 'none') return 'Generate key';
+    if (status === 'expired') return 'Renew key';
+    if (status === 'active') return 'Upgrade key';
+    return 'New key';
+  };
+
   const keyButton = (row: SparkLicenseRow, label?: string) => (
     <button type="button" className="btn bp bsm" onClick={() => openKeyPage(row)}>
-      {label ?? (row.status === 'none' ? 'Generate key' : 'New key')}
+      {label ?? keyLabel(row.status)}
     </button>
   );
 

@@ -333,6 +333,19 @@ describe("LicenseCard always shows the license message", () => {
     localStorage.clear();
   });
 
+  it.each([["expired", "Renew subscription"], ["active", "Change plan"]] as const)(
+    "cloud, %s: the button says %s",
+    async (status, label) => {
+      const { LicenseCard } = await import("@/components/license/LicenseCard");
+      mockAuth = { user: CLIENT_ADMIN, refreshPermissions: vi.fn() };
+      licenseGet.mockReset().mockResolvedValue(licenseOf(status, {
+        deployment: "cloud", starts_at: "2026-01-01", expires_at: status === "expired" ? "2026-01-31" : "2099-12-31",
+      }));
+      render(<MemoryRouter><LicenseCard /></MemoryRouter>);
+      expect(await screen.findByRole("button", { name: label })).toBeInTheDocument();
+    },
+  );
+
   it("shows the users total as used / max, and no per-role numbers", async () => {
     const { LicenseCard } = await import("@/components/license/LicenseCard");
     mockAuth = { user: CLIENT_ADMIN, refreshPermissions: vi.fn() };

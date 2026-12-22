@@ -281,7 +281,7 @@ export default function CertificatePage() {
   return (
     <div>
       <p style={{ fontSize: 11, color: MUTED, marginBottom: 12 }}>
-        This certification page becomes page 1 of the downloaded document.
+        This page is page 1 of the PDF you download.
       </p>
 
       <div className="card" style={{ maxWidth: 720, margin: '0 auto', overflow: 'hidden' }}>
@@ -485,7 +485,7 @@ export default function CertificatePage() {
 
       <div style={{ textAlign: 'center', marginTop: 16 }}>
         <p style={{ fontSize: 11, color: MUTED, marginBottom: 10 }}>
-          Downloading merges this page in front of the report PDF.
+          The PDF has this page, the scores and gaps, and the rule details. It does not include the report.
         </p>
         <button
           type="button"
@@ -499,7 +499,11 @@ export default function CertificatePage() {
             cursor: downloading ? 'not-allowed' : 'pointer',
           }}
         >
-          {downloading ? 'Preparing…' : '↓ Download certified report (PDF)'}
+          {downloading
+            ? 'Preparing…'
+            : cleared
+              ? '↓ Download certificate (PDF)'
+              : '↓ Download validation results (PDF)'}
         </button>
         {downloadError && (
           <div style={{ marginTop: 12, fontSize: 11.5, color: RED, lineHeight: 1.6 }}>

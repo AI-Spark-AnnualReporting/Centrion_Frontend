@@ -3047,7 +3047,7 @@ export default function QuarterlyReportForm({
                     cursor: 'pointer',
                   }}
                 >
-                  Correct &amp; re-upload
+                  Got it
                 </button>
               </div>
             </div>

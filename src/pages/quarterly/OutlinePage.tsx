@@ -1223,7 +1223,7 @@ export default function OutlinePage() {
         </span>
 
         {/* Locking mid-ingest would freeze a section set chosen from partial data,
-            so the action is held until the worker clears. 'View report' (locked)
+            so the action is held until the worker clears. 'Review sections' (locked)
             is unaffected — that report's set is already committed. */}
         <button
           className="bp"
@@ -1251,7 +1251,7 @@ export default function OutlinePage() {
           onClick={onGenerate}
         >
           {isLocked
-            ? 'View report'
+            ? 'Review sections'
             : ingesting
               ? 'Preparing data…'
               : unconfirmedUnits > 0

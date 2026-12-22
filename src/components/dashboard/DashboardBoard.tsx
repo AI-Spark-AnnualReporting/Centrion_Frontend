@@ -341,7 +341,7 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
                 className="btn"
                 style={{ width: '100%', justifyContent: 'center', background: 'rgba(255,255,255,.12)', color: '#C7D2FE', border: '1px solid rgba(255,255,255,.18)', fontSize: 11, borderRadius: 8, padding: 7, cursor: 'pointer' }}
               >
-                View Meeting →
+                View meetings →
               </button>
             </>
           ) : (

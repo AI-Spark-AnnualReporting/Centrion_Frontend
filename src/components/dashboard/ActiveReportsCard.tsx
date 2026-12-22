@@ -131,7 +131,7 @@ export function ActiveReportsCard() {
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#0F9D6B', flexShrink: 0 }} />
           <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.6px', textTransform: 'uppercase', color: '#5A6080' }}>Active Reports</span>
         </div>
-        <button type="button" onClick={() => navigate('/reports')} style={{ fontSize: 12, fontWeight: 700, color: ACCENT, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>All →</button>
+        <button type="button" onClick={() => navigate('/reports')} style={{ fontSize: 12, fontWeight: 700, color: ACCENT, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>Open ESG Validator →</button>
       </div>
       <div style={{ height: 1, background: '#ECEEF8', margin: '8px 0 2px' }} />
 

@@ -1,4 +1,4 @@
-// spark_admin → Licenses (on-premises): Generate key / New key open the key
+// spark_admin → Licenses (on-premises): Generate / Upgrade / Renew key open the key
 // page; the small codes (unlock, password reset) open as a popup that only
 // ✕ (or Cancel / Esc) closes. Cloud companies aren't listed: they subscribe
 // to a plan instead.
@@ -68,6 +68,13 @@ describe("Licenses key page and popups", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^All/ }));
     fireEvent.click((await screen.findAllByRole("button", { name: "Generate key" }))[0]);
     expect(await screen.findByTestId("where")).toHaveTextContent("/spark/licenses/cmp_1/key");
+  });
+
+  it.each([["active", "Upgrade key"], ["expired", "Renew key"]])("%s license: the button says %s", async (status, label) => {
+    list.mockResolvedValueOnce({ licenses: [{ ...LICENSED, status }], modules: MODULES, upgrade_requests: [] });
+    render(<SparkLicensesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /^All/ }));
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
   });
 
   it("a code popup isn't closed by a click outside it", async () => {
@@ -205,7 +212,7 @@ describe("A locked company", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Needs attention/ }));
     expect(screen.getByText("Locked Co")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Unlock code" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New key" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /(New|Upgrade|Renew) key/ })).not.toBeInTheDocument();
   });
 });
 

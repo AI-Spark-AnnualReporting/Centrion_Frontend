@@ -1324,7 +1324,7 @@ export default function ReportsPage() {
                     setExistingReportSource(e.target.value as 'db' | 'upload')
                   }
                 >
-                  <option value="db">Run validator from DB</option>
+                  <option value="db">Use saved results</option>
                   <option value="upload">Upload new documents</option>
                 </select>
               </div>
@@ -1528,6 +1528,11 @@ export default function ReportsPage() {
                               ? 'Upload a source document to continue'
                               : undefined;
                 const isBusy = isSubmittingGenerate;
+                // Say what the click does: only a new report runs the validator from scratch.
+                let actionLabel = 'Run Validator';
+                if (selectedReport !== null) {
+                  actionLabel = existingReportSource === 'db' ? 'Open report' : 'Add documents & re-run';
+                }
                 const btnEnabled = canGenerate && !isBusy;
                 return (
                   <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1570,7 +1575,7 @@ export default function ReportsPage() {
                     ) : (
                       <svg width="13" height="13" viewBox="0 0 12 12" fill="none"><path d="M6 1l1.1 3.3H11L8.5 6.4l1.1 3.3L6 7.8l-3.6 2 1.1-3.3L1 4.3h3.9z" fill="white" /></svg>
                     )}
-                    {isBusy ? 'Starting…' : 'Run Validator'}
+                    {isBusy ? 'Starting…' : actionLabel}
                   </button>
                   </span>
                 );
