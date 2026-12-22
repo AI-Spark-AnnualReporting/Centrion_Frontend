@@ -27,7 +27,6 @@ import { BRAND_COLOR_ROLES, contrastRatio, normalizeHex, onColor } from '@/types
 
 const ACCENT = '#4040C8';
 const DARK = '#1A1D2E';
-const MUTED = '#6B7280';
 const BODY = '#2A2E47';
 const BORDER = '#E4E6F1';
 
@@ -36,6 +35,7 @@ export default function BrandColorPicker({
   value,
   onChange,
   showPreview = true,
+  presets = true,
   companyName,
 }: {
   palettes: ColorPalette[];
@@ -49,17 +49,25 @@ export default function BrandColorPicker({
    */
   companyName?: string;
   /**
-   * The swatch preview and the two role notes below the pills. Both answer
+   * The row of colour roles, its one description line and the sample pages. Both answer
    * "what do these colours actually do?" — worth their space on the onboarding
    * step, where nothing else does. The Report design card shows a full A4 page
    * beside the pills, which answers the same question more accurately, so it
    * turns them off. Default true: BrandStep is untouched.
    */
   showPreview?: boolean;
+  /**
+   * The preset palette pills and the Custom button. Off when the colours came
+   * from the design guidelines or the logo (user, 2026-12-22): then only those
+   * colours show, as hex fields the user can still correct, and the preview.
+   */
+  presets?: boolean;
 }) {
   // Custom mode is sticky once entered so the hex fields don't vanish mid-edit
   // when a typed value happens to equal a preset.
-  const [customOpen, setCustomOpen] = useState(value.palette_key === 'custom');
+  const [customOpenState, setCustomOpen] = useState(value.palette_key === 'custom');
+  // Without presets the hex fields are the only way to correct a colour.
+  const customOpen = customOpenState || !presets;
   // Which role the pointer/keyboard is on in the legend. The preview dims every
   // ink but that one, so "what does Light even do?" is answered by looking
   // rather than by reading the note.
@@ -89,26 +97,9 @@ export default function BrandColorPicker({
 
   return (
     <div>
-      {/* Role legend — what each color affects. Swatches are live. */}
-      {showPreview && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 16px', marginBottom: 14 }}>
-          {BRAND_COLOR_ROLES.map((r) => (
-            <RoleNote
-              key={r.key}
-              role={r.key}
-              color={value[r.key]}
-              label={r.label}
-              note={r.note}
-              active={focusRole === r.key}
-              onFocusRole={focusIfSet}
-              hasColor={Boolean(value[r.key])}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Preset pills + the Custom escape hatch */}
-      <div role="group" aria-label="Brand color palette" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+      {/* Preset pills + the Custom escape hatch: the main choice, so it comes first. */}
+      {presets && <div className="brand-section-label" style={{ marginTop: 0 }}>Pick a palette</div>}
+      {presets && <div role="group" aria-label="Brand color palette" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         {palettes.map((p) => {
           const active = value.palette_key === p.key && !customOpen;
           return (
@@ -150,7 +141,11 @@ export default function BrandColorPicker({
         >
           Custom
         </button>
-      </div>
+      </div>}
+
+      {!presets && (
+        <div className="brand-section-label" style={{ marginTop: 0 }}>Fix any colour that’s wrong</div>
+      )}
 
       {customOpen && (
         /* Five fields in a wrapping grid rather than a flex row: this card is
@@ -173,10 +168,31 @@ export default function BrandColorPicker({
               // empty and stays unset until the user actually picks something.
               value={value[r.key] ?? ''}
               onChange={(v) => setCustom({ [r.key]: v })}
-              note={r.note}
             />
           ))}
         </div>
+      )}
+
+      {/* The five roles as one row of short names. What a role is for shows on
+          ONE line below, only for the role the user points at or taps: five
+          always-on sentences made this picker a wall of text (user, 2026-12-22). */}
+      {showPreview && (
+        <>
+          <div className="brand-section-label">Your colours</div>
+          <div className="brand-role-strip">
+            {BRAND_COLOR_ROLES.map((r) => (
+              <RoleChip
+                key={r.key}
+                role={r.key}
+                color={value[r.key]}
+                label={r.label}
+                active={focusRole === r.key}
+                onFocusRole={focusIfSet}
+              />
+            ))}
+          </div>
+          <RoleLine role={focusRole} />
+        </>
       )}
 
       {showPreview && <ReportPreview brand={value} focusRole={focusRole} companyName={companyName} />}
@@ -196,7 +212,7 @@ export default function BrandColorPicker({
             {/* One string, not interpolated fragments: split across text nodes
                 this is unreadable to a matcher and to a screen reader alike. */}
             <span>
-              {`${weak.join(' and ')} ${weak.length > 1 ? 'are' : 'is'} pale against white, so text set in ${weak.length > 1 ? 'them' : 'it'} is hard to read. Your report darkens ${weak.length > 1 ? 'them' : 'it'} for headings and keeps the color for fills and rules.`}
+              {`${weak.join(' and ')} ${weak.length > 1 ? 'are' : 'is'} pale against white, so we darken ${weak.length > 1 ? 'them' : 'it'} for headings.`}
             </span>
           </div>
         );
@@ -205,23 +221,21 @@ export default function BrandColorPicker({
   );
 }
 
-// A live swatch + role label + usage note, one per role. `color` is undefined
-// for a role this company has never set (accent/text/light on an older
-// company) — the swatch then shows an empty outline instead of black.
-function RoleNote({
-  role, color, label, note, active, onFocusRole, hasColor,
+// One role in the strip: a live swatch and its short name. `color` is
+// undefined for a role this company has never set (accent/text/light on an
+// older company); the swatch then shows an empty outline instead of black.
+//
+// A button, not a focusable div: it does something, so it has to be reachable
+// by keyboard and tappable (there is no hover on a phone).
+function RoleChip({
+  role, color, label, active, onFocusRole,
 }: {
   role: BrandRoleKey;
   color?: string;
   label: string;
-  note: string;
   active: boolean;
   onFocusRole: (r: BrandRoleKey | null) => void;
-  hasColor: boolean;
 }) {
-  // A button, not a focusable div: this does something, so it has to be
-  // reachable by keyboard with a real focus ring, and tappable — there is no
-  // hover on a phone, and hover was the only way in.
   return (
     <button
       type="button"
@@ -231,36 +245,43 @@ function RoleNote({
       onBlur={() => onFocusRole(null)}
       onClick={() => onFocusRole(active ? null : role)}
       aria-pressed={active}
-      aria-label={hasColor ? `Show where ${label} is used` : `${label} is not set`}
-      className="brand-role-note"
-      style={{
-        flex: '1 1 200px', minWidth: 180, display: 'flex', gap: 9, alignItems: 'flex-start',
-        padding: '7px 9px', margin: -1, borderRadius: 8, textAlign: 'left',
-        font: 'inherit', cursor: hasColor ? 'pointer' : 'default',
-        background: active ? '#F1F2FA' : 'transparent',
-        border: `1px solid ${active ? '#D7DAEE' : 'transparent'}`,
-      }}
+      aria-label={color ? `Show where ${label} is used` : `${label} is not set`}
+      className={`brand-role-chip${active ? ' on' : ''}`}
+      style={{ cursor: color ? 'pointer' : 'default' }}
     >
       <span
+        className="brand-role-swatch"
         style={{
-          width: 16, height: 16, borderRadius: 5, flexShrink: 0, marginTop: 1,
           background: color || 'transparent',
-          border: color ? '1px solid rgba(0,0,0,.12)' : '1px dashed rgba(0,0,0,.22)',
+          border: color ? '1px solid rgba(0,0,0,.12)' : '1px dashed rgba(0,0,0,.25)',
         }}
         aria-hidden
       />
-      <span>
-        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#3A3F5C' }}>{label}</span>
-        <span style={{ display: 'block', fontSize: 11.5, color: MUTED, lineHeight: 1.45 }}>{note}</span>
-      </span>
+      {label}
     </button>
+  );
+}
+
+/** The one line under the strip: what the chosen role does, or how to choose one. */
+function RoleLine({ role }: { role: BrandRoleKey | null }) {
+  const chosen = BRAND_COLOR_ROLES.find((r) => r.key === role);
+  return (
+    <div className="brand-role-line" aria-live="polite">
+      {chosen ? (
+        <>
+          <strong>{chosen.label}</strong> · {chosen.note}
+        </>
+      ) : (
+        'Tap a colour to see where it’s used in your report.'
+      )}
+    </div>
   );
 }
 
 // Swatch + free-text hex, kept in sync. The text field holds raw keystrokes so
 // a half-typed hex isn't rewritten under the cursor; only a valid value is
 // committed upward.
-function HexField({ label, value, onChange, note }: { label: string; value: string; onChange: (v: string) => void; note?: string }) {
+function HexField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   return (
@@ -287,7 +308,6 @@ function HexField({ label, value, onChange, note }: { label: string; value: stri
           style={{ width: 100, minWidth: 0, flex: '1 1 auto', maxWidth: 110, padding: '8px 10px', borderRadius: 8, border: `1.5px solid ${BORDER}`, fontSize: 13, fontFamily: "'DM Mono', monospace", color: DARK, outline: 'none' }}
         />
       </div>
-      {note && <div style={{ fontSize: 11, color: MUTED, lineHeight: 1.4, marginTop: 6 }}>{note}</div>}
     </div>
   );
 }
@@ -348,12 +368,7 @@ function ReportPreview({
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#3A3F5C' }}>How these look on the page</span>
-        <span style={{ fontSize: 11.5, color: '#5A6080' }}>Point at a color above, or tap it, to see where it lands.</span>
-      </div>
-
-      <div style={{ display: 'flex', gap: 14, alignItems: 'stretch', flexWrap: 'wrap', padding: 16, borderRadius: 12, background: '#EDEFF5' }}>
+      <div style={{ marginTop: 12, display: 'flex', gap: 14, alignItems: 'stretch', flexWrap: 'wrap', padding: 16, borderRadius: 12, background: '#EDEFF5' }}>
         {/* ── Cover ─────────────────────────────────────────────── */}
         <div style={{ ...page, width: 152, height: 215, flexShrink: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ background: primary, flex: '0 0 58%', padding: '14px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', ...ink('primary') }}>
@@ -412,11 +427,6 @@ function ReportPreview({
           </div>
         </div>
       </div>
-
-      <p style={{ margin: '9px 0 0', fontSize: 11.5, lineHeight: 1.5, color: MUTED }}>
-        Body text always prints in your Text color. The other four tint headings,
-        table headers, highlights and rules.
-      </p>
     </div>
   );
 }

@@ -54,7 +54,7 @@ import type {
 } from "@/types/auth";
 import { clearActingCompany, getActingCompany } from "@/lib/acting-company";
 import { clearAllSparkLoginKeys } from "@/lib/sparkLogins";
-import type { DetectedBrandColors } from "@/types/brand";
+import type { BrandColors, DetectedBrandColors } from "@/types/brand";
 import type { OperatingCountriesResponse } from "@/types/lookups";
 import type {
   ActionList, AiCreditStatus, AiCreditsSummary, CreditPack, CreditPackDraft, CreditSettings, InvoicePage, ModelPriceList, MonthlyUsage, PackCheckout, SettingsChanges,
@@ -65,6 +65,7 @@ import type {
   AnnualReportExtraction,
   Company,
   CompanyBrandUpdate,
+  BrandVoice,
   CreateCompanyRequest,
   CreateCompanyResponse,
   DepartmentSuggestionsResponse,
@@ -990,14 +991,38 @@ export const auth = {
       body: payload,
     }),
 
-  // Brand step: read the uploaded brand language guideline (PDF/DOCX) to plain
-  // text. Stateless — the text rides along in the onboarding payload and is
-  // saved to companies.brand_identity at submit, not here.
+  // The three guideline uploads (PDF/DOCX). Each reads the file to text and
+  // asks AI for what that kind of document is used for. All stateless: nothing
+  // is saved until onboarding is submitted or the Brand Identity page is saved.
+
+  // Tone of voice guideline → the "How you write" voice (paragraph + hidden
+  // word lists). The text is saved to companies.brand_identity.
   extractBrandLanguage: (file: File) => {
     const form = new FormData();
     form.append("file", file);
-    return postForm<{ text: string; chars: number }>(
+    return postForm<{ text: string; chars: number; voice: BrandVoice }>(
       "/api/v1/auth/onboarding/extract-brand-language",
+      form,
+    );
+  },
+
+  // Brand guideline → the "Who you are" paragraph ('' when the AI found none).
+  extractBrandGuideline: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return postForm<{ text: string; chars: number; summary: string }>(
+      "/api/v1/auth/onboarding/extract-brand-guideline",
+      form,
+    );
+  },
+
+  // Design guideline → the colours written in it, suggested for the picker.
+  // colors is null when the file names no colour as a hex or RGB value.
+  extractDesignGuideline: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return postForm<{ text: string; chars: number; colors: BrandColors | null; candidates: string[] }>(
+      "/api/v1/auth/onboarding/extract-design-guideline",
       form,
     );
   },
@@ -6346,6 +6371,11 @@ export const lookups = {
 
   countries: <T = unknown>(region?: string) =>
     request<T>("/api/v1/lookups/countries", { query: { region } }),
+
+  // Upload size limits, read from the backend's env, so changing the env value
+  // updates the screens with no frontend change. Display only: the backend
+  // still enforces each limit itself.
+  uploadLimits: () => request<{ guideline_max_mb: number }>("/api/v1/lookups/upload-limits"),
 
   // Every ISO country for the operational footprint picker (not the GCC list above).
   operatingCountries: () =>

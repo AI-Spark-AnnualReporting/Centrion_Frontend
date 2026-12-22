@@ -42,14 +42,23 @@ export default function BrandUploadBox({
   return (
     <>
       {filled ? (
-        <div className="ob-logo-preview">
-          {filled}
-          <button type="button" className="ob-upload-btn" onClick={() => inputRef.current?.click()}>
+        // While a replacement is being read, the row says so and its buttons
+        // wait: before, the old file sat here unchanged for the whole read, and
+        // a ✕ pressed meanwhile was undone when the read came back.
+        <div className="ob-logo-preview" aria-busy={busy || undefined}>
+          {busy ? <BusyRow label={busyLabel} /> : filled}
+          <button
+            type="button"
+            className="ob-upload-btn"
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+          >
             Replace
           </button>
           <button
             type="button"
             className="ob-logo-remove"
+            disabled={busy}
             onClick={() => onPick(null)}
             aria-label={removeLabel}
             title={removeLabel}
@@ -100,6 +109,20 @@ export default function BrandUploadBox({
         }}
       />
       {(error || dropError) && <div className="fl-err">{error || dropError}</div>}
+    </>
+  );
+}
+
+/** The filled row's content while a new file is being read: a spinner and the message. */
+function BusyRow({ label }: { label?: string }) {
+  return (
+    <>
+      <div className="ob-logo-thumb" aria-hidden>
+        <span className="proc-ring" style={{ width: 18, height: 18, borderWidth: 2, display: 'inline-block' }} />
+      </div>
+      <div style={{ minWidth: 0, flex: 1 }} role="status">
+        <div className="ob-logo-name">{label || 'Working…'}</div>
+      </div>
     </>
   );
 }

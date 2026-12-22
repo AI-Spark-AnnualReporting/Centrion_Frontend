@@ -9,16 +9,24 @@
 //    backend validator and stores a value that reads as "set" forever after.
 // 3. Only changed fields may be sent. Sending the logo on every save means a
 //    ~1.4 MB request body for a two-character text edit.
-// 4. A re-uploaded document must land in the textarea UNSAVED, so the user can
-//    review it — the extract endpoint persists nothing itself.
+// 4. A re-uploaded document must land on the page UNSAVED, so the user can
+//    review it — the extract endpoints persist nothing themselves.
+// 5. The tone's word lists (banned/preferred words) are never shown, but they
+//    must survive every edit of the "How you write" paragraph: the Annual
+//    Report Validator searches reports for them.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 const getMyCompany = vi.fn();
 const getMyCompanyLogo = vi.fn();
 const updateMyCompany = vi.fn();
 const extractBrandLanguage = vi.fn();
+const extractBrandGuideline = vi.fn();
+const extractDesignGuideline = vi.fn();
+// The guideline size limit the backend reports. 1 MB here so an over-limit
+// test file stays small; the cards must show whatever number comes back.
+const uploadLimits = vi.fn(async () => ({ guideline_max_mb: 1 }));
 const detectLogoColors = vi.fn();
 const getCoverTemplatesGlobal = vi.fn(async () => ({ cover_templates: [] }));
 const getColorPalettesGlobal = vi.fn();
@@ -34,6 +42,7 @@ vi.mock("@/context/AuthContext", () => ({
 // Mock the real export names — see onboarding-brand-step.test.tsx for why that
 // matters. brand-identity-api-contract.test.tsx is the backstop.
 vi.mock("@/lib/api", () => ({
+  lookups: { uploadLimits: () => uploadLimits() },
   companies: {
     getMyCompany: () => getMyCompany(),
     getMyCompanyLogo: () => getMyCompanyLogo(),
@@ -41,6 +50,8 @@ vi.mock("@/lib/api", () => ({
   },
   auth: {
     extractBrandLanguage: (f: File) => extractBrandLanguage(f),
+    extractBrandGuideline: (f: File) => extractBrandGuideline(f),
+    extractDesignGuideline: (f: File) => extractDesignGuideline(f),
     detectLogoColors: (uri: string) => detectLogoColors(uri),
   },
   quarterlyReports: {
@@ -76,6 +87,11 @@ const LOGO_URI = "data:image/png;base64,iVBORw0KGgo=";
 
 const SAVED_COLORS = { primary: "#0A1F44", secondary: "#C9A227", palette_key: "navy_gold" };
 
+// The saved tone voice: a paragraph plus the hidden word lists.
+const SAVED_VOICE = { summary: "Write plainly.", banned_words: ["synergy"], preferred_words: [] };
+
+const pdf = (name: string) => new File([new Uint8Array(32)], name, { type: "application/pdf" });
+
 const pngFile = (name = "logo.png", size = 1024) =>
   new File([new Uint8Array(size)], name, { type: "image/png" });
 
@@ -84,7 +100,9 @@ async function setup(
   logo: string | null = LOGO_URI,
 ) {
   getMyCompany.mockResolvedValue({
-    brand_identity: "Voice: confident, plain-spoken.",
+    brand_identity_chars: 31,
+    brand_voice: SAVED_VOICE,
+    brand_voice_status: "done",
     brand_colors: SAVED_COLORS,
     ...company,
   });
@@ -93,15 +111,31 @@ async function setup(
   updateMyCompany.mockResolvedValue({});
 
   render(<BrandIdentityPage />);
-  // Wait past the loading spinner AND the palette fetch, so nothing asserts
-  // against a half-mounted page.
+  // Wait past the loading spinner, open the colour picker (it sits behind the
+  // brand colors row's Change button), then wait for the palette fetch, so
+  // nothing asserts against a half-mounted page.
+  fireEvent.click(await screen.findByRole("button", { name: /^change$/i }));
   await screen.findByRole("button", { name: /navy & gold/i });
 }
 
-const textarea = () =>
-  screen.getByPlaceholderText(/write your brand language here/i) as HTMLTextAreaElement;
+// The tone card's "How you write" paragraph.
+const textarea = () => screen.getByLabelText(/how you write/i) as HTMLTextAreaElement;
 const saveButton = () => screen.getByRole("button", { name: /save changes/i });
-const fileInputs = () => document.querySelectorAll('input[type="file"]');
+// In page order: logo, design guidelines, brand guidelines, tone guidelines.
+// By type, not page order: the logo takes images, the guidelines PDF/DOCX
+// (design, brand, tone, in tab order).
+const logoInput = () =>
+  document.querySelector('input[type="file"][accept=".png,.jpg,.jpeg,image/png,image/jpeg"]') as HTMLInputElement;
+// New colours replace the saved ones only after the user agrees in a popup.
+async function agree(): Promise<void> {
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: /use these colours/i }));
+}
+async function keepMine(): Promise<void> {
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: /keep my colours/i }));
+}
+const docInputs = () => document.querySelectorAll('input[type="file"][accept=".pdf,.docx"]');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -115,11 +149,14 @@ beforeEach(() => {
 });
 
 describe("Brand Identity page — what it shows", () => {
-  it("renders the stored logo, guideline text and colors", async () => {
+  it("renders the stored logo, tone paragraph and colors", async () => {
     await setup();
 
     expect((screen.getByAltText(/company logo/i) as HTMLImageElement).src).toBe(LOGO_URI);
-    expect(textarea().value).toBe("Voice: confident, plain-spoken.");
+    // The paragraph, not the raw file text: there is no raw-text box any more.
+    expect(textarea().value).toBe("Write plainly.");
+    expect(screen.queryByText("Voice: confident, plain-spoken.")).not.toBeInTheDocument();
+    expect(screen.getByText("Saved document")).toBeInTheDocument();
     // The saved palette is the selected pill, not a default.
     expect(screen.getByRole("button", { name: /navy & gold/i })).toHaveAttribute(
       "aria-pressed",
@@ -128,9 +165,13 @@ describe("Brand Identity page — what it shows", () => {
   });
 
   it("renders an empty state without crashing when nothing is set", async () => {
-    await setup({ brand_identity: null, brand_colors: null }, null);
+    await setup({ brand_identity_chars: 0, brand_voice: null, brand_colors: null }, null);
 
-    expect(textarea().value).toBe("");
+    // No document, so nothing was read and there is no box to edit.
+    expect(screen.queryByLabelText(/how you write/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/drag your design guidelines here/i)).toBeInTheDocument();
+    expect(screen.getByText(/drag your brand guidelines here/i)).toBeInTheDocument();
+    expect(screen.getByText(/drag your glossary & tone guidelines here/i)).toBeInTheDocument();
     expect(screen.queryByAltText(/company logo/i)).not.toBeInTheDocument();
     // The empty state is the drop target, and Save has nothing to do.
     expect(screen.getAllByText(/drag your logo here/i).length).toBeGreaterThan(0);
@@ -148,12 +189,35 @@ describe("Brand Identity page — what it shows", () => {
     expect(screen.getByText(/^brand colors$/i)).toBeTruthy();
   });
 
-  it("shows the guideline character count against the cap", async () => {
+  it("shows the paragraph's character count only near the cap", async () => {
     await setup();
-    // Queried by class because `{n} / {max}` renders as separate text nodes.
+    // A short paragraph: the counter would only be noise.
+    expect(document.querySelector(".ob-char-count")).toBeNull();
+    // Over 90% of the cap: it shows. Queried by class because `{n} / {max}`
+    // renders as separate text nodes.
+    fireEvent.change(textarea(), { target: { value: "x".repeat(1900) } });
     const count = document.querySelector(".ob-char-count");
-    expect(count?.textContent).toBe("31 / 24,000");
+    expect(count?.textContent).toBe("1,900 / 2,000");
     expect(count?.className).not.toContain("over");
+  });
+
+  it("shows a saved file by its length, never asking for its text", async () => {
+    await setup();
+    expect(screen.getByText(/31 characters · upload a new file to replace it/i)).toBeInTheDocument();
+  });
+
+  it("shows the brand guideline's Who you are paragraph", async () => {
+    await setup({ brand_guideline_chars: 11, brand_summary: "We put customers first." });
+    expect(screen.getByLabelText(/who you are/i)).toHaveValue("We put customers first.");
+  });
+
+  it("shows a voice saved in the old separate-fields shape as one paragraph", async () => {
+    await setup({
+      brand_voice: { register: "formal", person: "first person plural", banned_words: ["synergy"] },
+    });
+    expect(textarea().value).toBe("Register: formal. Write in the first person plural.");
+    // The word list stays hidden.
+    expect(textarea().value).not.toContain("synergy");
   });
 });
 
@@ -162,18 +226,41 @@ describe("Brand Identity page — the save payload", () => {
     await setup();
     expect(saveButton()).toBeDisabled();
 
-    fireEvent.change(textarea(), { target: { value: "Voice: warm." } });
+    fireEvent.change(textarea(), { target: { value: "Write warmly." } });
     expect(saveButton()).toBeEnabled();
   });
 
-  it("sends ONLY the changed field", async () => {
+  it("sends ONLY the changed field, keeping the hidden word lists", async () => {
     await setup();
-    fireEvent.change(textarea(), { target: { value: "Voice: warm." } });
+    fireEvent.change(textarea(), { target: { value: "Write warmly." } });
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(updateMyCompany).toHaveBeenCalled());
-    // No logo, no colors — a text edit must not ship 1.4 MB of base64.
-    expect(updateMyCompany).toHaveBeenCalledWith({ brand_identity: "Voice: warm." });
+    // No logo, no colors, not even the unchanged tone file — a text edit must
+    // not ship 1.4 MB of base64. The word lists ride along with the paragraph.
+    expect(updateMyCompany).toHaveBeenCalledWith({
+      brand_voice: { summary: "Write warmly.", banned_words: ["synergy"], preferred_words: [] },
+    });
+  });
+
+  it("editing an old-shape voice keeps its word lists", async () => {
+    await setup({ brand_voice: { register: "formal", banned_words: ["synergy"], preferred_words: ["the Bank"] } });
+    fireEvent.change(textarea(), { target: { value: "Write formally." } });
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(updateMyCompany).toHaveBeenCalled());
+    expect(updateMyCompany).toHaveBeenCalledWith({
+      brand_voice: { summary: "Write formally.", banned_words: ["synergy"], preferred_words: ["the Bank"] },
+    });
+  });
+
+  it("sends the edited Who you are paragraph, and null when it is cleared", async () => {
+    await setup({ brand_guideline_chars: 11, brand_summary: "We put customers first." });
+    fireEvent.change(screen.getByLabelText(/who you are/i), { target: { value: "   " } });
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(updateMyCompany).toHaveBeenCalled());
+    expect(updateMyCompany).toHaveBeenCalledWith({ brand_summary: null });
   });
 
   it("sends the COMPLETE brand_colors object, never a partial", async () => {
@@ -210,13 +297,15 @@ describe("Brand Identity page — the save payload", () => {
   it("a 2-colour company saves unchanged — no empty new keys sneak in", async () => {
     await setup();
     fireEvent.click(screen.getByRole("button", { name: /^custom$/i }));
-    fireEvent.change(textarea(), { target: { value: "Voice: warm." } });
+    fireEvent.change(textarea(), { target: { value: "Write warmly." } });
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(updateMyCompany).toHaveBeenCalled());
     // Merely LOOKING at the five fields must not dirty the colours, and must
     // not write accent/text/light as empty strings into the jsonb.
-    expect(updateMyCompany).toHaveBeenCalledWith({ brand_identity: "Voice: warm." });
+    expect(updateMyCompany).toHaveBeenCalledWith({
+      brand_voice: { summary: "Write warmly.", banned_words: ["synergy"], preferred_words: [] },
+    });
   });
 
   it("sends all five roles as ONE complete object", async () => {
@@ -252,7 +341,8 @@ describe("Brand Identity page — the save payload", () => {
     await setup({
       brand_colors: { ...SAVED_COLORS, accent: "#8b5cf6", light: "#ede9f5" },
     });
-    fireEvent.change(fileInputs()[0], { target: { files: [pngFile("new-mark.png")] } });
+    fireEvent.change(logoInput(), { target: { files: [pngFile("new-mark.png")] } });
+    await agree();
     await screen.findByRole("button", { name: /undo/i });
 
     fireEvent.click(saveButton());
@@ -284,13 +374,15 @@ describe("Brand Identity page — the save payload", () => {
     expect(updateMyCompany.mock.calls[0][0]).not.toHaveProperty("report_design");
   });
 
-  it("sends null — not an empty string — when the guideline is cleared", async () => {
+  it("sends null — not an empty string — when the tone document is removed", async () => {
     await setup();
-    fireEvent.change(textarea(), { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("tab", { name: /glossary & tone/i }));
+    fireEvent.click(screen.getByRole("button", { name: /remove glossary & tone guidelines/i }));
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(updateMyCompany).toHaveBeenCalled());
-    expect(updateMyCompany).toHaveBeenCalledWith({ brand_identity: null });
+    // The file and its voice go together, so no stale voice outlives its file.
+    expect(updateMyCompany).toHaveBeenCalledWith({ brand_identity: null, brand_voice: null });
   });
 
   it("sends null when the logo is removed", async () => {
@@ -304,7 +396,7 @@ describe("Brand Identity page — the save payload", () => {
 
   it("re-baselines after a save, so Save goes back to disabled", async () => {
     await setup();
-    fireEvent.change(textarea(), { target: { value: "Voice: warm." } });
+    fireEvent.change(textarea(), { target: { value: "Write warmly." } });
     fireEvent.click(saveButton());
 
     await screen.findByText(/updated successfully/i);
@@ -315,45 +407,117 @@ describe("Brand Identity page — the save payload", () => {
     await setup();
     updateMyCompany.mockRejectedValue(new Error("Nope."));
 
-    fireEvent.change(textarea(), { target: { value: "Voice: warm." } });
+    fireEvent.change(textarea(), { target: { value: "Write warmly." } });
     fireEvent.click(saveButton());
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Nope.");
-    expect(textarea().value).toBe("Voice: warm.");
+    expect(textarea().value).toBe("Write warmly.");
     expect(saveButton()).toBeEnabled();   // still dirty — the user can retry
   });
 });
 
 describe("Brand Identity page — uploads", () => {
-  it("puts a re-uploaded document's text in the textarea WITHOUT saving it", async () => {
+  it("puts a re-uploaded tone document's paragraph on the page WITHOUT saving it", async () => {
     await setup();
-    extractBrandLanguage.mockResolvedValue({ text: "Tone: direct.", chars: 13 });
-
-    fireEvent.change(fileInputs()[1], {
-      target: { files: [new File([new Uint8Array(32)], "voice.pdf", { type: "application/pdf" })] },
+    extractBrandLanguage.mockResolvedValue({
+      text: "Tone: direct.", chars: 13,
+      voice: { summary: "Write directly.", banned_words: ["leverage"], preferred_words: [] },
     });
 
-    await waitFor(() => expect(textarea().value).toBe("Tone: direct."));
+    fireEvent.change(docInputs()[2], { target: { files: [pdf("voice.pdf")] } });
+
+    await waitFor(() => expect(textarea().value).toBe("Write directly."));
     // Reviewable, not committed — walking away must cost nothing.
     expect(updateMyCompany).not.toHaveBeenCalled();
-    expect(saveButton()).toBeEnabled();
+
+    // Saved: the new file goes with the new voice, so the server does not read
+    // the file again and overwrite what the user checked.
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(updateMyCompany).toHaveBeenCalled());
+    expect(updateMyCompany).toHaveBeenCalledWith({
+      brand_identity: "Tone: direct.",
+      brand_voice: { summary: "Write directly.", banned_words: ["leverage"], preferred_words: [] },
+    });
+  });
+
+  it("saves a brand guideline with its Who you are paragraph", async () => {
+    await setup();
+    extractBrandGuideline.mockResolvedValue({ text: "Brand book.", chars: 11, summary: "We build trust." });
+
+    fireEvent.change(docInputs()[1], { target: { files: [pdf("brand.pdf")] } });
+    await waitFor(() => expect(screen.getByLabelText(/who you are/i)).toHaveValue("We build trust."));
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(updateMyCompany).toHaveBeenCalled());
+    expect(updateMyCompany).toHaveBeenCalledWith({
+      brand_guideline: "Brand book.", brand_summary: "We build trust.",
+    });
+  });
+
+  it("design colours replace the saved colours once the user agrees", async () => {
+    await setup();
+    extractDesignGuideline.mockResolvedValue({
+      text: "Navy #1F3A68", chars: 12,
+      colors: { primary: "#1F3A68", secondary: "#C8A24A", palette_key: "custom" },
+      candidates: ["#1F3A68", "#C8A24A"],
+    });
+
+    fireEvent.change(docInputs()[0], { target: { files: [pdf("design.pdf")] } });
+    // The saved colours exist, so the page asks first.
+    expect(within(await screen.findByRole("dialog")).getByText(/use the colours from your design guidelines\?/i))
+      .toBeInTheDocument();
+    await agree();
+    await screen.findByText(/brand colors set from your design guidelines/i);
+    // Only the file's colours show: the presets are hidden.
+    expect(screen.getByText(/from your design guidelines · headings/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /violet & cyan/i })).not.toBeInTheDocument();
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(updateMyCompany).toHaveBeenCalled());
+    expect(updateMyCompany).toHaveBeenCalledWith({
+      design_guideline: "Navy #1F3A68",
+      brand_colors: { primary: "#1f3a68", secondary: "#c8a24a", palette_key: "custom" },
+    });
+  });
+
+  it("keeps the saved colours when the user says 'Keep my colours'", async () => {
+    await setup();
+    extractDesignGuideline.mockResolvedValue({
+      text: "Navy #1F3A68", chars: 12,
+      colors: { primary: "#1F3A68", secondary: "#C8A24A", palette_key: "custom" },
+      candidates: ["#1F3A68", "#C8A24A"],
+    });
+
+    fireEvent.change(docInputs()[0], { target: { files: [pdf("design.pdf")] } });
+    await keepMine();
+    expect(screen.getByText(/the colours in your design guidelines aren.t in use/i)).toBeInTheDocument();
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(updateMyCompany).toHaveBeenCalled());
+    expect(updateMyCompany).toHaveBeenCalledWith({ design_guideline: "Navy #1F3A68" });
+  });
+
+  it("shows the guideline size limit the backend reports", async () => {
+    // No saved documents, so all three cards show their drop box and hint.
+    await setup({ brand_identity_chars: 0, brand_voice: null });
+    expect(await screen.findAllByText("PDF or DOCX · up to 1 MB")).toHaveLength(3);
   });
 
   it("rejects a non-PDF/DOCX guideline without calling the extractor", async () => {
     await setup();
 
-    fireEvent.change(fileInputs()[1], { target: { files: [pngFile("brand.png")] } });
+    fireEvent.change(docInputs()[2], { target: { files: [pngFile("brand.png")] } });
 
     expect(screen.getByText(/isn.t supported. Use a PDF or DOCX/i)).toBeInTheDocument();
     expect(extractBrandLanguage).not.toHaveBeenCalled();
-    expect(textarea().value).toBe("Voice: confident, plain-spoken.");
+    expect(textarea().value).toBe("Write plainly.");
   });
 
   it("leaves the existing logo alone when a rejected file is picked", async () => {
     await setup();
 
     // 2 MB — over the 1 MB cap the backend enforces on the decoded bytes.
-    fireEvent.change(fileInputs()[0], {
+    fireEvent.change(logoInput(), {
       target: { files: [pngFile("big.png", 2 * 1024 * 1024)] },
     });
 
@@ -362,10 +526,10 @@ describe("Brand Identity page — uploads", () => {
     expect(saveButton()).toBeDisabled();   // nothing changed, so nothing to save
   });
 
-  it("blocks Save while the guideline is over the character cap", async () => {
+  it("blocks Save while the paragraph is over the character cap", async () => {
     await setup();
 
-    fireEvent.change(textarea(), { target: { value: "x".repeat(24001) } });
+    fireEvent.change(textarea(), { target: { value: "x".repeat(2001) } });
 
     expect(saveButton()).toBeDisabled();
     expect(screen.getByText(/1 characters over the limit/i)).toBeInTheDocument();
@@ -377,20 +541,22 @@ describe("Brand Identity page — uploads", () => {
 // detection has something real to clobber. Nothing persists without Save.
 describe("Brand Identity page — colors detected from the logo", () => {
   const replaceLogo = () =>
-    fireEvent.change(fileInputs()[0], { target: { files: [pngFile("new-mark.png")] } });
+    fireEvent.change(logoInput(), { target: { files: [pngFile("new-mark.png")] } });
 
   it("applies the detected colors and offers undo", async () => {
     await setup();
     replaceLogo();
 
+    await agree();
     expect(await screen.findByRole("button", { name: /undo/i })).toBeInTheDocument();
-    expect(document.querySelector(".ob-char-count")).toBeTruthy();   // page intact
+    expect(textarea()).toBeInTheDocument();   // page intact
     expect(detectLogoColors.mock.calls[0][0]).toMatch(/^data:image\/png;base64,/);
   });
 
   it("makes the page dirty so the detected colors can be saved", async () => {
     await setup();
     replaceLogo();
+    await agree();
     await screen.findByRole("button", { name: /undo/i });
 
     fireEvent.click(saveButton());
@@ -405,6 +571,7 @@ describe("Brand Identity page — colors detected from the logo", () => {
   it("undo restores the saved colors, leaving only the logo changed", async () => {
     await setup();
     replaceLogo();
+    await agree();
     fireEvent.click(await screen.findByRole("button", { name: /undo/i }));
 
     fireEvent.click(saveButton());
@@ -448,7 +615,7 @@ describe("Brand Identity page — colors detected from the logo", () => {
 
   it("is not attempted for a logo that failed validation", async () => {
     await setup();
-    fireEvent.change(fileInputs()[0], {
+    fireEvent.change(logoInput(), {
       target: { files: [pngFile("big.png", 2 * 1024 * 1024)] },
     });
     expect(detectLogoColors).not.toHaveBeenCalled();
@@ -457,9 +624,11 @@ describe("Brand Identity page — colors detected from the logo", () => {
   it("stops crediting the logo once the user picks a color by hand", async () => {
     await setup();
     replaceLogo();
+    await agree();
     await screen.findByRole("button", { name: /undo/i });
 
-    fireEvent.click(screen.getByRole("button", { name: /violet & cyan/i }));
+    // The logo's colours hide the presets, so the hand pick is a typed hex.
+    fireEvent.change(screen.getByLabelText("Primary hex value"), { target: { value: "#112233" } });
     expect(screen.queryByRole("button", { name: /undo/i })).not.toBeInTheDocument();
   });
 });

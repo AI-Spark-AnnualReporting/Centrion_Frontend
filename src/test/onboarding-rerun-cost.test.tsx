@@ -173,10 +173,12 @@ describe("Brand: replacing the logo", () => {
       <BrandStep
         logo={props.logo}
         onLogoChange={onLogoChange}
-        guideline={null}
+        guidelines={{ design: null, brand: null, tone: null }}
         onGuidelineChange={vi.fn()}
         brandColors={{ primary: "#3C0866", secondary: "#5BC9E2", palette_key: "violet_cyan" }}
         onBrandColorsChange={vi.fn()}
+        colorSource={null}
+        onColorSourceChange={vi.fn()}
         onBack={vi.fn()}
         onContinue={vi.fn()}
         askBeforeReplacingLogo={props.ask}
@@ -186,9 +188,11 @@ describe("Brand: replacing the logo", () => {
     return onLogoChange;
   }
 
-  /** The logo box is the first file input on the step. */
+  /** The logo box: the step's only image input (it sits in the Design tab). */
   function pickLogo(file: File): void {
-    const input = document.querySelectorAll<HTMLInputElement>('input[type="file"]')[0];
+    const input = document.querySelector<HTMLInputElement>(
+      'input[type="file"][accept=".png,.jpg,.jpeg,image/png,image/jpeg"]',
+    ) as HTMLInputElement;
     fireEvent.change(input, { target: { files: [file] } });
   }
 

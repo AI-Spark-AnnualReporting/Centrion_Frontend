@@ -1,5 +1,5 @@
 import type { BrandColors } from "@/types/brand";
-import type { CompanyRecord, FootprintCountry } from "@/types/company";
+import type { BrandVoice, CompanyRecord, FootprintCountry } from "@/types/company";
 
 // Per-user feature-permission system. Computed once at login (role defaults +
 // any admin-granted extras) and baked into both the login response and the JWT
@@ -125,6 +125,13 @@ export interface OnboardingPayload {
   brand_identity?: string | null;
   brand_colors?: BrandColors | null;
   logo_base64?: string | null;
+  // The brand and design guidelines (file text), the edited "Who you are"
+  // paragraph, and the edited tone voice. Sending brand_voice saves it as
+  // checked, so the backend does not read the tone file again.
+  brand_guideline?: string | null;
+  brand_summary?: string | null;
+  design_guideline?: string | null;
+  brand_voice?: BrandVoice | null;
 }
 
 // GET /api/v1/auth/onboarding/department-options — the default departments the

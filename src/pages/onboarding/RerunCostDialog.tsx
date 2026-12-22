@@ -12,6 +12,8 @@ import {
 // profile document on step 1, the logo on the Brand step). Each run is a paid
 // AI call, and a Spark user setting up a client tends to retry with different
 // files, so the cost is said out loud and agreed to first.
+// Also used before new colours replace the brand colours
+// (components/brand/ColorConsent.tsx), which is why the text is passed in.
 //
 // Built from the dialog parts rather than DialogContent on purpose: the
 // onboarding screen (.auth) is a fixed layer at z-index 100, and DialogContent
@@ -22,6 +24,7 @@ export default function RerunCostDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = 'Cancel',
   onConfirm,
   onCancel,
 }: {
@@ -29,6 +32,7 @@ export default function RerunCostDialog({
   title: string;
   description: string;
   confirmLabel: string;
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -60,7 +64,7 @@ export default function RerunCostDialog({
           </div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-          <button type="button" className="btn bs" onClick={onCancel}>Cancel</button>
+          <button type="button" className="btn bs" onClick={onCancel}>{cancelLabel}</button>
           <button type="button" className="btn bp" onClick={onConfirm}>{confirmLabel}</button>
         </div>
         </DialogPrimitive.Content>

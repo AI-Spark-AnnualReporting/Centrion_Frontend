@@ -561,6 +561,23 @@ body {
    every step the same size; tall steps (Review) scroll inside the right panel. */
 .auth-card-wide { width: 1180px; max-width: 95vw; height: min(720px, 90vh); }
 .auth-card-wide .auth-r { padding: 36px 56px; justify-content: flex-start; overflow-y: auto; }
+/* Onboarding steps bar (pages/onboarding/WizardStepper.tsx). Sticky inside the
+   scrolling right panel, so the steps stay in view on a long step. The negative
+   top margin and matching padding let it cover the panel's top padding, so
+   content never shows above it while scrolling. */
+.ob-stepper {
+  position: sticky; top: -36px; z-index: 5;
+  margin: -36px -8px 26px; padding: 36px 8px 12px;
+  background: #fff;
+}
+.ob-step, .ob-step-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 7px; width: 26px;
+}
+.ob-step-btn {
+  padding: 0; border: 0; background: none; font: inherit; cursor: pointer;
+}
+.ob-step-btn:hover span { color: #4040C8 !important; }
+.ob-step-btn:focus-visible { outline: 2px solid #4040C8; outline-offset: 4px; border-radius: 6px; }
 .ob-loader-screen {
   position: fixed; inset: 0; z-index: 100;
   display: flex; align-items: center; justify-content: center; padding: 20px;
@@ -636,6 +653,50 @@ body {
   font-size: 11.5px; color: #6B7280; line-height: 1.5;
   margin: 0 0 10px; max-width: 62ch;
 }
+/* Brand step + Brand Identity page: the compact brand colors row and the
+   one "Guidelines" box with a tab per guideline (components/brand/). */
+.gl-group {
+  margin-top: 24px; margin-bottom: 8px; font-size: 11px; font-weight: 800; color: #5A6080;
+  text-transform: uppercase; letter-spacing: .06em;
+}
+.gl-group:first-of-type { margin-top: 14px; }
+.gl-group-note { font-weight: 600; text-transform: none; letter-spacing: 0; color: #9BA3C4; }
+/* flex-shrink: 0 — the onboarding card is a fixed-height flex column; with
+   overflow: hidden this box could be squeezed and clip its bottom. */
+.gl-tabs-box { border: 1px solid #E8EAF3; border-radius: 12px; overflow: hidden; background: #fff; flex-shrink: 0; }
+.gl-tablist { display: flex; background: #F7F8FC; border-bottom: 1px solid #E8EAF3; }
+.gl-tab {
+  flex: 1; padding: 11px 12px; border: 0; background: transparent; cursor: pointer;
+  font-family: inherit; font-size: 12.5px; font-weight: 700; color: #6B7280;
+}
+.gl-tab:hover { color: #1A1D2E; }
+.gl-tab[aria-selected="true"] { background: #fff; color: #4040C8; box-shadow: inset 0 -2px 0 #4040C8; }
+.gl-tab-done { margin-left: 4px; color: #16A34A; }
+.gl-tabpanel { padding: 16px 18px 18px; }
+.gl-purpose-line { margin: 0 0 12px; font-size: 12.5px; line-height: 1.5; color: #5A6080; }
+.gl-purpose-line strong { color: #1A1D2E; }
+.gl-label-hint {
+  margin-left: 6px; font-weight: 600; text-transform: none; letter-spacing: 0; color: #9BA3C4;
+}
+.gl-read-hint { font-size: 11.5px; color: #6B7280; line-height: 1.5; }
+.gl-colors { margin-top: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.gl-swatch-row { display: flex; gap: 8px; align-items: center; }
+.gl-swatch { width: 26px; height: 26px; flex-shrink: 0; border-radius: 7px; border: 1px solid rgba(0,0,0,.12); }
+.gl-actions { margin-top: 12px; display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.gl-done { font-size: 11.5px; font-weight: 600; color: #16A34A; }
+.gl-row {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px;
+  border: 1px solid #E8EAF3; border-radius: 12px; background: #fff;
+}
+.gl-row-title { font-size: 13.5px; font-weight: 700; color: #1A1D2E; }
+.gl-row-sub { font-size: 11.5px; color: #6B7280; margin-top: 2px; }
+.gl-chips { display: inline-flex; gap: 4px; }
+.gl-chip { width: 20px; height: 20px; border-radius: 6px; border: 1px solid rgba(0,0,0,.12); }
+@media (max-width: 640px) {
+  .gl-colors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gl-tab { font-size: 11.5px; padding: 10px 6px; }
+}
+
 .ob-char-count { margin-left: auto; font-size: 11px; font-weight: 600; color: #9BA3C4; }
 .ob-char-count.over { color: #E5484D; }
 .ob-char-count.long { color: #B45309; }
@@ -880,18 +941,37 @@ body {
   color: #6B7280; font-size: 12px; cursor: pointer; font-family: inherit;
 }
 .ob-logo-remove:hover { border-color: #F4B5B7; background: #FEF2F2; color: #DC2626; }
+/* Replace and ✕ wait while a new file is being read (BrandUploadBox). */
+.ob-upload-btn:disabled, .ob-logo-remove:disabled { opacity: .45; cursor: default; pointer-events: none; }
 .brand-pill:hover { border-color: #C7CBF0; }
 
-/* The colour-role legend. Buttons, so they need a focus ring that a keyboard
-   user can actually see — these five are the only way in to "show me where
-   this colour lands" without a mouse. */
-.brand-role-note:hover { background: #F1F2FA; }
-.brand-role-note:focus-visible {
-  outline: 2px solid #4040C8;
-  outline-offset: 1px;
+/* The brand colour picker (components/brand/BrandColorPicker.tsx): section
+   labels, the row of five colour roles, and the one line that says what the
+   chosen role does. The roles are buttons, so they need a focus ring a
+   keyboard user can see: they are the only way in to "show me where this
+   colour lands" without a mouse. */
+.brand-section-label { margin: 16px 0 8px; font-size: 11px; font-weight: 800; color: #3A3F5C; }
+.brand-role-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.brand-role-chip {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px;
+  border: 1px solid #E8EAF3; border-radius: 10px; background: #fff;
+  font: inherit; font-size: 12px; font-weight: 700; color: #3A3F5C; text-align: left;
+  transition: border-color .15s, background .15s;
+}
+.brand-role-chip:hover { background: #F7F8FC; }
+.brand-role-chip.on { border-color: #4040C8; background: #F4F5FF; box-shadow: 0 0 0 3px rgba(64,64,200,.08); }
+.brand-role-chip:focus-visible { outline: 2px solid #4040C8; outline-offset: 1px; }
+.brand-role-swatch { width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0; }
+.brand-role-line {
+  margin-top: 10px; padding: 9px 12px; border-radius: 9px; background: #F7F8FC;
+  font-size: 12px; line-height: 1.45; color: #5A6080;
+}
+.brand-role-line strong { color: #1A1D2E; }
+@media (max-width: 640px) {
+  .brand-role-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .brand-role-note, .brand-role-note * { transition: none !important; }
+  .brand-role-chip { transition: none !important; }
 }
 /* Compact variant of .ob-drop — same height as .ob-logo-preview so the field
    doesn't change size when a file is picked. The full-size .ob-drop is left

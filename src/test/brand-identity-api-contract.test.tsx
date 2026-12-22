@@ -27,6 +27,8 @@ describe("Brand Identity page against the real api module", () => {
     expect(typeof companies.getMyCompanyLogo).toBe("function");
     expect(typeof companies.updateMyCompany).toBe("function");
     expect(typeof auth.extractBrandLanguage).toBe("function");
+    expect(typeof auth.extractBrandGuideline).toBe("function");
+    expect(typeof auth.extractDesignGuideline).toBe("function");
     expect(typeof auth.detectLogoColors).toBe("function");
     expect(typeof quarterlyReports.getColorPalettesGlobal).toBe("function");
   });
@@ -49,9 +51,9 @@ describe("Brand Identity page against the real api module", () => {
     global.fetch = realFetch;
   });
 
-  it("reaches the real extract call when a document is picked", async () => {
-    // Mounting doesn't touch auth.extractBrandLanguage — only picking a file
-    // does — so a wrong module reference here would survive every other test.
+  it("reaches the real extract calls when documents are picked", async () => {
+    // Mounting doesn't touch the extract calls — only picking a file does — so
+    // a wrong module reference here would survive every other test.
     const realFetch = global.fetch;
     // The page needs a successful load before the upload control renders, so
     // resolve the two GETs and fail only the extract POST.
@@ -77,14 +79,17 @@ describe("Brand Identity page against the real api module", () => {
     }) as typeof fetch;
 
     render(<BrandIdentityPage />);
-    await screen.findByPlaceholderText(/write your brand language here/i);
+    await screen.findByText(/drag your glossary & tone guidelines here/i);
 
-    const inputs = document.querySelectorAll('input[type="file"]');
-    const doc = new File([new Uint8Array(32)], "voice.pdf", { type: "application/pdf" });
-    fireEvent.change(inputs[1], { target: { files: [doc] } });
+    // The design, brand and tone cards: the PDF/DOCX inputs (the logo takes images).
+    const inputs = document.querySelectorAll('input[type="file"][accept=".pdf,.docx"]');
+    for (const i of [0, 1, 2]) {
+      const doc = new File([new Uint8Array(32)], `doc${i}.pdf`, { type: "application/pdf" });
+      fireEvent.change(inputs[i], { target: { files: [doc] } });
+    }
 
     await waitFor(() =>
-      expect(screen.getByText(/couldn.t read that document/i)).toBeInTheDocument(),
+      expect(screen.getAllByText(/couldn.t read that document/i)).toHaveLength(3),
     );
 
     global.fetch = realFetch;

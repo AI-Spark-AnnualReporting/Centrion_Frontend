@@ -24,7 +24,9 @@ describe("Brand step against the real api module", () => {
     expect(typeof quarterlyReports.getColorPalettesGlobal).toBe("function");
   });
 
-  it("exposes the guideline-extraction endpoint the step calls", () => {
+  it("exposes the three guideline-extraction endpoints the step calls", () => {
+    expect(typeof auth.extractDesignGuideline).toBe("function");
+    expect(typeof auth.extractBrandGuideline).toBe("function");
     expect(typeof auth.extractBrandLanguage).toBe("function");
   });
 
@@ -40,10 +42,12 @@ describe("Brand step against the real api module", () => {
       <BrandStep
         logo={null}
         onLogoChange={noop}
-        guideline={null}
+        guidelines={{ design: null, brand: null, tone: null }}
         onGuidelineChange={noop}
         brandColors={{ primary: "#3C0866", secondary: "#5BC9E2", palette_key: "violet_cyan" }}
         onBrandColorsChange={noop}
+        colorSource={null}
+        onColorSourceChange={noop}
         onBack={noop}
         onContinue={noop}
       />,
@@ -51,10 +55,11 @@ describe("Brand step against the real api module", () => {
     // Renders, and the built-in palettes show even though the fetch can't
     // succeed in jsdom — the step must never depend on that call landing.
     expect(await screen.findByText("Your Brand")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^change$/i }));
     expect(await screen.findByRole("button", { name: /navy & gold/i })).toBeInTheDocument();
   });
 
-  it("reaches the real extract call when a document is picked", async () => {
+  it("reaches the real extract calls when documents are picked", async () => {
     // Mounting doesn't touch auth.extractBrandLanguage — only picking a file
     // does — so a wrong module reference here would survive every other test.
     //
@@ -68,25 +73,34 @@ describe("Brand step against the real api module", () => {
       <BrandStep
         logo={null}
         onLogoChange={noop}
-        guideline={null}
+        guidelines={{ design: null, brand: null, tone: null }}
         onGuidelineChange={noop}
         brandColors={{ primary: "#3C0866", secondary: "#5BC9E2", palette_key: "violet_cyan" }}
         onBrandColorsChange={noop}
+        colorSource={null}
+        onColorSourceChange={noop}
         onBack={noop}
         onContinue={noop}
       />,
     );
-    const inputs = document.querySelectorAll('input[type="file"]');
-    const doc = new File([new Uint8Array(32)], "voice.pdf", { type: "application/pdf" });
-    fireEvent.change(inputs[1], { target: { files: [doc] } });
+    // The design, brand and tone cards: the PDF/DOCX inputs (the logo takes images).
+    const inputs = document.querySelectorAll('input[type="file"][accept=".pdf,.docx"]');
+    for (const i of [0, 1, 2]) {
+      const doc = new File([new Uint8Array(32)], `doc${i}.pdf`, { type: "application/pdf" });
+      fireEvent.change(inputs[i], { target: { files: [doc] } });
+    }
 
-    // There's no server in jsdom, so the request fails — but reaching the
-    // friendly error proves the call was made and rejected, rather than
-    // throwing "is not a function" before a request ever went out.
+    // There's no server in jsdom, so each request fails — but reaching the
+    // friendly error on all three cards proves each call was made and
+    // rejected, rather than throwing "is not a function" before it went out.
     await waitFor(() =>
-      expect(screen.getByText(/couldn.t read that document/i)).toBeInTheDocument(),
+      expect(screen.getAllByText(/couldn.t read that document/i)).toHaveLength(3),
     );
-    expect(global.fetch).toHaveBeenCalled();   // a request really was attempted
+    // One request to each card's own endpoint (the palette fetch is the other call).
+    const urls = vi.mocked(global.fetch).mock.calls.map((c) => String(c[0]));
+    expect(urls.filter((u) => u.includes("/extract-design-guideline"))).toHaveLength(1);
+    expect(urls.filter((u) => u.includes("/extract-brand-guideline"))).toHaveLength(1);
+    expect(urls.filter((u) => u.includes("/extract-brand-language"))).toHaveLength(1);
     global.fetch = realFetch;
   });
 });

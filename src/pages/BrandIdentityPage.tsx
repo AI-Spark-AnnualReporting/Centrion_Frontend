@@ -1,29 +1,31 @@
 import { useEffect, useState } from 'react';
-import BrandColorPicker from '@/components/brand/BrandColorPicker';
-import BrandUploadBox from '@/components/brand/BrandUploadBox';
-import BrandVoiceCard from '@/components/brand/BrandVoiceCard';
+import GuidelineTabs from '@/components/brand/GuidelineTabs';
+import LogoAndColors from '@/components/brand/LogoAndColors';
+import {
+  designGuidelineColors,
+  summaryOverCap,
+  voiceFromTone,
+} from '@/lib/guidelines';
+import type { BrandColorSource } from '@/lib/guidelines';
+import { DesignColorsOffer, useColorConsent } from '@/components/brand/ColorConsent';
 import { LogoColorNote, useLogoBrandColors } from '@/components/brand/LogoBrandColors';
+import type { LogoColorReason } from '@/components/brand/LogoBrandColors';
 import { Spinner } from '@/components/shared/Spinner';
 import { useAuth } from '@/context/AuthContext';
-import { ApiError, auth, companies, quarterlyReports } from '@/lib/api';
-import type { BrandColors, ColorPalette } from '@/types/brand';
+import type { GuidelineKind } from '@/constants/guidelineTypes';
+import { companies, quarterlyReports } from '@/lib/api';
+import type { BrandColors, ColorPalette, ExtractedGuideline, GuidelineDrafts } from '@/types/brand';
 import {
-  DOC_ACCEPT,
-  DOC_EXTS,
   FALLBACK_COLOR_PALETTES,
-  LOGO_ACCEPT,
-  MAX_BRAND_IDENTITY,
   dataUriBytes,
   formatBytes,
-  hasExt,
   readLogoFile,
   validateLogoFile,
 } from '@/types/brand';
-import type { BrandVoice, CompanyBrandUpdate } from '@/types/company';
-import type { CompanyBrandUpdate } from '@/types/company';
+import type { BrandVoice, Company, CompanyBrandUpdate } from '@/types/company';
 import { isAdminLevel } from '@/constants/roles';
 
-// The three brand values from onboarding step 3, editable after the fact —
+// The brand values from onboarding step 3, editable after the fact —
 // visible to anyone with profile access (rendered as a section of the Company
 // Profile page), editable by admin only, matching PATCH /companies/me.
 // Structurally a sibling of components/profile/CompanyDetailsCard.tsx: load
@@ -31,15 +33,21 @@ import { isAdminLevel } from '@/constants/roles';
 // inline. Non-admin viewers get every control wrapped in a disabled
 // <fieldset> — same read-only pattern CompanyDetailsCard uses.
 //
-// The whole backend for this already existed:
-//   GET  /companies/me       → brand_identity + brand_colors (logo stripped)
+// Backend:
+//   GET  /companies/me       → brand colors and the three guidelines (logo stripped)
 //   GET  /companies/me/logo  → logo_base64, on its own endpoint (~1.4 MB)
-//   PATCH /companies/me      → all three, validated; null clears a column
-//   POST /auth/onboarding/extract-brand-language → {text, chars}, stateless
+//   PATCH /companies/me      → all of them, validated; null clears a column
+//   POST /auth/onboarding/extract-{design,brand}-guideline and
+//        /extract-brand-language (tone) → what each file says, stateless
+//
+// The three guideline cards (design, brand, tone) are the same component the
+// onboarding Brand step uses: components/brand/GuidelineCard.tsx.
 
 // What's stored is bytes alone — no filename, no size — so a logo loaded back
 // from the server has no name to show. Picking a new one gives us both again.
-type LogoState = { dataUri: string; name: string | null; size: number } | null;
+// colors: read from this logo in this visit, kept so they come back when a
+// design guideline that took priority is removed. Never saved.
+type LogoState = { dataUri: string; name: string | null; size: number; colors?: BrandColors } | null;
 
 // The saved server state, for the dirty check. brand_colors is compared as the
 // whole object because that's how it's stored and how it's written.
@@ -50,11 +58,87 @@ type LogoState = { dataUri: string; name: string | null; size: number } | null;
 // flow). This page never reads it and never PATCHes it, so a company's saved
 // design is left exactly as it is.
 type Baseline = {
-  identity: string;
   colors: BrandColors;
   logoDataUri: string | null;
-  voice: BrandVoice | null;
+  guidelines: SavedGuidelines;
 };
+
+// The guideline values that are actually saved, for the dirty check and the
+// PATCH diff. Suggested design colours are not here: they are never saved on
+// their own, so editing them must not light up the Save button.
+type SavedGuidelines = {
+  design_guideline: string | null;
+  brand_guideline: string | null;
+  brand_summary: string | null;
+  brand_identity: string | null;
+  voice_summary: string | null;
+};
+
+// Stands for a file that is already saved. The server no longer sends a saved
+// file's text (GET /companies/me gives only its length), so this marker is what
+// the dirty check compares. It only ever equals the baseline, so it is never
+// sent: a change is always a new file's text, or null to remove the file.
+const SAVED_FILE = '<saved file>';
+
+/** A tab's file for the dirty check: its new text, SAVED_FILE, or null when there is none. */
+function savedFile(doc: ExtractedGuideline | null): string | null {
+  if (!doc) return null;
+  if (doc.text) return doc.text;
+  return doc.chars > 0 ? SAVED_FILE : null;
+}
+
+/** The saved values of the three guideline tabs. */
+function savedGuidelines(g: GuidelineDrafts): SavedGuidelines {
+  return {
+    design_guideline: savedFile(g.design),
+    brand_guideline: savedFile(g.brand),
+    brand_summary: (g.brand?.summary ?? '').trim() || null,
+    brand_identity: savedFile(g.tone),
+    voice_summary: (g.tone?.summary ?? '').trim() || null,
+  };
+}
+
+/**
+ * The "How you write" paragraph for a stored voice. A voice saved before
+ * 2026-12-22 has separate fields and no paragraph, so those are joined into
+ * one, so the user still sees their rules. The word lists are not shown; they
+ * stay in the voice for the Annual Report Validator.
+ */
+function voiceParagraph(voice: BrandVoice | null | undefined): string {
+  if (!voice) return '';
+  if (voice.summary) return voice.summary;
+  const parts: string[] = [];
+  if (voice.register) parts.push(`Register: ${voice.register}.`);
+  if (voice.person) parts.push(`Write in the ${voice.person}.`);
+  if (voice.tone_adjectives?.length) parts.push(`Tone: ${voice.tone_adjectives.join(', ')}.`);
+  if (voice.sentence_style) parts.push(`Sentences: ${voice.sentence_style}.`);
+  if (voice.do?.length) parts.push(`Do: ${voice.do.join('; ')}.`);
+  if (voice.dont?.length) parts.push(`Don’t: ${voice.dont.join('; ')}.`);
+  return parts.join(' ');
+}
+
+/**
+ * A saved document, shown as "Saved document". The server keeps no file name
+ * and sends only the text's length, so the text stays empty here.
+ */
+function storedDoc(chars: number | null | undefined): ExtractedGuideline {
+  return { name: '', text: '', chars: chars ?? 0 };
+}
+
+/** The three guideline tabs, filled from the company row. */
+function guidelinesFromCompany(company: Company): GuidelineDrafts {
+  const voice = company.brand_voice ?? null;
+  const designChars = company.design_guideline_chars ?? 0;
+  const brandChars = company.brand_guideline_chars ?? 0;
+  const toneChars = company.brand_identity_chars ?? 0;
+  const hasBrand = brandChars > 0 || Boolean(company.brand_summary);
+  const hasTone = toneChars > 0 || Boolean(voiceParagraph(voice));
+  return {
+    design: designChars > 0 ? storedDoc(designChars) : null,
+    brand: hasBrand ? { ...storedDoc(brandChars), summary: company.brand_summary ?? '' } : null,
+    tone: hasTone ? { ...storedDoc(toneChars), summary: voiceParagraph(voice), voice } : null,
+  };
+}
 
 const FALLBACK_BRAND: BrandColors = {
   primary: FALLBACK_COLOR_PALETTES[0].primary,
@@ -68,10 +152,9 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
   const { user } = useAuth();
   const canEdit = isAdminLevel(user?.role);
   const [baseline, setBaseline] = useState<Baseline | null>(null);
-  const [identity, setIdentity] = useState('');
   const [colors, setColors] = useState<BrandColors>(FALLBACK_BRAND);
   const [logo, setLogo] = useState<LogoState>(null);
-  const [voice, setVoice] = useState<BrandVoice | null>(null);
+  const [guidelines, setGuidelines] = useState<GuidelineDrafts>({ design: null, brand: null, tone: null });
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
 
   const [palettes, setPalettes] = useState<ColorPalette[]>(FALLBACK_COLOR_PALETTES);
@@ -80,9 +163,30 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [logoError, setLogoError] = useState('');
-  const [docError, setDocError] = useState('');
-  const [reading, setReading] = useState(false);
-  const logoColors = useLogoBrandColors(setColors);
+  // Same rules as the onboarding Brand step: colours from a new design
+  // guideline or logo replace the saved ones only after the user agrees. A
+  // logo or file loaded back from the server has no colours here, so the full
+  // picker shows until a new upload gives some and the user uses them.
+  const designColors = designGuidelineColors(guidelines.design);
+  const [colorSource, setColorSource] = useState<BrandColorSource>(null);
+
+  const applyColors = (next: BrandColors, source: 'design' | 'logo') => {
+    setColors(next);
+    setColorSource(source);
+  };
+  const consent = useColorConsent(colors, applyColors);
+
+  const handleLogoColors = (next: BrandColors, reason: LogoColorReason) => {
+    if (reason === 'undo') {
+      setColors(next);
+      setColorSource(null);
+      setLogo((prev) => (prev ? { ...prev, colors: undefined } : prev));
+      return;
+    }
+    setLogo((prev) => (prev ? { ...prev, colors: next } : prev));
+    consent.ask(next, 'logo');
+  };
+  const logoColors = useLogoBrandColors(handleLogoColors);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,7 +195,6 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
     Promise.all([companies.getMyCompany(), companies.getMyCompanyLogo()])
       .then(([company, logoRes]) => {
         if (cancelled) return;
-        const savedIdentity = company.brand_identity ?? '';
         // Hydrated the same way onboarding does, so a company that picked a
         // custom hex sees "Custom" selected rather than a stray preset.
         // Spread the stored object so accent/text/light survive the round trip.
@@ -107,14 +210,13 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
               }
             : FALLBACK_BRAND;
         const savedLogo = logoRes.logo_base64 ?? null;
-        const savedVoice = company.brand_voice ?? null;
+        const savedDrafts = guidelinesFromCompany(company);
 
-        setIdentity(savedIdentity);
         setColors(savedColors);
-        setVoice(savedVoice);
+        setGuidelines(savedDrafts);
         setVoiceStatus(company.brand_voice_status ?? null);
         setLogo(savedLogo ? { dataUri: savedLogo, name: null, size: dataUriBytes(savedLogo) } : null);
-        setBaseline({ identity: savedIdentity, colors: savedColors, logoDataUri: savedLogo, voice: savedVoice });
+        setBaseline({ colors: savedColors, logoDataUri: savedLogo, guidelines: savedGuidelines(savedDrafts) });
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load brand identity');
@@ -138,9 +240,10 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
     return () => { cancelled = true; };
   }, []);
 
-  // Extraction runs in the background after a guideline is saved, so the rules
-  // land a few seconds after the PATCH returns. Poll only while it is actually
-  // running, and stop on the first non-processing answer.
+  // A voice can still be read in the background (a company saved by the older
+  // flow, or the backend's lazy backfill). Poll only while that is running, and
+  // stop on the first non-processing answer. New uploads on this page never
+  // start it: they send the checked voice with the file.
   useEffect(() => {
     if (voiceStatus !== 'processing') return;
     let cancelled = false;
@@ -152,11 +255,14 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
           const status = company.brand_voice_status ?? null;
           if (status === 'processing') return;
           const next = company.brand_voice ?? null;
+          const paragraph = voiceParagraph(next);
           setVoiceStatus(status);
-          setVoice(next);
+          setGuidelines((g) => (g.tone ? { ...g, tone: { ...g.tone, summary: paragraph, voice: next } } : g));
           // Re-baseline too: this value came FROM the server, so it must not
           // count as an unsaved local edit and light up the Save bar.
-          setBaseline((b) => (b ? { ...b, voice: next } : b));
+          setBaseline((b) =>
+            b ? { ...b, guidelines: { ...b.guidelines, voice_summary: paragraph.trim() || null } } : b,
+          );
         })
         .catch(() => { /* keep polling; a blip shouldn't strand the card */ });
     }, 2500);
@@ -168,6 +274,7 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
     if (!f) {
       setLogo(null);
       logoColors.forget();   // the note would be stale, and any detection moot
+      if (colorSource === 'logo') setColorSource(null);
       return;
     }
     const invalid = validateLogoFile(f);
@@ -175,56 +282,55 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
     readLogoFile(f)
       .then((picked) => {
         setLogo({ dataUri: picked.dataUri, name: picked.name, size: picked.size });
-        // Fill the colors from the new logo. Nothing persists until Save, so an
-        // unwanted result costs the user one Undo click.
+        // The colours in use came from the old logo, not this one.
+        if (colorSource === 'logo') setColorSource(null);
+        // Read the new logo's colours; the user is asked before they are used.
         logoColors.detectFrom(picked.dataUri, colors);
       })
       .catch((err: Error) => setLogoError(err.message));
   };
 
-  // A re-upload lands in the textarea UNSAVED, so it's reviewable and walking
-  // away costs nothing. extract-brand-language persists nothing itself.
-  const acceptDoc = (f: File | null) => {
-    setDocError('');
-    if (!f) return;
-    if (!hasExt(f.name, DOC_EXTS)) {
-      setDocError('That file type isn’t supported. Use a PDF or DOCX.');
-      return;
-    }
-    setReading(true);
-    auth
-      .extractBrandLanguage(f)
-      .then((res) => setIdentity(res.text))
-      .catch((err) => {
-        // ApiError.message already carries the backend's `detail` (or a
-        // generic message for 429/5xx infra failures) — read it rather than
-        // re-parsing `err.body.detail` directly, which would bypass that
-        // sanitization.
-        setDocError(
-          err instanceof ApiError && err.message
-            ? err.message
-            : 'We couldn’t read that document. Try another file.',
-        );
-      })
-      .finally(() => setReading(false));
+  // One card at a time, with a functional update: two uploads can finish in
+  // the same tick. An upload lands UNSAVED, so it can be reviewed and edited.
+  // A new design guideline with colours asks to use them. Removing or
+  // replacing it leaves the colours as they are.
+  const setGuideline = (kind: GuidelineKind, value: ExtractedGuideline | null) => {
+    setGuidelines((prev) => ({ ...prev, [kind]: value }));
+    if (kind !== 'design') return;
+    if (colorSource === 'design') setColorSource(null);
+    const fromFile = designGuidelineColors(value);
+    if (fromFile) consent.ask(fromFile, 'design');
   };
 
-  const trimmedIdentity = identity.trim();
-  const overCap = trimmedIdentity.length > MAX_BRAND_IDENTITY;
+  const current = savedGuidelines(guidelines);
+  const overCap = summaryOverCap(guidelines.brand) || summaryOverCap(guidelines.tone);
   const isDirty =
     baseline !== null &&
-    (trimmedIdentity !== baseline.identity ||
+    (JSON.stringify(current) !== JSON.stringify(baseline.guidelines) ||
       JSON.stringify(colors) !== JSON.stringify(baseline.colors) ||
-      JSON.stringify(voice) !== JSON.stringify(baseline.voice) ||
       (logo?.dataUri ?? null) !== baseline.logoDataUri);
 
   const handleSave = async () => {
     if (!baseline) return;
     const payload: CompanyBrandUpdate = {};
-    if (trimmedIdentity !== baseline.identity) {
-      // null clears the column; '' would store an empty string that reads as set.
-      payload.brand_identity = trimmedIdentity || null;
+    // null clears a column; '' would store an empty string that reads as set.
+    const before = baseline.guidelines;
+    if (current.design_guideline !== before.design_guideline) {
+      payload.design_guideline = current.design_guideline;
     }
+    if (current.brand_guideline !== before.brand_guideline) {
+      payload.brand_guideline = current.brand_guideline;
+    }
+    if (current.brand_summary !== before.brand_summary) {
+      payload.brand_summary = current.brand_summary;
+    }
+    // A new tone file is always sent with its voice. Sending brand_voice tells
+    // the server the user checked it, so it does not read the file again in the
+    // background and overwrite what the user sees here.
+    const toneFileChanged = current.brand_identity !== before.brand_identity;
+    const toneChanged = toneFileChanged || current.voice_summary !== before.voice_summary;
+    if (toneFileChanged) payload.brand_identity = current.brand_identity;
+    if (toneChanged) payload.brand_voice = guidelines.tone ? voiceFromTone(guidelines.tone) : null;
     if (JSON.stringify(colors) !== JSON.stringify(baseline.colors)) {
       // Always the COMPLETE object: PATCH overwrites the whole brand_colors
       // jsonb with no server-side merge, and the backend discards the entire
@@ -234,14 +340,6 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
     // report_design is deliberately NEVER in this payload. The PATCH overwrites
     // that jsonb without merging, so sending an emptied object here would wipe a
     // company's saved report design; omitting the key leaves it untouched.
-    // Sent only when the user actually edited the rules. That distinction is
-    // load-bearing on the server: a brand_voice in the same PATCH marks the voice
-    // as hand-corrected and SKIPS the re-extraction a new guideline would trigger,
-    // so sending it unchanged alongside a new document would suppress the very
-    // extraction the document was uploaded for.
-    if (JSON.stringify(voice) !== JSON.stringify(baseline.voice)) {
-      payload.brand_voice = voice;
-    }
     const nextLogo = logo?.dataUri ?? null;
     if (nextLogo !== baseline.logoDataUri) payload.logo_base64 = nextLogo;
 
@@ -257,14 +355,9 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
       await companies.updateMyCompany(payload);
       // Re-baseline from the local values, not the response: PATCH returns the
       // full row including logo_base64, which GET deliberately strips.
-      setBaseline({ identity: trimmedIdentity, colors: { ...colors }, logoDataUri: nextLogo, voice });
-      setIdentity(trimmedIdentity);
-      // A new guideline kicks off background extraction; show the reading state
-      // immediately so the card below doesn't sit on the previous voice as if
-      // nothing were happening. The poll effect takes it from here.
-      if (payload.brand_identity !== undefined && payload.brand_voice === undefined) {
-        setVoiceStatus('processing');
-      }
+      setBaseline({ colors: { ...colors }, logoDataUri: nextLogo, guidelines: current });
+      // The saved voice is final: stop showing any older background read.
+      if (toneChanged) setVoiceStatus('done');
       setSuccess('Brand identity updated successfully');
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
@@ -283,7 +376,7 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
       <div style={{ marginBottom: 14 }}>
         <h2 style={{ fontSize: 15, fontWeight: 800, color: '#1A1D2E' }}>Brand Identity</h2>
         <p style={{ fontSize: 11, color: '#5A6080', marginTop: 2 }}>
-          Your logo, brand language and colors — used across the reports you generate
+          Your logo, guidelines and colors — used across the reports you generate
         </p>
       </div>
       )}
@@ -294,153 +387,67 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
         <Banner tone="error">{error}</Banner>
       ) : (
         <>
-          {/* ── Logo ─────────────────────────────────────────────── */}
-          <div className="card">
-            <div className="ch">
-              <div>
-                <div className="ct">Company logo</div>
-                <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 2 }}>
-                  Appears on the cover page of your generated reports
-                </div>
-              </div>
-            </div>
+          <div className="card" style={{ marginTop: 10 }}>
             <div className="cb">
               <fieldset disabled={!canEdit} style={{ border: 0, margin: 0, padding: 0 }}>
-              <BrandUploadBox
-                icon="🖼️"
-                prompt="Drag your logo here"
-                hint="PNG or JPG · up to 1 MB"
-                accept={LOGO_ACCEPT}
-                error={logoError}
-                onPick={acceptLogo}
-                filled={
-                  logo && (
-                    <>
-                      <div className="ob-logo-thumb">
-                        <img src={logo.dataUri} alt={logo.name ? `${logo.name} preview` : 'Company logo'} />
-                      </div>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div className="ob-logo-name">{logo.name ?? 'Current logo'}</div>
-                        <div className="ob-logo-meta">{formatBytes(logo.size)}</div>
-                      </div>
-                    </>
-                  )
+              {voiceStatus === 'processing' && (
+                <div className="gl-read-hint" role="status" style={{ marginBottom: 8 }}>
+                  Reading your glossary & tone guidelines…
+                </div>
+              )}
+              <div className="gl-group" style={{ marginTop: 0 }}>
+                Guidelines{' '}
+                <span className="gl-group-note">· optional · one brand book can go in all three</span>
+              </div>
+              <GuidelineTabs
+                guidelines={guidelines}
+                onGuidelineChange={setGuideline}
+                designExtra={
+                  <>
+                  <DesignColorsOffer
+                    hasColors={designColors !== null}
+                    source={colorSource}
+                    onUse={() => { if (designColors) consent.ask(designColors, 'design'); }}
+                  />
+                  <LogoAndColors
+                    logoPreview={
+                      logo && (
+                        <>
+                          <div className="ob-logo-thumb">
+                            <img src={logo.dataUri} alt={logo.name ? `${logo.name} preview` : 'Company logo'} />
+                          </div>
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div className="ob-logo-name">{logo.name ?? 'Current logo'}</div>
+                            <div className="ob-logo-meta">{formatBytes(logo.size)}</div>
+                          </div>
+                        </>
+                      )
+                    }
+                    logoError={logoError}
+                    onPickLogo={acceptLogo}
+                    logoNote={
+                      <LogoColorNote
+                        detecting={logoColors.detecting}
+                        applied={logoColors.applied && colorSource === 'logo'}
+                        onUndo={logoColors.undo}
+                        onUse={logo?.colors && colorSource !== 'logo'
+                          ? () => { if (logo.colors) consent.ask(logo.colors, 'logo'); }
+                          : undefined}
+                      />
+                    }
+                    palettes={palettes}
+                    colors={colors}
+                    companyName={user?.company_name ?? undefined}
+                    // forget() first: a colour picked by hand must not be
+                    // relabelled as "set from your logo", nor overwritten by a
+                    // detection still in flight.
+                    onColorsChange={(next) => { logoColors.forget(); setColors(next); }}
+                    source={colorSource}
+                  />
+                  </>
                 }
-                removeLabel="Remove logo"
               />
-              <LogoColorNote
-                detecting={logoColors.detecting}
-                applied={logoColors.applied}
-                onUndo={logoColors.undo}
-              />
-              </fieldset>
-            </div>
-          </div>
-
-          {/* ── Brand language ───────────────────────────────────── */}
-          <div className="card" style={{ marginTop: 16 }}>
-            <div className="ch">
-              <div>
-                <div className="ct">Brand language guideline</div>
-                <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 2 }}>
-                  The text we hold from your brand or tone-of-voice document
-                </div>
-              </div>
-            </div>
-            <div className="cb">
-              <fieldset disabled={!canEdit} style={{ border: 0, margin: 0, padding: 0 }}>
-              <BrandUploadBox
-                icon="📄"
-                prompt="Drag a new guideline here"
-                hint="PDF or DOCX · replaces the text below"
-                accept={DOC_ACCEPT}
-                error={docError}
-                busy={reading}
-                busyLabel="Reading your document…"
-                onPick={acceptDoc}
-                removeLabel="Remove document"
-              />
-
-              <div className="fl" style={{ marginTop: 14 }}>
-                {/* .fl-label is display:block, so the flex row is what lets
-                    .ob-char-count's margin-left:auto push the count right. */}
-                <label
-                  className="fl-label"
-                  htmlFor="brand-identity-text"
-                  style={{ display: 'flex', alignItems: 'center' }}
-                >
-                  Brand language
-                  <span className={`ob-char-count${overCap ? ' over' : ''}`}>
-                    {trimmedIdentity.length.toLocaleString()} / {MAX_BRAND_IDENTITY.toLocaleString()}
-                  </span>
-                </label>
-                <textarea
-                  id="brand-identity-text"
-                  className="inp"
-                  value={identity}
-                  onChange={(e) => setIdentity(e.target.value)}
-                  rows={10}
-                  placeholder="Upload a document above, or write your brand language here."
-                  style={{ resize: 'vertical', lineHeight: 1.6 }}
-                />
-                {overCap && (
-                  <div className="fl-err">
-                    That’s {(trimmedIdentity.length - MAX_BRAND_IDENTITY).toLocaleString()} characters
-                    over the limit — trim it before saving.
-                  </div>
-                )}
-              </div>
-              </fieldset>
-            </div>
-          </div>
-
-          <BrandVoiceCard
-            voice={voice}
-            status={voiceStatus}
-            hasGuideline={trimmedIdentity.length > 0}
-            canEdit={canEdit}
-            onChange={setVoice}
-          />
-
-          {/* ── Brand colors ──────────────────────────────────────
-              Colours ONLY. The cover-template picker, the typography controls
-              and the A4 sample preview that used to live here (in
-              ReportDesignCard) are gone: designing a report is now the annual
-              "Create Design" flow's job, and this page was a stale second
-              answer to the same question. The report_design column, its API
-              field and everything that reads it are untouched — this page just
-              no longer edits it. */}
-          <div className="card" style={{ marginTop: 16 }}>
-            <div className="ch">
-              <div>
-                <div className="ct">Brand colors</div>
-                <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 2 }}>
-                  Used for headings, table headers and accents across your reports
-                </div>
-              </div>
-              {/* Only the roles this company has actually set — an older
-                  2-colour company still shows two chips, not three blanks. */}
-              <span aria-hidden style={{ display: 'inline-flex', borderRadius: 999, overflow: 'hidden', border: '1px solid rgba(0,0,0,.1)' }}>
-                {[colors.primary, colors.secondary, colors.accent, colors.text, colors.light]
-                  .filter(Boolean)
-                  .map((c, i) => (
-                    <span key={i} style={{ width: 18, height: 14, background: c }} />
-                  ))}
-              </span>
-            </div>
-            <div className="cb">
-              <fieldset disabled={!canEdit} style={{ border: 0, margin: 0, padding: 0 }}>
-                <BrandColorPicker
-                  palettes={palettes}
-                  value={colors}
-                  // The sample cover names this company. Onboarding has no name
-                  // yet and falls back to "Your Company" — never to a real one.
-                  companyName={user?.company_name ?? undefined}
-                  // forget() first — a colour picked by hand must not be
-                  // relabelled as "set from your logo", nor overwritten by a
-                  // detection still in flight.
-                  onChange={(next) => { logoColors.forget(); setColors(next); }}
-                />
+              {consent.dialog}
               </fieldset>
             </div>
           </div>
@@ -466,6 +473,7 @@ export default function BrandIdentityPage({ hideHeading }: { hideHeading?: boole
   );
 }
 
+/** One guideline card inside the page's .card frame, read-only for non-admins. */
 function Banner({
   tone, children, spaced,
 }: { tone: 'error' | 'success'; children: React.ReactNode; spaced?: boolean }) {

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { auth } from '@/lib/api';
+import { UseColorsButton } from '@/components/brand/ColorConsent';
 import type { BrandColors } from '@/types/brand';
 
 // Auto-filling the brand colors from an uploaded logo, shared by the onboarding
@@ -17,7 +18,11 @@ import type { BrandColors } from '@/types/brand';
 /** Drives detection for one screen. Never throws and never blocks: this is a
  * convenience on top of a picker that already works by hand.
  */
-export function useLogoBrandColors(onChange: (next: BrandColors) => void) {
+// `reason` tells a detection from an Undo: the Brand step keeps the detected
+// colours with the logo, and drops them again on Undo.
+export type LogoColorReason = 'detected' | 'undo';
+
+export function useLogoBrandColors(onChange: (next: BrandColors, reason: LogoColorReason) => void) {
   const [detecting, setDetecting] = useState(false);
   // The colors that were in the picker before we replaced them — doubles as the
   // "we changed these" flag, so there's no second piece of state to keep in sync.
@@ -54,7 +59,7 @@ export function useLogoBrandColors(onChange: (next: BrandColors) => void) {
           primary: res.primary,
           secondary: res.secondary,
           palette_key: res.palette_key || 'custom',
-        });
+        }, 'detected');
       })
       .catch(() => {
         /* Swallowed on purpose. The logo is already accepted and the colors are
@@ -67,7 +72,7 @@ export function useLogoBrandColors(onChange: (next: BrandColors) => void) {
 
   const undo = () => {
     if (!previous) return;
-    onChangeRef.current(previous);
+    onChangeRef.current(previous, 'undo');
     setPrevious(null);
   };
 
@@ -82,11 +87,12 @@ export function useLogoBrandColors(onChange: (next: BrandColors) => void) {
   return { detecting, applied: previous !== null, detectFrom, undo, forget };
 }
 
-/** The one-line status under the logo field. Renders nothing when idle. */
+/** The one-line status under the logo field. Renders nothing when idle.
+ * `onUse` is given when the logo's colours were read but are not in use. */
 export function LogoColorNote({
-  detecting, applied, onUndo,
-}: { detecting: boolean; applied: boolean; onUndo: () => void }) {
-  if (!detecting && !applied) return null;
+  detecting, applied, onUndo, onUse,
+}: { detecting: boolean; applied: boolean; onUndo: () => void; onUse?: () => void }) {
+  if (!detecting && !applied && !onUse) return null;
 
   return (
     <div
@@ -100,6 +106,12 @@ export function LogoColorNote({
         <>
           <span className="proc-ring" style={{ width: 12, height: 12, borderWidth: 2 }} />
           Reading your logo’s colors…
+        </>
+      ) : !applied && onUse ? (
+        <>
+          <span aria-hidden>🎨</span>
+          Your logo’s colours aren’t in use.
+          <UseColorsButton onClick={onUse} />
         </>
       ) : (
         <>

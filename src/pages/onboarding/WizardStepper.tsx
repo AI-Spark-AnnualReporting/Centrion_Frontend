@@ -1,5 +1,9 @@
 // 6-step horizontal progress indicator for the onboarding wizard.
 // done = green check, current = indigo number, future = grey number.
+//
+// A step the user has already reached can be clicked to jump to it (user,
+// 2026-12-22); the page decides whether the jump is allowed. Dashboard never
+// is: it is where submitting lands. The bar sticks to the top of the panel.
 
 const ACCENT = '#4040C8';
 const SUCCESS = '#22C55E';
@@ -40,30 +44,62 @@ function Circle({ state, n }: { state: 'done' | 'active' | 'future'; n: number }
   );
 }
 
-export default function WizardStepper({ current }: { current: number }) {
+// Dashboard is the 6th step: reached only by finishing, so never a jump target.
+const LAST_JUMP_STEP = STEPS.length - 1;
+
+export default function WizardStepper({
+  current,
+  reached = current,
+  onStepClick,
+}: {
+  current: number;
+  // The furthest step opened so far; every step up to it can be clicked.
+  reached?: number;
+  onStepClick?: (step: number) => void;
+}) {
   return (
-    <div style={{ marginBottom: 26 }}>
+    <nav aria-label="Onboarding steps" className="ob-stepper">
       <div style={{ display: 'flex', alignItems: 'flex-start' }}>
         {STEPS.map((label, i) => {
           const n = i + 1;
           const state: 'done' | 'active' | 'future' =
             n < current ? 'done' : n === current ? 'active' : 'future';
           const isLast = i === STEPS.length - 1;
+          const clickable = onStepClick !== undefined && n !== current && n <= reached && n <= LAST_JUMP_STEP;
+          const content = (
+            <>
+              <Circle state={state} n={n} />
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: state === 'active' ? 700 : 600,
+                  color: state === 'active' ? ACCENT : clickable ? '#5A6080' : MUTED_TEXT,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {label}
+              </span>
+            </>
+          );
           return (
             <div key={label} style={{ display: 'flex', alignItems: 'flex-start', flex: isLast ? '0 0 auto' : 1 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, width: 26 }}>
-                <Circle state={state} n={n} />
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: state === 'active' ? 700 : 600,
-                    color: state === 'active' ? ACCENT : MUTED_TEXT,
-                    whiteSpace: 'nowrap',
-                  }}
+              {clickable ? (
+                <button
+                  type="button"
+                  className="ob-step-btn"
+                  onClick={() => onStepClick(n)}
+                  aria-label={`Go to ${label}`}
                 >
-                  {label}
-                </span>
-              </div>
+                  {content}
+                </button>
+              ) : (
+                <div
+                  className="ob-step"
+                  aria-current={n === current ? 'step' : undefined}
+                >
+                  {content}
+                </div>
+              )}
               {!isLast && (
                 <div
                   style={{
@@ -79,6 +115,6 @@ export default function WizardStepper({ current }: { current: number }) {
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 }

@@ -5,10 +5,14 @@ import { TooltipPortal } from '@radix-ui/react-tooltip';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import type { OnboardingPayload } from '@/types/auth';
 import type { Company, FootprintCountry, Sector } from '@/types/company';
-import type { BrandColors, ExtractedGuideline, PickedLogo } from '@/types/brand';
-import { FALLBACK_COLOR_PALETTES } from '@/types/brand';
+import type { BrandColors, ExtractedGuideline, GuidelineDrafts, PickedLogo } from '@/types/brand';
+import { EMPTY_GUIDELINES } from '@/types/brand';
+import type { GuidelineKind } from '@/constants/guidelineTypes';
+import { DEFAULT_BRAND_COLORS } from '@/types/brand';
 import BrandStep from '@/pages/onboarding/BrandStep';
-import DepartmentSelectionStep from '@/pages/onboarding/DepartmentSelectionStep';
+import { onboardingGuidelineFields, summaryOverCap } from '@/lib/guidelines';
+import type { BrandColorSource } from '@/lib/guidelines';
+import DepartmentSelectionStep, { MIN_REQUIRED as MIN_DEPARTMENTS } from '@/pages/onboarding/DepartmentSelectionStep';
 import SetupInProgressAnimation from '@/pages/onboarding/SetupInProgressAnimation';
 import CompanyIntelStep from '@/pages/onboarding/CompanyIntelStep';
 import UploadReportsStep, { type UploadedReportFile } from '@/pages/onboarding/UploadReportsStep';
@@ -91,13 +95,13 @@ const PREPARE_STEPS = [
 
 type Step = 'loading' | 'intel' | 'analysing' | 'review' | 'brand' | 'departments' | 'upload' | 'processing';
 
-// Seed for the Brand step until the company row (or the user) says otherwise —
-// the same first preset the backend falls back to in _resolve_brand.
-const DEFAULT_BRAND_COLORS: BrandColors = {
-  primary: FALLBACK_COLOR_PALETTES[0].primary,
-  secondary: FALLBACK_COLOR_PALETTES[0].secondary,
-  palette_key: FALLBACK_COLOR_PALETTES[0].key,
-};
+// The wizard steps in the steps bar, in order: step 1 is WIZARD_STEPS[0].
+const WIZARD_STEPS: Step[] = ['intel', 'review', 'brand', 'departments', 'upload'];
+
+/** The steps-bar number of a step (1-5), or 0 for a screen outside the wizard. */
+function wizardStepNumber(step: Step): number {
+  return WIZARD_STEPS.indexOf(step) + 1;
+}
 
 // Left-panel benefit cards per step.
 const LEFT_CARDS: Record<'intel' | 'review' | 'brand' | 'departments' | 'upload', { t: string; s: string }[]> = {
@@ -533,9 +537,15 @@ export default function OnboardingPage() {
   // Brand step. The logo is carried as a base64 data URI and stored inline on
   // the company row (companies.logo_base64) — there is no upload step.
   const [logo, setLogo] = useState<PickedLogo | null>(null);
-  // The guideline document's extracted text — saved to companies.brand_identity.
-  const [guideline, setGuideline] = useState<ExtractedGuideline | null>(null);
+  // The design, brand and tone guidelines: each file's text and what the user
+  // confirmed from it. Saved at submit (see brandFields below).
+  const [guidelines, setGuidelines] = useState<GuidelineDrafts>(EMPTY_GUIDELINES);
+  // Functional update: two uploads can finish in the same tick.
+  const setGuideline = (kind: GuidelineKind, value: ExtractedGuideline | null) =>
+    setGuidelines((prev) => ({ ...prev, [kind]: value }));
   const [brandColors, setBrandColors] = useState<BrandColors>(DEFAULT_BRAND_COLORS);
+  // Where those colours came from (design guideline, logo, or the user's pick).
+  const [colorSource, setColorSource] = useState<BrandColorSource>(null);
 
   // Department selection
   const [selectedDeptCodes, setSelectedDeptCodes] = useState<string[]>([]);
@@ -551,6 +561,11 @@ export default function OnboardingPage() {
   // — and pay for — the same files again.
   const [uploadVisited, setUploadVisited] = useState(false);
   if (step === 'upload' && !uploadVisited) setUploadVisited(true);
+
+  // The furthest step opened so far. The steps bar lets the user jump to any
+  // step up to it; every step's data is held on this page, so nothing is lost.
+  const [reachedStep, setReachedStep] = useState(1);
+  if (wizardStepNumber(step) > reachedStep) setReachedStep(wizardStepNumber(step));
 
   // Company-Intel extraction (onboarding doc-upload path).
   const [analyseError, setAnalyseError] = useState('');
@@ -713,7 +728,7 @@ export default function OnboardingPage() {
       listed_exchange: listedExchange.trim() || null,
       operational_footprint: footprint,
       // Brand step.
-      brand_identity: guideline?.text ?? null,
+      ...onboardingGuidelineFields(guidelines),
       brand_colors: brandColors,
       logo_base64: logo?.dataUri ?? null,
     };
@@ -727,7 +742,8 @@ export default function OnboardingPage() {
       return next;
     });
 
-  const onReviewContinue = () => {
+  /** Check the Review Details fields; shows their errors and returns true when all pass. */
+  const reviewIsValid = (): boolean => {
     const errs: Record<string, string> = {};
     if (description.trim().length < 20) {
       errs.description = 'Add a description of at least 20 characters: what the company does and where it operates.';
@@ -741,7 +757,30 @@ export default function OnboardingPage() {
     if (!reportingSector) errs.reportingSector = 'Reporting sector is required.';
     if (!fiscalYearEndMonth) errs.fiscalYearEndMonth = 'Fiscal year end is required.';
     setReviewErrors(errs);
-    if (Object.keys(errs).length === 0) setStep('brand');
+    return Object.keys(errs).length === 0;
+  };
+
+  const onReviewContinue = () => {
+    if (reviewIsValid()) setStep('brand');
+  };
+
+  /**
+   * A click on the steps bar. Going back is always allowed. Going forward past
+   * a step runs that step's own check, the same one its Continue button uses,
+   * so the bar is never a way round a required field.
+   */
+  const jumpToStep = (target: number) => {
+    const from = wizardStepNumber(step);
+    if (target < 1 || target > reachedStep || target === from) return;
+    if (target > from) {
+      if (from <= 2 && target > 2 && !reviewIsValid()) {
+        setStep('review');
+        return;
+      }
+      if (from === 3 && (summaryOverCap(guidelines.brand) || summaryOverCap(guidelines.tone))) return;
+      if (from <= 4 && target > 4 && selectedDeptCodes.length < MIN_DEPARTMENTS) return;
+    }
+    setStep(WIZARD_STEPS[target - 1]);
   };
 
   // ---- Full-screen interstitials (no shell) -------------------------------
@@ -828,7 +867,7 @@ export default function OnboardingPage() {
         </div>
 
         <div className="auth-r">
-          <WizardStepper current={stepNumber} />
+          <WizardStepper current={stepNumber} reached={reachedStep} onStepClick={jumpToStep} />
 
           {step === 'intel' && (
             <>
@@ -1034,10 +1073,12 @@ export default function OnboardingPage() {
               logo={logo}
               onLogoChange={setLogo}
               askBeforeReplacingLogo={isSpark}
-              guideline={guideline}
+              guidelines={guidelines}
               onGuidelineChange={setGuideline}
               brandColors={brandColors}
               onBrandColorsChange={setBrandColors}
+              colorSource={colorSource}
+              onColorSourceChange={setColorSource}
               onBack={() => setStep('review')}
               onContinue={() => setStep('departments')}
             />

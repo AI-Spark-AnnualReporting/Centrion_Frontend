@@ -9,7 +9,7 @@ import { SPARK_TEMP_PASSWORD } from '@/lib/sparkLogins';
 import type { DepartmentCategory, DepartmentOption } from '@/types/auth';
 
 const PRIMARY = '#4040C8';
-const MIN_REQUIRED = 3;
+export const MIN_REQUIRED = 3;
 
 // The grid is shorter while the lead-logins card shows, so the step keeps the
 // same total height and the wizard never gets a second scrollbar (ui.md §2).

@@ -152,7 +152,15 @@ export interface Company {
   // default for report headings/covers — a report's own picker choice wins over it.
   // The logo is NOT here: GET /companies/me strips logo_base64 to keep the
   // payload small. Use companies.getMyCompanyLogo() when you need to render it.
-  brand_identity?: string | null;
+  // GET /companies/me does not send the three guideline files' text (a brand
+  // book can be 140,000+ characters), only each text's length; 0 = no file.
+  // brand_identity holds the TONE document (named before the brand and design
+  // guidelines were split out). Design colours are only suggested, never stored.
+  brand_identity_chars?: number;
+  brand_guideline_chars?: number;
+  design_guideline_chars?: number;
+  // The "Who you are" paragraph read from the brand guideline.
+  brand_summary?: string | null;
   // brand_identity distilled into the writing rules the report narrative prompts
   // actually carry (agents/narrative/brand_voice.py renders it). Written in the
   // background after a guideline is saved; brand_voice_status tracks that run.
@@ -203,6 +211,11 @@ export type CompanyEditableFields = Pick<
 // the backend drops anything else and caps every list, so a hand-edit here can
 // never grow the block appended to each narrative prompt.
 export type BrandVoice = {
+  // The current shape: one "How you write" paragraph the user can edit, plus
+  // banned_words / preferred_words kept behind it (not shown) for the Annual
+  // Report Validator's word checks. Voices saved before 2026-12-22 have no
+  // summary and use the separate fields below instead.
+  summary?: string | null;
   register?: string | null;
   person?: string | null;
   sentence_style?: string | null;
@@ -215,6 +228,9 @@ export type BrandVoice = {
 
 export type CompanyBrandUpdate = {
   brand_identity?: string | null;
+  brand_guideline?: string | null;
+  brand_summary?: string | null;
+  design_guideline?: string | null;
   brand_voice?: BrandVoice | null;
   brand_colors?: BrandColors | null;
   logo_base64?: string | null;

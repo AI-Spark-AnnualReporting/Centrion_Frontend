@@ -40,16 +40,42 @@ export interface PickedLogo {
   name: string;
   size: number;
   dataUri: string;
+  // The brand colours read from this logo, kept so they come back when a
+  // design guideline that took priority over them is removed. Never sent.
+  colors?: BrandColors;
 }
 
-// The brand language guideline document, already read to text by the backend.
-// `text` is what gets stored in companies.brand_identity; name/chars are shown
-// in the picked-file row so the user can see the extraction actually worked.
+// One guideline document (design, brand or tone), already read to text by the
+// backend. `text` is the stored file text; name/chars are shown in the
+// picked-file row so the user can see the extraction actually worked. `name`
+// is '' for a document loaded back from the server, which keeps no file name.
+//
+// The rest is what we read from the file, which the user can edit:
+//   summary — "Who you are" (brand) or "How you write" (tone). Unused for design.
+//   voice   — tone only: the full extracted voice, so its hidden word lists
+//             (banned/preferred words, kept for the Annual Report Validator)
+//             are saved alongside the edited paragraph.
+//   colors  — design only: the colours written in the file, suggested to the
+//             user. Never saved on their own; "Use as my brand colors" copies
+//             them into the picker.
 export interface ExtractedGuideline {
   name: string;
   text: string;
   chars: number;
+  summary?: string;
+  voice?: import('@/types/company').BrandVoice | null;
+  colors?: BrandColors | null;
 }
+
+// The three guideline documents, one slot each. Kept separate on purpose: the
+// client asked that design, brand and tone guidelines never be mixed up.
+export interface GuidelineDrafts {
+  design: ExtractedGuideline | null;
+  brand: ExtractedGuideline | null;
+  tone: ExtractedGuideline | null;
+}
+
+export const EMPTY_GUIDELINES: GuidelineDrafts = { design: null, brand: null, tone: null };
 
 // What POST /auth/onboarding/detect-logo-colors returns for an uploaded logo.
 //
@@ -96,6 +122,16 @@ export const FALLBACK_COLOR_PALETTES: ColorPalette[] = [
     accent: "#C2703D", text: "#14211C", light: "#EDF2EE",
   },
 ];
+
+// The Brand step's starting colours until the company row (or the user) says
+// otherwise: the same first preset the backend falls back to in _resolve_brand.
+// While the colours are still these, a design file or logo replaces them
+// without asking, because there is nothing to lose.
+export const DEFAULT_BRAND_COLORS: BrandColors = {
+  primary: FALLBACK_COLOR_PALETTES[0].primary,
+  secondary: FALLBACK_COLOR_PALETTES[0].secondary,
+  palette_key: FALLBACK_COLOR_PALETTES[0].key,
+};
 
 // What each role actually affects in a generated report — shown next to the
 // pickers so the user knows the impact before choosing.
