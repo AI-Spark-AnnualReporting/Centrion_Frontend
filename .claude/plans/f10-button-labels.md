@@ -53,7 +53,7 @@ F10 does not name its button. W1 is the best guess and still needs confirming wi
 - "Approve & continue" in kickoff/page.tsx:920: it really continues.
 
 ## Not in F10
-- W10: the label depends on whether a draft will be written, so it needs logic.
+- W10: the label depends on whether a draft will be written, so it needs logic. Built separately on 2026-12-23, see `w10-continue-button-label.md` in the AnnualReporting frontend.
 - Hiding View JSON (W15), a confirm before reminding all Leads (W12), files viewable after submission (W16), disabling Add missing sections when locked (W19).
 - All F, S and K items in the mockup.
 
