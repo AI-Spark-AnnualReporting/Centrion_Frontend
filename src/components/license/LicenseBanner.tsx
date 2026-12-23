@@ -47,7 +47,7 @@ export const REQUEST_RENEWAL_HASH = 'request-renewal';
 export const SUBSCRIPTION_PAGE = '/admin-console/subscription';
 
 type Tone = 'red' | 'amber' | 'blue';
-type Action = 'open' | 'copyServer' | 'copyLock' | 'pasteKey' | 'pasteUnlock' | 'plans' | 'renew' | 'upgrade' | 'close';
+type Action = 'open' | 'copyServer' | 'copyLock' | 'pasteKey' | 'pasteUnlock' | 'plans' | 'viewPlan' | 'renew' | 'upgrade' | 'close';
 type Closable = 'ending';
 
 interface ModuleRow {
@@ -184,9 +184,10 @@ export function pickBanner(data: CompanyLicense, closed: Set<Closable>, today: s
       return {
         tone: 'blue', icon: '⏱',
         title: `Your ${cloud ? 'subscription' : 'license'} ends on ${formatLicenseDate(data.expires_at)} — ${when}.`,
-        text: `After that you can still open your reports, but you can't create new ones or add users. ${renewWords}`,
+        // Cloud: a plan can only be renewed once it has ended, so don't offer it yet.
+        text: `After that you can still open your reports, but you can't create new ones or add users. ${cloud ? 'You can renew it on the Subscription page after that date.' : renewWords}`,
         rows: [{ label: 'Your modules:', items: licensed }],
-        actions: cloud ? ['renew', 'close'] : ['open', 'close'],
+        actions: cloud ? ['viewPlan', 'close'] : ['open', 'close'],
         closable: 'ending',
       };
     }
@@ -311,6 +312,7 @@ export function LicenseBanner() {
     pasteKey: () => goToLicense(LICENSE_KEY_BOX_ID),
     pasteUnlock: () => goToLicense(LICENSE_UNLOCK_BOX_ID),
     plans: () => navigate(SUBSCRIPTION_PAGE),
+    viewPlan: () => navigate(SUBSCRIPTION_PAGE),
     // Straight to the checkout for the plan they had (SubscriptionPage handles it).
     renew: () => navigate(SUBSCRIPTION_PAGE, { state: { renew: true } }),
     upgrade: () => navigate(SUBSCRIPTION_PAGE),
@@ -324,6 +326,7 @@ export function LicenseBanner() {
     pasteKey: 'Paste key',
     pasteUnlock: 'Paste unlock code',
     plans: 'Choose a plan',
+    viewPlan: 'View subscription',
     renew: 'Renew subscription',
     upgrade: 'Change plan',
     close: '✕',

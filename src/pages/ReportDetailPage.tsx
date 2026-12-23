@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { reports as reportsApi } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { GeneratingScreen } from '@/components/reports/GeneratingScreen';
+import { Spinner } from '@/components/shared/Spinner';
 import { ReportDetailView } from '@/components/reports/ReportDetailView';
 import type { CoverageResponse } from '@/types/report';
 
@@ -53,10 +54,14 @@ export default function ReportDetailPage() {
 
   if (loading) {
     return (
-      <GeneratingScreen
-        phase="running"
-        onCancel={() => navigate('/reports', { replace: true })}
-      />
+      // Only opening a saved report: nothing is being generated here.
+      <div className="card" role="status" style={{ textAlign: 'center' }}>
+        <Spinner pad={60} />
+        <div style={{ fontSize: 13, fontWeight: 700, color: '#1A1D2E', marginBottom: 14 }}>Loading report…</div>
+        <button type="button" className="btn bs" style={{ marginBottom: 24 }} onClick={() => navigate('/reports', { replace: true })}>
+          Back to reports
+        </button>
+      </div>
     );
   }
 

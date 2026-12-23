@@ -184,7 +184,8 @@ export default function AssembledReportPage() {
 
   const companyName = coverMeta.company ?? user?.company_name ?? null;
   // Whether we know if the report is approved: from the Reports page, or once loaded.
-  const statusKnown = approvedHint !== undefined || !loading;
+  // A failed load tells us nothing, so it does not count as known.
+  const statusKnown = approvedHint !== undefined || (!loading && !fetchError);
 
   // ── load: assembled report + picker catalogue ──
   useEffect(() => {
@@ -346,7 +347,9 @@ export default function AssembledReportPage() {
           <h1 style={{ fontSize: 20, fontWeight: 800, color: DARK, margin: 0, lineHeight: 1.2 }}>Assembled report</h1>
           <p style={{ margin: '4px 0 0', fontSize: 12, color: MUTED }}>
             {!statusKnown
-              ? 'Loading the report…'
+              ? fetchError
+                ? "We couldn't load this report, so we don't know if it is approved."
+                : 'Loading the report…'
               : approved
                 ? 'This report is approved and locked — read-only.'
                 : 'Cover first, then every section. Click the pencil to edit any section; changes save automatically.'}
@@ -481,7 +484,7 @@ export default function AssembledReportPage() {
 
       {/* Footer */}
       <div style={{ flexShrink: 0, background: '#fff', borderTop: '1px solid #E5E7EF', padding: '12px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-        {statusKnown && !approved && (
+        {(statusKnown || fetchError) && !approved && (
           <button className="btn bs" style={{ fontSize: 13, padding: '10px 18px' }} onClick={() => navigate(`/quarterly-report/${reportId}/preview`)}>
             ← Back
           </button>

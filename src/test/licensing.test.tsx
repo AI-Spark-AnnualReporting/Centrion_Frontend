@@ -361,7 +361,9 @@ describe("LicenseCard always shows the license message", () => {
   it("on the cloud, renewing is on the Subscription page (not 'Contact Centriyon')", () => {
     const soon = new Date(Date.now() + 17 * 86_400_000).toISOString().slice(0, 10);
     const banner = pickBanner(licenseOf("active", { starts_at: "2026-01-01", expires_at: soon }), new Set())!;
-    expect(banner.text).toContain("Renew it on the Subscription page.");
+    // Before the end date there is nothing to renew yet, so the button only views it.
+    expect(banner.text).toContain("You can renew it on the Subscription page after that date.");
+    expect(banner.actions).toEqual(["viewPlan", "close"]);
     expect(banner.text).not.toContain("Contact Centriyon to renew");
   });
 

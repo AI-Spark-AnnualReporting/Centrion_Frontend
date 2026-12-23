@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   meetings as meetingsApi,
   reports as reportsApi,
@@ -16,7 +16,7 @@ import type {
 import type { Company } from '@/types/company';
 import type { Cycle } from '@/types/cycles';
 import { useAuth } from '@/context/AuthContext';
-import { canCreateFeature } from '@/lib/features';
+import { NO_MODULE_ACCESS, canCreateFeature, canOpenModulePage } from '@/lib/features';
 import { useToast } from '@/hooks/use-toast';
 import ScheduleMeetingModal from '@/components/ScheduleMeetingModal';
 import ParticipantsPicker from '@/components/ParticipantsPicker';
@@ -713,7 +713,7 @@ function MeetingDetailModal({
               <span />
               <div style={{ display: 'flex', gap: 10 }}>
                 <button className="btn bs" onClick={onClose} style={{ padding: '9px 18px' }}>Close</button>
-                {!hasHappened && (
+                {!hasHappened && canEdit && (
                   <button className="btn bs" onClick={startEditing} style={{ padding: '9px 18px' }}>Edit</button>
                 )}
               </div>
@@ -736,7 +736,14 @@ export default function MeetingsPage() {
   const today = useMemo(() => new Date(), []);
   const [viewMonth, setViewMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
+  // The dashboard's "Schedule" links open the form straight away.
+  const location = useLocation();
+  const askedToSchedule = (location.state as { schedule?: boolean } | null)?.schedule === true;
+  const [scheduleOpen, setScheduleOpen] = useState(askedToSchedule && canCreateMeeting);
+  // Used once: a refresh or the Back button must not open the form again.
+  useEffect(() => {
+    if (askedToSchedule) navigate(location.pathname, { replace: true, state: null });
+  }, [askedToSchedule, navigate, location.pathname]);
 
   const [data, setData] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1231,7 +1238,13 @@ export default function MeetingsPage() {
                         <button
                           type="button"
                           onClick={() => navigate(e.cta!.path)}
-                          style={{ marginTop: 7, fontSize: 10.5, fontWeight: 700, color: '#4040C8', background: '#ECEEFF', border: 'none', borderRadius: 7, padding: '4px 9px', cursor: 'pointer', fontFamily: 'inherit' }}
+                          disabled={!canOpenModulePage(user, e.cta.path)}
+                          title={canOpenModulePage(user, e.cta.path) ? undefined : NO_MODULE_ACCESS}
+                          style={{
+                            marginTop: 7, fontSize: 10.5, fontWeight: 700, color: '#4040C8', background: '#ECEEFF', border: 'none', borderRadius: 7, padding: '4px 9px', fontFamily: 'inherit',
+                            cursor: canOpenModulePage(user, e.cta.path) ? 'pointer' : 'not-allowed',
+                            opacity: canOpenModulePage(user, e.cta.path) ? 1 : 0.55,
+                          }}
                         >
                           {e.cta.label} →
                         </button>

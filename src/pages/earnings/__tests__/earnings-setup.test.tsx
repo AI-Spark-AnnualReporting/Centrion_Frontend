@@ -402,6 +402,27 @@ describe('EarningsSetupPage', () => {
     expect(navigateMock).toHaveBeenCalledWith('/earnings/rep-existing/outline');
   });
 
+  it('a 409 for an approved report offers to view it, not to continue a draft', async () => {
+    createEarningsReport.mockRejectedValueOnce(
+      new MockApiError(409, 'Conflict', { detail: { message: 'Active report exists', existing_report_id: 'rep-existing', existing_report_status: 'approved' } }, '/earnings/reports'),
+    );
+    renderSetup();
+    fireEvent.click(screen.getByRole('button', { name: /Annual Earnings Report/i }));
+    fireEvent.change(screen.getByDisplayValue('Select fiscal year…'), { target: { value: '2025' } });
+    fireEvent.click(await screen.findByText('Acme — FY24 Annual Report'));
+
+    const file = new File(['x'], 'a.pdf', { type: 'application/pdf' });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(screen.getByRole('button', { name: /Continue/ })).not.toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: /Continue/ }));
+
+    expect(await screen.findByText('Active report exists')).toBeInTheDocument();
+    const link = screen.getByRole('button', { name: 'View approved report' });
+    fireEvent.click(link);
+    expect(navigateMock).toHaveBeenCalledWith('/earnings/rep-existing/report');
+  });
+
   it('has no tab control — both groups are labelled and visible with no prior click', async () => {
     renderSetup();
     fireEvent.click(screen.getByRole('button', { name: /Annual Earnings Report/i }));
@@ -712,7 +733,7 @@ describe('EarningsSetupPage — earnings reports dashboard', () => {
     expect(await screen.findByText('Q4 2023')).toBeInTheDocument();
     expect(screen.getByText('FY 2025')).toBeInTheDocument();
     expect(screen.getByText('View →')).toBeInTheDocument();
-    expect(screen.getAllByText('Generated Jul 16, 2026').length).toBe(2);
+    expect(screen.getAllByText('Started Jul 16, 2026').length).toBe(2);
   });
 
   it('clicking a tile navigates to that report\'s preview', async () => {

@@ -707,6 +707,7 @@ export function ThreadViewModal({
   const moduleHref = reportHref && (!assignment || isEsg) ? reportHref : null;
   // The person is the identity; `label` is the authority they sign off as
   // ("Board Chairman"), so it must not stand in for their name.
+  const isApproved = ['approved', 'locked', 'published'].includes(report?.status ?? '');
   const assignedName = assignment ? (assignment.full_name || assignment.label) : null;
   // Review actions never apply to an ad-hoc thread — the review endpoints
   // themselves 422 on those, so don't offer a way to call them.
@@ -1219,8 +1220,9 @@ export function ThreadViewModal({
               <button type="button" className="btn bp" style={{ gap: 8 }} onClick={openReview}>
                 {/* Without an assignment this thread is a conversation about
                     the report, not a review of it — the same screen, but the
-                    reader is only here to read. */}
-                {!assignment
+                    reader is only here to read. The same goes for a report
+                    that is already approved: there is nothing left to review. */}
+                {!assignment || isApproved
                   ? 'View report'
                   : thread.can_review
                     ? 'Open as reviewer'

@@ -61,7 +61,7 @@ export default function BoardReportPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;
-  const { locked, period, error: reportError } = useBoardReport(reportId);
+  const { locked, period, error: reportError, statusKnown, retry } = useBoardReport(reportId);
 
   const [sections, setSections] = useState<BoardSection[]>([]);
   const [outline, setOutline] = useState<BoardOutlineSection[]>([]);
@@ -345,7 +345,18 @@ export default function BoardReportPage() {
               }
             />
           </span>
-          {!isLocked && (
+          {/* Not knowing is not the same as not approved: offer to check again. */}
+          {!statusKnown && reportError && (
+            <button
+              type="button"
+              className="btn bs"
+              onClick={retry}
+              style={{ padding: '9px 16px', fontSize: 12.5, fontWeight: 700 }}
+            >
+              Couldn&apos;t check status · Retry
+            </button>
+          )}
+          {statusKnown && !isLocked && (
             <button
               type="button"
               className="btn bs"
@@ -357,7 +368,7 @@ export default function BoardReportPage() {
           )}
           {/* Admin only — a non-admin has nothing to do with this button, so it
               isn't there at all rather than sitting greyed out. */}
-          {!isLocked && isAdmin && (
+          {statusKnown && !isLocked && isAdmin && (
             <button
               className="btn bp"
               // Not gated on readiness — approving with gaps is allowed. The
@@ -684,10 +695,10 @@ function MissingSectionsModal({
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '14px 22px 20px' }}>
-          <button type="button" className="btn bs" onClick={onReview} style={{ padding: '9px 18px', fontSize: 13 }}>
+          <button type="button" className="btn bp" onClick={onReview} style={{ padding: '9px 18px', fontSize: 13 }}>
             Go to Review →
           </button>
-          <button type="button" className="btn bp" onClick={onClose} style={{ padding: '9px 20px', fontSize: 13 }}>
+          <button type="button" className="btn bs" onClick={onClose} style={{ padding: '9px 20px', fontSize: 13 }}>
             Got it
           </button>
         </div>

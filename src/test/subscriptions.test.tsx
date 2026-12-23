@@ -641,6 +641,18 @@ describe("SubscriptionPage", () => {
     expect(container.querySelector(".sub-pc.current")).toBeNull();
   });
 
+  it("Contact us becomes Request sent while a request is open", async () => {
+    const { items } = await subscriptions.plans();
+    const enterprise = { ...ENTERPRISE, made_for_you: false, too_small: [], lost_modules: [] };
+    subscriptions.plans.mockResolvedValue({
+      items: [...items.filter((p: { id: string }) => p.id !== ENTERPRISE.id), enterprise],
+      modules_catalogue: CATALOGUE, quote_requested_at: "2026-12-20T09:00:00+00:00",
+    });
+    renderSubscriptionPage();
+    expect(await screen.findByRole("button", { name: "Request sent · 20 Dec 2026" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Contact us" })).not.toBeInTheDocument();
+  });
+
   it("Renew subscription goes straight to the checkout for the plan they had", async () => {
     subscriptions.current.mockResolvedValue({ ...CURRENT, status: "expired" });
     subscriptions.startCheckout.mockResolvedValue({ id: "chk_renew" });

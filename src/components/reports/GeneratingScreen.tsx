@@ -23,6 +23,8 @@ interface GeneratingScreenProps {
   phase?: GeneratingPhase;
   errorMessage?: string | null;
   onRetry?: () => void;
+  // Where the second button on the failure / timeout card goes.
+  cancelLabel?: string;
   onKeepWaiting?: () => void;
   fileName?: string | null;
 
@@ -46,6 +48,7 @@ export function GeneratingScreen({
   phase,
   errorMessage,
   onRetry,
+  cancelLabel = 'Back to Reports',
   onKeepWaiting,
   fileName,
   nodes,
@@ -127,7 +130,7 @@ export function GeneratingScreen({
         body={errorMessage ?? 'The pipeline reported an error.'}
         primaryLabel={onRetry ? 'Try Again' : undefined}
         onPrimary={onRetry}
-        secondaryLabel="Back to Reports"
+        secondaryLabel={cancelLabel}
         onSecondary={onCancel}
         tone="error"
       />
@@ -141,7 +144,7 @@ export function GeneratingScreen({
         body="The pipeline is usually still running on the server — keep waiting, or come back later from Reports."
         primaryLabel={onKeepWaiting ? 'Keep waiting' : undefined}
         onPrimary={onKeepWaiting}
-        secondaryLabel="Back to Reports"
+        secondaryLabel={cancelLabel}
         onSecondary={onCancel}
         tone="warning"
       />

@@ -22,7 +22,6 @@ export function EditableProse({
   locked,
   onSave,
   onSaveInput,
-  onExtractInput,
   onAcknowledgeFlag,
   showAnalysis = false,
   deliverable = false,
@@ -35,7 +34,6 @@ export function EditableProse({
   deliverable?: boolean;
   onSave: (content: string) => Promise<void>;
   onSaveInput?: (text: string) => Promise<void>;
-  onExtractInput?: (file: File) => Promise<string>;
   onAcknowledgeFlag?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -131,14 +129,13 @@ export function EditableProse({
     !contentLooksLikeRealProse &&
     (section.feeder_status === 'needs_input' || section.status === 'needs_input') &&
     !locked &&
-    !!onSaveInput &&
-    !!onExtractInput;
+    !!onSaveInput;
   if (needsUserInput) {
     const message =
       section.feeder_message ??
       (section.content && section.content.trim() ? section.content : null) ??
       'This section needs more information.';
-    return <SectionInputForm message={message} onSave={onSaveInput} onExtract={onExtractInput} />;
+    return <SectionInputForm message={message} onSave={onSaveInput} />;
   }
 
   return (

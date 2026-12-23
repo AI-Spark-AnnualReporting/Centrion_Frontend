@@ -135,6 +135,9 @@ export function ReportHubPanel({
 
   const { report, statuses, can_set_status, owner, thread_id, assignment, unread_count } = hub;
   const isApproved = report.status === APPROVED;
+  let shareLabel = 'Share for review';
+  if (assignment) shareLabel = 'Change reviewer';
+  else if (thread_id) shareLabel = 'Send for review again';
 
   return (
     <>
@@ -220,7 +223,9 @@ export function ReportHubPanel({
               {assignment.label && ` as ${assignment.label}`}
             </div>
           ) : (
-            <div>Not yet shared for review.</div>
+            // The thread stays after a reviewer sends the report back; only the
+            // assignment is cleared.
+            <div>{thread_id ? 'Sent back for changes.' : 'Not yet shared for review.'}</div>
           )}
         </div>
 
@@ -233,7 +238,7 @@ export function ReportHubPanel({
               style={{ width: '100%' }}
               onClick={() => setShowShare(true)}
             >
-              {thread_id ? 'Share again' : 'Share for review'}
+              {shareLabel}
             </button>
           )}
 

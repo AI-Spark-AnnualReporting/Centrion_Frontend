@@ -509,6 +509,7 @@ function HelpList({ items }: { items: string[] }) {
 interface QuarterlyReportOption {
   id: string;
   period: string;
+  generation_config?: { metrics_mode?: string };
 }
 
 interface QuarterlyReportFormProps {
@@ -1349,10 +1350,8 @@ export default function QuarterlyReportForm({
       setGenError(null);
       setIsSubmittingGenerate(true);
       const targetReportId = selectedReportId;
-      // TODO: financialFiles staged in upload-to-existing mode are dropped here —
-      // AddReportDocumentsBody has no financial lane and the backend endpoint takes
-      // no financial params, so the field is live but its files go nowhere. Needs a
-      // backend change; don't "fix" it by hiding the field.
+      // Documents only. This endpoint takes no financial files; those are added on
+      // the Extraction screen (see takesFinancialFiles).
       reportsApi
         .addDocuments(companyId, targetReportId, { files })
         .then((handle) => {
@@ -1445,7 +1444,11 @@ export default function QuarterlyReportForm({
   };
 
   // Friendly label for the submit button.
-  const submitLabel = 'Generate Report';
+  const submitLabel = isUploadMode ? 'Add documents' : 'Generate Report';
+  // Only a report built from the company's own files can take new financial
+  // files later, and it does that on the Extraction screen.
+  const selectedReport = existingReports.find((r) => r.id === selectedReportId);
+  const takesFinancialFiles = selectedReport?.generation_config?.metrics_mode === 'user';
 
   return (
     <div className="card" style={{ marginBottom: 16, overflow: 'hidden' }}>
@@ -2135,7 +2138,19 @@ export default function QuarterlyReportForm({
             out of the narrative documents above. Hidden in Custom mode, which takes
             one statement per section on the next screen instead: there the section
             is chosen by the user rather than guessed from the label. */}
-        {!isOpenMode && (isUploadMode || metricsMode !== 'custom') && (
+        {takesFinancialFiles && (
+          <div style={{ marginBottom: 18, fontSize: 12, color: '#5A6080', lineHeight: 1.5 }}>
+            To add or replace financial files, use “Upload more files” on the Extraction screen.{' '}
+            <button
+              type="button"
+              onClick={() => navigate(`/quarterly-report/${selectedReportId}/extraction`)}
+              style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 700, color: '#4040C8', cursor: 'pointer' }}
+            >
+              Open Extraction →
+            </button>
+          </div>
+        )}
+        {!isOpenMode && !isUploadMode && metricsMode !== 'custom' && (
           <div style={{ marginBottom: 18, position: 'relative' }}>
             <label className="fl-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               Financial Data (Excel / CSV / Word)

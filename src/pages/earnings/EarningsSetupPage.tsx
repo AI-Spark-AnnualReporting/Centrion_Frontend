@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLicenseRoom } from '@/components/license/useLicenseRoom';
 import { LimitHint } from '@/components/license/LimitHint';
-import { reportHref, resumeHref } from './earnings-resume';
+import { isFinishedReport, reportHref, resumeHref } from './earnings-resume';
 import { useAuth } from '@/context/AuthContext';
 import { useFeaturePermissions } from '@/lib/features';
 import { earnings, ApiError } from '@/lib/api';
@@ -47,7 +47,13 @@ function Block({ n, title, children }: { n: number; title: string; children: Rea
 }
 
 // Read a report id out of a FastAPI 409 body (shape unknown → read defensively).
-function readConflict(err: ApiError): { message: string; reportId: string | null } {
+interface ReportConflict {
+  message: string;
+  reportId: string | null;
+  approved: boolean;
+}
+
+function readConflict(err: ApiError): ReportConflict {
   const body = (err.body ?? {}) as Record<string, unknown>;
   const detail = body.detail;
   const detailObj =
@@ -62,7 +68,8 @@ function readConflict(err: ApiError): { message: string; reportId: string | null
   const message =
     (typeof detail === 'string' ? detail : pick(detailObj, 'message')) ??
     'An active earnings report already exists for this period.';
-  return { message, reportId };
+  const approved = isFinishedReport(pick(detailObj, 'existing_report_status'));
+  return { message, reportId, approved };
 }
 
 export default function EarningsSetupPage() {
@@ -88,7 +95,7 @@ export default function EarningsSetupPage() {
   const [continueStage, setContinueStage] = useState<'idle' | 'creating' | 'uploading'>('idle');
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<{ message: string; reportId: string | null } | null>(null);
+  const [conflict, setConflict] = useState<ReportConflict | null>(null);
 
   // The draft created for THIS setup session. Uploads are report-scoped (D-22),
   // so the draft must exist before uploading — we create it once and reuse the
@@ -345,9 +352,11 @@ export default function EarningsSetupPage() {
               <button
                 type="button"
                 className="btn bs bsm"
-                onClick={() => navigate(resumeHref(conflict.reportId))}
+                onClick={() =>
+                  navigate(conflict.approved ? `/earnings/${conflict.reportId}/report` : resumeHref(conflict.reportId))
+                }
               >
-                Open existing draft
+                {conflict.approved ? 'View approved report' : 'Open existing draft'}
               </button>
             )}
           </div>

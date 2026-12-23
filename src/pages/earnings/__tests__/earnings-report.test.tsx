@@ -32,8 +32,6 @@ const h = vi.hoisted(() => {
     getEarningsSections: vi.fn(),
     getEarningsReportSummary: vi.fn(),
     produceEarningsReport: vi.fn(),
-    produceEarningsSection: vi.fn(),
-    extractSectionInput: vi.fn(),
     patchEarningsSectionContent: vi.fn(),
     approveEarningsReport: vi.fn(),
     downloadEarningsExport: vi.fn(),
@@ -57,8 +55,6 @@ vi.mock('@/lib/api', () => ({
     getEarningsSections: (...a: unknown[]) => h.getEarningsSections(...a),
     getEarningsReportSummary: (...a: unknown[]) => h.getEarningsReportSummary(...a),
     produceEarningsReport: (...a: unknown[]) => h.produceEarningsReport(...a),
-    produceEarningsSection: (...a: unknown[]) => h.produceEarningsSection(...a),
-    extractSectionInput: (...a: unknown[]) => h.extractSectionInput(...a),
     patchEarningsSectionContent: (...a: unknown[]) => h.patchEarningsSectionContent(...a),
     approveEarningsReport: (...a: unknown[]) => h.approveEarningsReport(...a),
     downloadEarningsExport: (...a: unknown[]) => h.downloadEarningsExport(...a),
@@ -584,7 +580,7 @@ describe('EarningsReportPage', () => {
     expect(screen.getByPlaceholderText(/Type the missing information/)).toBeInTheDocument();
   });
 
-  it('a needs_input section shows a text input + upload, not the plain "awaiting" message', async () => {
+  it('a needs_input section shows a text input, not the plain "awaiting" message', async () => {
     h.getEarningsSections.mockResolvedValueOnce({
       sections: [
         COVER,
@@ -602,13 +598,14 @@ describe('EarningsReportPage', () => {
     renderPage();
     expect(await screen.findByText('Awaiting financial data')).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Type the missing information/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Upload a document to extract from' })).toBeInTheDocument();
+    // There is no upload here: the server has no endpoint for it.
+    expect(screen.queryByRole('button', { name: /Upload a document/ })).not.toBeInTheDocument();
     expect(screen.queryByText('This section is awaiting generation.')).not.toBeInTheDocument();
     // Save is disabled until there's text to save.
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
-  it('typing into a needs_input section and saving calls produceEarningsSection with the typed text', async () => {
+  it('typing into a needs_input section and saving stores the typed text as an edit', async () => {
     h.getEarningsSections.mockResolvedValueOnce({
       sections: [
         COVER,
@@ -623,49 +620,20 @@ describe('EarningsReportPage', () => {
       cover_template_key: 'classic',
       locked: false,
     });
-    h.produceEarningsSection.mockResolvedValueOnce(
-      sec({ section_code: 'capital_allocation', title: 'Capital Allocation', content: 'SAR 12M returned to shareholders.', feeder_status: 'ready' }),
-    );
+    const typed = 'We returned SAR 12M to shareholders this quarter.';
+    h.patchEarningsSectionContent.mockResolvedValueOnce({
+      section_code: 'capital_allocation', status: 'produced', content: typed, grounding_violations: [],
+    });
     renderPage();
     const textarea = await screen.findByPlaceholderText(/Type the missing information/);
-    fireEvent.change(textarea, { target: { value: 'We returned SAR 12M to shareholders this quarter.' } });
+    fireEvent.change(textarea, { target: { value: typed } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(h.produceEarningsSection).toHaveBeenCalledWith('rep-1', 'capital_allocation', {
-        user_input: 'We returned SAR 12M to shareholders this quarter.',
-      }),
+      expect(h.patchEarningsSectionContent).toHaveBeenCalledWith('rep-1', 'capital_allocation', { content: typed }),
     );
-    // The section now shows its real (backend-produced) content.
-    expect(await screen.findByText('SAR 12M returned to shareholders.')).toBeInTheDocument();
-  });
-
-  it('uploading a document extracts text into the textarea for review — without saving anything', async () => {
-    h.getEarningsSections.mockResolvedValueOnce({
-      sections: [
-        COVER,
-        sec({
-          section_code: 'capital_allocation',
-          title: 'Capital Allocation',
-          content: null,
-          feeder_status: 'needs_input',
-          feeder_message: 'Awaiting financial data',
-        }),
-      ],
-      cover_template_key: 'classic',
-      locked: false,
-    });
-    h.extractSectionInput.mockResolvedValueOnce('Extracted: SAR 12M buyback completed in Q1.');
-    renderPage();
-    await screen.findByText('Awaiting financial data');
-    const file = new File(['dummy'], 'buyback-note.pdf', { type: 'application/pdf' });
-    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(fileInput, { target: { files: [file] } });
-    await waitFor(() =>
-      expect(h.extractSectionInput).toHaveBeenCalledWith('rep-1', 'capital_allocation', file),
-    );
-    const textarea = (await screen.findByPlaceholderText(/Type the missing information/)) as HTMLTextAreaElement;
-    await waitFor(() => expect(textarea.value).toBe('Extracted: SAR 12M buyback completed in Q1.'));
-    expect(h.produceEarningsSection).not.toHaveBeenCalled();
+    // The form is gone and the text is part of the report.
+    expect(await screen.findByText(typed)).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Type the missing information/)).not.toBeInTheDocument();
   });
 
   it('an external section (permanently unfixable) never shows the input form', async () => {
@@ -1002,5 +970,18 @@ describe('EarningsReportPage — Generate with nothing to generate', () => {
     // It re-read the report rather than sitting on a run that does not exist.
     await waitFor(() => expect(h.getEarningsSections).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/resilient full-year performance/)).toBeInTheDocument();
+  });
+});
+
+describe('EarningsReportPage — status could not be checked', () => {
+  it('offers Retry instead of Approve & lock, then Approve once the status is known', async () => {
+    h.userRef.current = { company_id: 'co-1', company_name: 'Acme', role: 'admin' };
+    h.getEarningsReportSummary.mockRejectedValueOnce(new Error('offline'));
+    renderPage();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.queryByRole('button', { name: 'Approve & lock' })).not.toBeInTheDocument();
+    h.getEarningsReportSummary.mockResolvedValue({ report_id: 'rep-1', status: 'draft' });
+    fireEvent.click(retry);
+    expect(await screen.findByRole('button', { name: 'Approve & lock' })).toBeInTheDocument();
   });
 });

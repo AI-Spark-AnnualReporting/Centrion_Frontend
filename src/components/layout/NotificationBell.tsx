@@ -551,6 +551,9 @@ export function NotificationBell() {
     }
   };
 
+  // An index failure clears when its retry succeeds, never by reading it.
+  const canMarkRead = items.some((n) => n.unread && n.type !== 'board_index_failed');
+
   const markAllRead = () => {
     // Index failures are deliberately left alone: there is nothing to mark read
     // on the server, and the failure is still real until someone retries it.
@@ -665,7 +668,7 @@ export function NotificationBell() {
                 </span>
               )}
             </div>
-            {unreadCount > 0 && (
+            {canMarkRead && (
               <button
                 type="button"
                 className="notif-clear"

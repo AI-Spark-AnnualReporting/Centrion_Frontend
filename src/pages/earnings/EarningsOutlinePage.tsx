@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { DragEvent, KeyboardEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useRememberStep, reachedStepNumber } from './earnings-resume';
+import { isFinishedReport, useRememberStep, reachedStepNumber } from './earnings-resume';
 import { useAuth } from '@/context/AuthContext';
 import { earnings, ApiError } from '@/lib/api';
 import { startedRun } from '@/lib/run-handle';
@@ -62,9 +62,9 @@ export default function EarningsOutlinePage() {
   const reached = reachedStepNumber(reportId, 2);
   const navigate = useNavigate();
   const { user } = useAuth();
-  // The outline endpoints are report-scoped (no company_id). Read it defensively
-  // so a null user never crashes the page.
-  void (user?.company_id ?? null);
+  const companyId = user?.company_id ?? null;
+  // An approved report can only be viewed: the server refuses to change it.
+  const [approved, setApproved] = useState(false);
 
   const [included, setIncluded] = useState<EarningsOutlineSection[]>([]);
   const [available, setAvailable] = useState<EarningsOutlineSection[]>([]);
@@ -145,6 +145,22 @@ export default function EarningsOutlinePage() {
       cancelled = true;
     };
   }, [reportId, retryKey, applyResponse]);
+
+  // Is the report approved? A failed check leaves the page as it is — the server
+  // still refuses to change an approved report, and says so.
+  useEffect(() => {
+    if (!reportId || !companyId) return;
+    let cancelled = false;
+    earnings
+      .getEarningsReportSummary(companyId, reportId)
+      .then((summary) => {
+        if (!cancelled) setApproved(isFinishedReport(summary?.status));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [reportId, companyId]);
 
   // ── Toggle inclusion ──────────────────────────────────────────────────────
   // Required sections and unavailable optionals can't move (their toggles are
@@ -321,6 +337,7 @@ export default function EarningsOutlinePage() {
         navigate(`/earnings/${reportId}/preview`);
         return;
       }
+      setSaving(false);
       setProduceRun(started);
     } catch (err: unknown) {
       setSaveError(apiErrorMessage(err, "Couldn't start building the report."));
@@ -340,8 +357,12 @@ export default function EarningsOutlinePage() {
         <GeneratingScreen
           phase={phase}
           errorMessage={phase === 'failed' ? producePoll.run?.error_message ?? null : null}
+          cancelLabel="Back to outline"
           onCancel={() => setProduceRun(null)}
-          onRetry={() => setProduceRun(null)}
+          onRetry={() => {
+            setProduceRun(null);
+            void handleContinue();
+          }}
           onKeepWaiting={restartProduce}
         />
       );
@@ -368,7 +389,7 @@ export default function EarningsOutlinePage() {
   if (loading) {
     return (
       <div>
-        <EarningsStepper activeStep={2} reportId={reportId} reachedStep={reached} />
+        <EarningsStepper activeStep={2} reportId={reportId} reachedStep={reached} locked={approved} />
         <div className="card" style={{ padding: 0 }}>
           <Spinner pad={80} />
         </div>
@@ -379,7 +400,7 @@ export default function EarningsOutlinePage() {
   if (error && included.length === 0 && available.length === 0) {
     return (
       <div>
-        <EarningsStepper activeStep={2} reportId={reportId} reachedStep={reached} />
+        <EarningsStepper activeStep={2} reportId={reportId} reachedStep={reached} locked={approved} />
         <div
           className="card"
           role="alert"
@@ -404,13 +425,15 @@ export default function EarningsOutlinePage() {
 
   return (
     <div>
-      <EarningsStepper activeStep={2} reportId={reportId} reachedStep={reached} />
+      <EarningsStepper activeStep={2} reportId={reportId} reachedStep={reached} locked={approved} />
       <div style={{ marginBottom: 14 }}>
         <h1 style={{ fontSize: 15, fontWeight: 800, color: INK, margin: '0 0 4px' }}>
-          Arrange your report outline
+          {approved ? 'Report outline' : 'Arrange your report outline'}
         </h1>
         <p style={{ margin: 0, fontSize: 12, color: MUTED }}>
-          Reorder and toggle the sections your report will include, then continue.
+          {approved
+            ? 'This report is approved and locked, so its outline can only be viewed.'
+            : 'Reorder and toggle the sections your report will include, then continue.'}
         </p>
       </div>
 
@@ -429,16 +452,17 @@ export default function EarningsOutlinePage() {
           No outline is available for this report yet.
         </div>
       ) : (
-        <>
+        // Disabled as a whole once approved: every toggle, name and prompt inside.
+        <fieldset disabled={approved} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
           <OutlineGroup
             title="Report sections"
-            subtitle={`${includedCount} in report · drag to reorder`}
+            subtitle={approved ? `${includedCount} in report` : `${includedCount} in report · drag to reorder`}
             sections={included}
             group="included"
             startNumber={0}
             emptyText="No sections included yet — add some from below."
             onToggle={toggleSection}
-            drag={drag}
+            drag={approved ? undefined : drag}
             expandedCode={expandedCode}
             onToggleExpand={(code) =>
               setExpandedCode((prev) => (prev === code ? null : code))
@@ -466,7 +490,7 @@ export default function EarningsOutlinePage() {
               setPrompts((p) => ({ ...p, [code]: v }))
             }
           />
-        </>
+        </fieldset>
       )}
 
       {/* Footer */}
@@ -485,14 +509,20 @@ export default function EarningsOutlinePage() {
         <span style={{ fontSize: 12, color: FAINT }}>
           {includedCount} section{includedCount === 1 ? '' : 's'} · in your order
         </span>
-        <button
-          className="btn bp"
-          onClick={() => void handleContinue()}
-          disabled={saving || includedCount === 0}
-          style={{ opacity: saving || includedCount === 0 ? 0.6 : 1 }}
-        >
-          {saving ? 'Saving…' : 'Build report →'}
-        </button>
+        {approved ? (
+          <button className="btn bp" onClick={() => navigate(`/earnings/${reportId}/report`)}>
+            View report →
+          </button>
+        ) : (
+          <button
+            className="btn bp"
+            onClick={() => void handleContinue()}
+            disabled={saving || includedCount === 0}
+            style={{ opacity: saving || includedCount === 0 ? 0.6 : 1 }}
+          >
+            {saving ? 'Saving…' : 'Build report →'}
+          </button>
+        )}
       </div>
 
       {pendingDrop && (

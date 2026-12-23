@@ -207,3 +207,15 @@ describe("board report indexing failures in the bell", () => {
     expect(screen.getByText("The AI assistant can't read this report yet")).toBeTruthy();
   });
 });
+
+describe("Mark all read", () => {
+  it("is not offered when only an index failure is left, since it can't clear one", async () => {
+    listThreads.mockReset().mockResolvedValue({ threads: [] });
+    listSystemNotifications.mockReset().mockResolvedValue({ notifications: [] });
+    listReadiness.mockReset().mockResolvedValue({ notifications: [] });
+    listIndexFailures.mockReset().mockResolvedValue({ failures: [FAILURE] });
+    await openPanel();
+    await screen.findByRole("button", { name: "Try again" });
+    expect(screen.queryByRole("button", { name: "Mark all read" })).not.toBeInTheDocument();
+  });
+});

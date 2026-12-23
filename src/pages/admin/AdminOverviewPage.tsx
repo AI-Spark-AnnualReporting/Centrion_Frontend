@@ -263,11 +263,6 @@ export default function AdminOverviewPage() {
         <Card style={{ flex: 3, minWidth: 0 }}>
           <SectionTitle
             title="Recent activity"
-            right={
-              <span style={{ fontSize: 11, fontWeight: 700, color: PRIMARY, cursor: 'pointer' }}>
-                Full audit log →
-              </span>
-            }
           />
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {(data.recent_activity ?? []).slice(0, 10).map((a, i) => (

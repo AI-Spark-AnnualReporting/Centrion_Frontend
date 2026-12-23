@@ -39,6 +39,11 @@ const STEP_ORDER: EarningsStep[] = ['outline', 'preview', 'report'];
 // unfinished here.
 const FINISHED_STATUSES = ['approved', 'locked', 'published', 'complete', 'completed'];
 
+/** True once a report is approved or locked, so it can only be viewed. */
+export function isFinishedReport(status: string | null | undefined): boolean {
+  return !!status && FINISHED_STATUSES.includes(status);
+}
+
 interface StepHint {
   step: EarningsStep;
   savedAt: number;

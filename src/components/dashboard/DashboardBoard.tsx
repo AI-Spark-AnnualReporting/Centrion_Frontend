@@ -7,6 +7,7 @@ import {
   type TeamMember,
 } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { canCreateFeature } from '@/lib/features';
 import type { Meeting } from '@/types/meeting';
 import type {
   CompanyQuestion,
@@ -170,6 +171,7 @@ function sortLeadership(members: TeamMember[]): TeamMember[] {
 export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const canSchedule = canCreateFeature(user, 'board_meetings');
   const companyId = user?.company_id ?? null;
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -349,13 +351,15 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
               <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', marginBottom: 2 }}>No upcoming meetings</div>
               <div style={{ fontSize: 10, color: 'rgba(255,255,255,.5)', marginBottom: 14 }}>Your schedule is clear.</div>
               <div style={{ height: 60 }} />
-              <button
-                onClick={() => navigate('/meetings')}
-                className="btn"
-                style={{ width: '100%', justifyContent: 'center', background: 'rgba(255,255,255,.12)', color: '#C7D2FE', border: '1px solid rgba(255,255,255,.18)', fontSize: 11, borderRadius: 8, padding: 7, cursor: 'pointer' }}
-              >
-                Schedule Meeting →
-              </button>
+              {canSchedule && (
+                <button
+                  onClick={() => navigate('/meetings', { state: { schedule: true } })}
+                  className="btn"
+                  style={{ width: '100%', justifyContent: 'center', background: 'rgba(255,255,255,.12)', color: '#C7D2FE', border: '1px solid rgba(255,255,255,.18)', fontSize: 11, borderRadius: 8, padding: 7, cursor: 'pointer' }}
+                >
+                  Schedule Meeting →
+                </button>
+              )}
             </>
           )}
         </div>
@@ -379,12 +383,14 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
             ) : upcoming.length === 0 ? (
               <div style={{ padding: '24px 0', textAlign: 'center', fontSize: 11, color: '#9BA3C4' }}>
                 No upcoming meetings.{' '}
-                <button
-                  onClick={() => navigate('/meetings')}
-                  style={{ background: 'none', border: 'none', color: '#4040C8', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11 }}
-                >
-                  Schedule one →
-                </button>
+                {canSchedule && (
+                  <button
+                    onClick={() => navigate('/meetings', { state: { schedule: true } })}
+                    style={{ background: 'none', border: 'none', color: '#4040C8', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontSize: 11 }}
+                  >
+                    Schedule one →
+                  </button>
+                )}
               </div>
             ) : (
               upcoming.slice(0, 2).map((mtg, i, arr) => {

@@ -23,7 +23,7 @@ import { Spinner } from '@/components/shared/Spinner';
 import { BoardReportCard } from '@/components/annual-report/BoardReportCard';
 import type { Sector } from '@/types/company';
 import type { BoardIssuerProfile, BoardReportSummary } from '@/types/board';
-import { errorMessage, profileFromCompany, readBoardConflict } from './board-helpers';
+import { errorMessage, profileFromCompany, readBoardConflict, type BoardConflict } from './board-helpers';
 import { boardResumeHref } from './board-resume';
 import {
   Block,
@@ -68,7 +68,7 @@ export default function BoardSetupPage() {
   // (before it checks the limit), and that must keep working.
   const boardRoom = useLicenseRoom('board_report', 'Board Reports');
   const [error, setError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<{ message: string; reportId: string | null } | null>(null);
+  const [conflict, setConflict] = useState<BoardConflict | null>(null);
 
   const [reports, setReports] = useState<BoardReportSummary[]>([]);
   const [listLoading, setListLoading] = useState(true);
@@ -238,9 +238,15 @@ export default function BoardSetupPage() {
               <button
                 type="button"
                 className="btn bs bsm"
-                onClick={() => navigate(boardResumeHref(conflict.reportId!))}
+                onClick={() =>
+                  navigate(
+                    conflict.approved
+                      ? `/board-report/${conflict.reportId}/report`
+                      : boardResumeHref(conflict.reportId!),
+                  )
+                }
               >
-                Continue existing report
+                {conflict.approved ? 'View approved report' : 'Continue existing report'}
               </button>
             )}
           </div>

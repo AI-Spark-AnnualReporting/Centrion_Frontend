@@ -30,6 +30,7 @@ const h = vi.hoisted(() => {
   return {
     navigateMock: vi.fn(),
     getEarningsOutline: vi.fn(),
+    getEarningsReportSummary: vi.fn(),
     renameEarningsSection: vi.fn(),
     saveEarningsOutline: vi.fn(),
     getEarningsSourceLines: vi.fn(),
@@ -52,6 +53,7 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: h.userRef.curr
 vi.mock('@/lib/api', () => ({
   earnings: {
     getEarningsOutline: (...a: unknown[]) => h.getEarningsOutline(...a),
+    getEarningsReportSummary: (...a: unknown[]) => h.getEarningsReportSummary(...a),
     saveEarningsOutline: (...a: unknown[]) => h.saveEarningsOutline(...a),
     getEarningsSourceLines: (...a: unknown[]) => h.getEarningsSourceLines(...a),
     selectEarningsLines: (...a: unknown[]) => h.selectEarningsLines(...a),
@@ -127,6 +129,7 @@ const renderPage = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   h.userRef.current = { company_id: 'co-1', company_name: 'Acme' };
+  h.getEarningsReportSummary.mockResolvedValue({ report_id: 'rep-1', status: 'draft' });
   h.produceEarningsFigureFreeSections.mockResolvedValue({ run_id: 'r', poll_url: '/p' });
   h.buildEarningsReport.mockResolvedValue({ run_id: 'r', poll_url: '/p' });
   h.getEarningsOutline.mockResolvedValue(OUTLINE);
@@ -653,4 +656,16 @@ describe('EarningsOutlinePage', () => {
     await waitFor(() => expect(h.buildEarningsReport).toHaveBeenCalledWith('rep-1'));
   });
 
+});
+
+describe('EarningsOutlinePage — approved report', () => {
+  it('can only be viewed: no Build report, and the toggles are off', async () => {
+    h.getEarningsOutline.mockResolvedValue(OUTLINE);
+    h.getEarningsReportSummary.mockResolvedValue({ report_id: 'rep-1', status: 'approved' });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'View report →' }));
+    expect(h.navigateMock).toHaveBeenCalledWith('/earnings/rep-1/report');
+    expect(screen.queryByRole('button', { name: /Build report/ })).not.toBeInTheDocument();
+    for (const toggle of screen.getAllByRole('checkbox')) expect(toggle).toBeDisabled();
+  });
 });

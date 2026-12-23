@@ -174,6 +174,34 @@ describe("Annual Report Validator page", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it("a dropped connection is not a failed validation: Check again picks up the same run", async () => {
+    start.mockResolvedValue({ job_id: "job_1" });
+    poll.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await renderPage();
+    fillMinimalForm();
+    fireEvent.click(screen.getByRole("button", { name: /validate report/i }));
+
+    const again = await screen.findByRole("button", { name: "Check again" });
+    expect(screen.getByText("We lost the connection")).toBeInTheDocument();
+    expect(screen.queryByText("Validation did not finish")).not.toBeInTheDocument();
+
+    poll.mockResolvedValue({ job_id: "job_1", status: "running", stage: "Reading", validation: null, error: null });
+    fireEvent.click(again);
+    await waitFor(() => expect(poll).toHaveBeenCalledTimes(2));
+    expect(poll).toHaveBeenLastCalledWith("job_1");
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("an answer that refuses the run is still shown as a failure", async () => {
+    start.mockResolvedValue({ job_id: "job_1" });
+    poll.mockRejectedValue(new MockApiError(404, "Not Found", { detail: "Validation not found" }, "/validation-jobs/job_1"));
+    await renderPage();
+    fillMinimalForm();
+    fireEvent.click(screen.getByRole("button", { name: /validate report/i }));
+    expect(await screen.findByText("Validation did not finish", {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check again" })).not.toBeInTheDocument();
+  });
+
   it("shows skeleton cards while the gallery is loading, not a blank gap", () => {
     list.mockReturnValue(new Promise(() => {})); // never resolves within this test
     const { container } = render(<AnnualReportValidatorPage />);

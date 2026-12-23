@@ -21,6 +21,25 @@ export function useFeatureAccess() {
   return { isVisible, visibleFeatures: user?.visible_features ?? [] };
 }
 
+// The report modules the dashboard and the calendar link to, and who can open
+// them. Must match the route guards in App.tsx. The first match wins, so the
+// longer path comes first.
+const MODULE_PAGES: { path: string; feature: FeatureKey; roles?: string[] }[] = [
+  { path: "/reports/quarterly", feature: "quarterly_report" },
+  { path: "/reports", feature: "esg_validator" },
+  { path: "/annual-report", feature: "annual_report", roles: ["admin", "ir", "spark_internal"] },
+];
+
+export const NO_MODULE_ACCESS = "You don't have access to this module. Ask your admin.";
+
+/** Can this user open the module page at `path`? A page not listed here is open. */
+export function canOpenModulePage(user: AuthUser | null | undefined, path: string): boolean {
+  const page = MODULE_PAGES.find((p) => path.startsWith(p.path));
+  if (!page) return true;
+  if (page.roles && !page.roles.includes(user?.role ?? "")) return false;
+  return isFeatureVisible(user, page.feature);
+}
+
 // Action-level checks, for features whose page shows a create form/action
 // (e.g. a validator's config form + "Run") alongside a read list (previous
 // reports/history). create implies read (a user who can create a report can

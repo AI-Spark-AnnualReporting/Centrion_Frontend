@@ -85,6 +85,10 @@ export default function EarningsReportPage() {
   const [sectionsLocked, setSectionsLocked] = useState(false);
   const [reportStatus, setReportStatus] = useState<EarningsReportSummary | null>(null);
   const locked = sectionsLocked || FINISHED_STATUSES.includes(reportStatus?.status ?? '');
+  // Whether we know if the report is approved. Until we do, nothing offers to
+  // approve it.
+  const [statusCheck, setStatusCheck] = useState<'loading' | 'known' | 'failed'>('loading');
+  const [statusRetryKey, setStatusRetryKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -150,18 +154,21 @@ export default function EarningsReportPage() {
   useEffect(() => {
     if (!reportId || !companyId) return;
     let cancelled = false;
+    setStatusCheck('loading');
     earnings
       .getEarningsReportSummary(companyId, reportId)
       .then((summary) => {
-        if (!cancelled) setReportStatus(summary);
+        if (cancelled) return;
+        setReportStatus(summary);
+        setStatusCheck('known');
       })
       .catch(() => {
-        /* status just won't upgrade past whatever sectionsLocked already says */
+        if (!cancelled) setStatusCheck('failed');
       });
     return () => {
       cancelled = true;
     };
-  }, [reportId, companyId, retryKey]);
+  }, [reportId, companyId, retryKey, statusRetryKey]);
 
   // ── Poll while a produce run is active ──────────────────────────────────────
   useEffect(() => {
@@ -296,46 +303,30 @@ export default function EarningsReportPage() {
     [reportId, sections],
   );
 
-  // ── Needs-input: save the user's text (typed or extracted-then-edited) ──────
-  // Reuses the section-produce route with user_input — the backend turns it
-  // into real, mode-appropriate content and updates the section's feeder.
-  // Confirmed live: this response is minimal (section_code/status/content/
-  // error only) — no title/mode/source_type — so only the fields it actually
-  // carries are merged in; everything else (title, mode, …) keeps its prior,
-  // known-good value instead of being overwritten with the normalizer's
-  // code-as-title fallback.
+  // ── Needs-input: save the text the user typed ─────────────────────────────
+  // Saved as an edit, not through /produce: produce writes the section from the
+  // sources again and ignores what was typed. The server marks the section
+  // produced, so it is included in the export.
   const handleSaveSectionInput = useCallback(
     async (code: string, text: string) => {
       if (!reportId) return;
-      const updated = await earnings.produceEarningsSection(reportId, code, { user_input: text });
+      const patch = await earnings.patchEarningsSectionContent(reportId, code, { content: text });
       setSections((list) =>
         list.map((s) =>
           s.section_code === code
             ? {
                 ...s,
-                content: updated.content,
-                status: updated.status,
-                feeder_status: updated.feeder_status,
-                feeder_message: updated.feeder_message,
-                source_label: updated.source_label,
-                source_ref: updated.source_ref,
-                confidence: updated.confidence,
-                flag: updated.flag,
+                content: patch.content,
+                status: patch.status,
+                feeder_status: null,
+                feeder_message: null,
                 edited: true,
+                grounding_flag: (patch.grounding_violations ?? []).join(', ') || null,
+                grounding_acknowledged: false,
               }
             : s,
         ),
       );
-    },
-    [reportId],
-  );
-
-  // Extract text from an uploaded file to prefill the needs-input textarea —
-  // never touches section state itself; the form owns the draft until Save.
-  const handleExtractSectionInput = useCallback(
-    (code: string, file: File) => {
-      if (!reportId) return Promise.reject(new Error('Missing report id.'));
-      return earnings.extractSectionInput(reportId, code, file);
     },
     [reportId],
   );
@@ -557,7 +548,7 @@ export default function EarningsReportPage() {
               <GenerateProgress sections={sections} />
             ) : (
               <>
-                {needsGenerate && (
+                {needsGenerate && !locked && (
                   <div
                     className="card"
                     style={{ padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}
@@ -582,8 +573,6 @@ export default function EarningsReportPage() {
                       coverTemplateKey={coverTemplateKey}
                       locked={locked}
                       onSave={(content) => handleSaveSection(coverSection.section_code, content)}
-                      onSaveInput={(text) => handleSaveSectionInput(coverSection.section_code, text)}
-                      onExtractInput={(file) => handleExtractSectionInput(coverSection.section_code, file)}
                       onAcknowledgeFlag={() => acknowledgeFlag(coverSection.section_code)}
                     />
                   </div>
@@ -624,7 +613,6 @@ export default function EarningsReportPage() {
                           locked={locked}
                           onSave={(content) => handleSaveSection(s.section_code, content)}
                           onSaveInput={(text) => handleSaveSectionInput(s.section_code, text)}
-                          onExtractInput={(file) => handleExtractSectionInput(s.section_code, file)}
                           onAcknowledgeFlag={() => acknowledgeFlag(s.section_code)}
                         />
                       </section>
@@ -652,6 +640,8 @@ export default function EarningsReportPage() {
               approvedAt={reportStatus?.approved_at ?? null}
               blockers={blockers}
               approving={approving}
+              statusCheck={locked ? 'known' : statusCheck}
+              onRetryStatus={() => setStatusRetryKey((k) => k + 1)}
               onApprove={handleApprove}
               onExport={handleExport}
             />

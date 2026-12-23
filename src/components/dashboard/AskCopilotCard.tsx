@@ -40,9 +40,11 @@ export function AskCopilotCard() {
           <button
             type="button"
             onClick={() => go(q)}
-            style={{ flexShrink: 0, fontSize: 12.5, fontWeight: 800, color: '#3736AE', background: '#fff', border: 'none', borderRadius: 9, padding: '9px 16px', cursor: 'pointer' }}
+            disabled={!q.trim()}
+            title={q.trim() ? undefined : 'Type a question first'}
+            style={{ flexShrink: 0, fontSize: 12.5, fontWeight: 800, color: '#3736AE', background: '#fff', border: 'none', borderRadius: 9, padding: '9px 16px', cursor: q.trim() ? 'pointer' : 'not-allowed', opacity: q.trim() ? 1 : 0.6 }}
           >
-            Open Copilot
+            Ask Copilot
           </button>
         </div>
 

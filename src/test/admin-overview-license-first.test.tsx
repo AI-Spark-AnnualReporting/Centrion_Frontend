@@ -98,4 +98,11 @@ describe('Admin Console: License card first', () => {
     await waitFor(() => expect(screen.getByText('Reports generated')).toBeInTheDocument());
     expect(screen.queryByText('LICENSE CARD')).toBeNull();
   });
+
+  it('shows no audit log link, because there is no audit log page', async () => {
+    overview.mockResolvedValue(OVERVIEW);
+    renderPage();
+    await screen.findByText('Reports generated');
+    expect(screen.queryByText(/Full audit log/)).not.toBeInTheDocument();
+  });
 });

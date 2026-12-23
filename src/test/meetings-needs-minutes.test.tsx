@@ -27,7 +27,7 @@ vi.mock('@/lib/api', () => ({
 }));
 
 vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'u1', company_id: 'co-1', role: 'admin', full_name: 'A', company_name: 'Acme' } }),
+  useAuth: () => ({ user: { id: 'u1', company_id: 'co-1', role: 'admin', full_name: 'A', company_name: 'Acme', permissions: { board_meetings: { read: true, create: true } } } }),
 }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/components/ScheduleMeetingModal', () => ({ default: () => <div>schedule-modal</div> }));

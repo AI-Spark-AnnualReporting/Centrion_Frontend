@@ -258,7 +258,7 @@ export default function BoardSourcesPage() {
         {generated && !locked && (
           <Notice tone="green">
             This report has been generated, so its source documents are read-only. Use{' '}
-            <b>Regenerate all</b> on the Outline step to rebuild it.
+            <b>Update changed sections</b> on the Outline step to bring it up to date.
           </Notice>
         )}
         {!readOnly && missingRequired.length > 0 && (

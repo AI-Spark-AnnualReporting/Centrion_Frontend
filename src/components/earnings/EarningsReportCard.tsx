@@ -33,7 +33,8 @@ export function EarningsReportCard({
   report: EarningsReportSummary;
   onOpen: (report: EarningsReportSummary) => void;
 }) {
-  const generated = formatGenDate(report.generated_at);
+  // The server fills generated_at with the day the report was created.
+  const started = formatGenDate(report.generated_at);
   const actionText = `${report.action || 'Open'} →`;
 
   return (
@@ -95,7 +96,7 @@ export function EarningsReportCard({
           {actionText}
         </span>
         <span style={{ fontSize: 10, color: '#9BA3C4' }}>
-          {generated ? `Generated ${generated}` : 'In progress'}
+          {started ? `Started ${started}` : 'In progress'}
         </span>
       </div>
     </div>

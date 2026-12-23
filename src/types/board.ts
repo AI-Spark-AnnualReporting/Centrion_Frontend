@@ -322,6 +322,8 @@ export interface BoardOutlineResponse {
   counts: BoardCounts;
   /** All 46 registry sections, including the ones that don't apply. */
   sections: BoardOutlineSection[];
+  /** The run still generating this report. Only on GET; missing from an older server. */
+  active_run?: { run_id: string; poll_url: string } | null;
 }
 
 /** Array order IS display order. */

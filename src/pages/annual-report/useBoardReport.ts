@@ -18,10 +18,12 @@ export const BOARD_STEPS: { label: string; path: (reportId: string) => string }[
 export function useBoardReport(reportId: string) {
   const [summary, setSummary] = useState<BoardReportDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     if (!reportId) return;
     let cancelled = false;
+    setError(null);
     boardReports
       .getReport(reportId)
       .then((res) => {
@@ -33,11 +35,14 @@ export function useBoardReport(reportId: string) {
     return () => {
       cancelled = true;
     };
-  }, [reportId]);
+  }, [reportId, retryKey]);
 
   return {
     summary,
     error,
+    /** False until the report loads: we can't say yet whether it is approved. */
+    statusKnown: summary !== null,
+    retry: () => setRetryKey((k) => k + 1),
     // The server precomputes this; `isBoardLocked` is only the fallback for a
     // response that predates the field.
     locked: summary?.locked ?? isBoardLocked(summary?.status),

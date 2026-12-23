@@ -508,7 +508,13 @@ export function DashboardWorkspace({ company: companyProp, companyName }: { comp
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
               {docs.length === 0 ? (
                 <div style={{ fontSize: 12.5, color: '#9BA3C4', padding: '8px 0' }}>
-                  No documents yet. <button type="button" onClick={() => navigate('/docs')} style={{ color: ACCENT, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>Upload your reports →</button>
+                  No documents yet.{' '}
+                  {/* The upload page is for admins only. */}
+                  {isAdmin ? (
+                    <button type="button" onClick={() => navigate('/upload-reports')} style={{ color: ACCENT, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>Upload your reports →</button>
+                  ) : (
+                    'Ask your admin to upload reports.'
+                  )}
                 </div>
               ) : (
                 docs.map((doc, i) => {

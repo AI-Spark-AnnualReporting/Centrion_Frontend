@@ -30,6 +30,8 @@ export function PublishBar({
   approvedAt,
   blockers,
   approving,
+  statusCheck = 'known',
+  onRetryStatus,
   onApprove,
   onExport,
   onOpenCoverPicker,
@@ -42,6 +44,9 @@ export function PublishBar({
   approvedAt?: string | null;
   blockers: EarningsApproveBlocker[] | null;
   approving: boolean;
+  // Until the report's status is known, neither its status nor Approve is shown.
+  statusCheck?: 'loading' | 'known' | 'failed';
+  onRetryStatus?: () => void;
   onApprove: () => void;
   onExport: (format: EarningsExportFormat) => Promise<void>;
   // Opens the cover-design + brand-color picker. Omitted → the card is hidden.
@@ -69,7 +74,18 @@ export function PublishBar({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Status */}
-      <ReportStatusCard approved={locked} approvedAt={approvedAt} />
+      {statusCheck === 'known' && <ReportStatusCard approved={locked} approvedAt={approvedAt} />}
+      {statusCheck === 'failed' && (
+        <div className="card" role="alert" style={{ padding: '14px 16px' }}>
+          <SectionHeader>Report status</SectionHeader>
+          <p style={{ margin: '0 0 10px', fontSize: 11.5, color: DANGER, lineHeight: 1.5 }}>
+            We couldn't check if this report is approved.
+          </p>
+          <button type="button" className="btn bs" style={{ width: '100%' }} onClick={onRetryStatus}>
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Optional report details (rendered only when the page supplies them) */}
       {details && details.length > 0 && (
@@ -117,7 +133,7 @@ export function PublishBar({
       )}
 
       {/* Approve & lock */}
-      {isAdmin && !locked && (
+      {isAdmin && !locked && statusCheck === 'known' && (
         <div>
           <button
             className="btn bp"

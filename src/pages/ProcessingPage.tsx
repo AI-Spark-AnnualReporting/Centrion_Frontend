@@ -513,7 +513,6 @@ export default function ProcessingPage() {
           phase={phase}
           errorMessage={phase === "failed" ? poll.run.error_message : null}
           onCancel={() => navigate("/reports/quarterly", { replace: true })}
-          onRetry={() => navigate("/reports/quarterly", { replace: true })}
           onKeepWaiting={restart}
           period={state.period ?? null}
           companyName={user?.company_name ?? null}
@@ -646,7 +645,6 @@ export default function ProcessingPage() {
       phase={phase}
       errorMessage={phase === "failed" ? poll.run.error_message : null}
       onCancel={() => navigate("/reports", { replace: true })}
-      onRetry={() => navigate("/reports", { replace: true })}
       onKeepWaiting={restart}
       fileName={fileNameFor(poll, state)}
       nodes={poll.nodes}

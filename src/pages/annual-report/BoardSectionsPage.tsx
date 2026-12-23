@@ -168,8 +168,9 @@ export default function BoardSectionsPage() {
         {locked && <LockedNotice />}
         {anyProduced && !locked && (
           <Notice tone="green">
-            This report has been generated, so the section list is read-only. <b>Regenerate all</b>{' '}
-            on the Outline step rebuilds it from your documents.
+            This report has been generated, so the section list is read-only.{' '}
+            <b>Update changed sections</b> on the Outline step brings it up to date with your
+            documents.
           </Notice>
         )}
 

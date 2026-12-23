@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
 import { meetings as meetingsApi } from '@/lib/api';
+import { canCreateFeature } from '@/lib/features';
 import type { Meeting } from '@/types/meeting';
 import { SHORT_MONTHS, toLocalDate, formatTime } from '@/lib/calendar';
 
@@ -24,6 +26,8 @@ const TYPE_BADGE: Record<string, string> = {
 
 export function BoardMeetingsCard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canSchedule = canCreateFeature(user, 'board_meetings');
   const [meetings, setMeetings] = useState<Meeting[] | null>(null);
 
   useEffect(() => {
@@ -60,7 +64,10 @@ export function BoardMeetingsCard() {
         <div style={{ padding: '18px 0', fontSize: 12.5, color: '#9BA3C4' }}>Loading…</div>
       ) : upcoming.length === 0 ? (
         <div style={{ padding: '18px 2px', fontSize: 12.5, color: '#9BA3C4', lineHeight: 1.6 }}>
-          No upcoming meetings. <button type="button" onClick={() => navigate('/meetings')} style={{ color: ACCENT, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>Schedule one →</button>
+          No upcoming meetings.{' '}
+          {canSchedule && (
+            <button type="button" onClick={() => navigate('/meetings', { state: { schedule: true } })} style={{ color: ACCENT, fontWeight: 700, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}>Schedule one →</button>
+          )}
         </div>
       ) : (
         upcoming.map(({ m, date }, i) => {

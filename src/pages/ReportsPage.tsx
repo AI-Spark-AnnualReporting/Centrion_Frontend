@@ -3,8 +3,9 @@ import { Spinner } from '@/components/shared/Spinner';
 import { useLicenseRoom } from '@/components/license/useLicenseRoom';
 import { LimitHint } from '@/components/license/LimitHint';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { getSectors, lookups, reports as reportsApi } from '@/lib/api';
+import { ApiError, agentRuns, getSectors, lookups, reports as reportsApi } from '@/lib/api';
 import {
+  clearActivePipeline,
   loadActivePipeline,
   type ActivePipelineRecord,
 } from '@/lib/active-pipeline';
@@ -266,6 +267,7 @@ export default function ReportsPage() {
   const [resumableRun, setResumableRun] = useState<ActivePipelineRecord | null>(
     null,
   );
+  const [resumableDone, setResumableDone] = useState(false);
 
   const { user } = useAuth();
   const companyId = user?.company_id ?? null;
@@ -277,8 +279,37 @@ export default function ReportsPage() {
   // also means returning to the original company still finds its run waiting.
   // A no-op for every other role — their two ids are always the same.
   useEffect(() => {
+    setResumableRun(null);
+    setResumableDone(false);
     const stored = loadActivePipeline();
-    setResumableRun(stored && stored.companyId === companyId ? stored : null);
+    if (!stored || stored.companyId !== companyId) return;
+
+    // The run may have ended while the user was away, so ask before saying it
+    // is still going.
+    let cancelled = false;
+    agentRuns
+      .getByPollUrl(stored.pollUrl)
+      .then((run) => {
+        if (cancelled) return;
+        if (run.status === 'failed') {
+          clearActivePipeline();
+          return;
+        }
+        setResumableDone(run.status === 'completed');
+        setResumableRun(stored);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 404) {
+          clearActivePipeline();
+          return;
+        }
+        // Couldn't check: keep the banner, the next page will say.
+        setResumableRun(stored);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [companyId]);
   const location = useLocation();
   const navigate = useNavigate();
@@ -860,7 +891,7 @@ export default function ReportsPage() {
         >
           <div style={{ flex: 1, fontSize: 12, color: '#1A1D2E' }}>
             <div style={{ fontWeight: 700, marginBottom: 2 }}>
-              A validator is still processing
+              {resumableDone ? 'Your report is ready' : 'A report is still processing'}
             </div>
             <div style={{ color: '#5A6080' }}>
               {resumableRun.fileName
@@ -896,7 +927,7 @@ export default function ReportsPage() {
               cursor: 'pointer',
             }}
           >
-            Resume watching
+            {resumableDone ? 'Open report' : 'Watch progress'}
           </button>
         </div>
       )}
@@ -933,7 +964,7 @@ export default function ReportsPage() {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleReportCardClick(r); }
                         }}
-                        title="Continue this quarterly report"
+                        title={isApprovedReport(r) ? 'View this quarterly report' : 'Continue this quarterly report'}
                         style={{ background: '#fff', borderRadius: 14, overflow: 'hidden', border: '1px solid #E2E4F0', display: 'flex', flexDirection: 'column', cursor: 'pointer', transition: 'transform .15s ease, box-shadow .15s ease' }}
                         onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.transform = 'translateY(-2px)'; (e.currentTarget as HTMLDivElement).style.boxShadow = '0 8px 22px rgba(26,29,46,.08)'; }}
                         onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.transform = 'none'; (e.currentTarget as HTMLDivElement).style.boxShadow = 'none'; }}
@@ -985,7 +1016,7 @@ export default function ReportsPage() {
                         </div>
                         <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 1 }}>
                           <span style={{ fontSize: 11, fontWeight: 700, color: '#4040C8', background: 'rgba(64,64,200,.08)', padding: '4px 10px', borderRadius: 999 }}>
-                            Continue →
+                            {isApprovedReport(r) ? 'View →' : 'Continue →'}
                           </span>
                           <span style={{ fontSize: 10, color: '#9BA3C4' }}>
                             {r.generated_at ? `Generated ${formatGenDate(r.generated_at)}` : 'In progress'}

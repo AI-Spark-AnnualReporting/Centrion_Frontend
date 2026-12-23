@@ -72,6 +72,8 @@ export default function SubscriptionPage() {
   const [error, setError] = useState('');
   // Set = the Contact us popup is open, with that Enterprise card's details.
   const [contactFor, setContactFor] = useState<{ planId: string; contact: PlanContact | null } | null>(null);
+  // When the Enterprise request that is still open was sent; null = none open.
+  const [quoteRequestedAt, setQuoteRequestedAt] = useState<string | null>(null);
   const [startingPlanId, setStartingPlanId] = useState<string | null>(null);
   const [check, setCheck] = useState<PlanCheck>(null);
   const [understood, setUnderstood] = useState(false);
@@ -86,6 +88,7 @@ export default function SubscriptionPage() {
       .then(([planList, now]) => {
         setPlans(planList.items);
         setCatalogue(planList.modules_catalogue);
+        setQuoteRequestedAt(planList.quote_requested_at ?? null);
         setCurrent(now);
         setError('');
       })
@@ -151,6 +154,13 @@ export default function SubscriptionPage() {
   const ordered = orderPlans(plans.filter((plan) => matchesDuration(plan, duration)), activePlanId);
 
   const buttonFor = (plan: PlanForClient) => {
+    if (plan.duration === 'enterprise' && quoteRequestedAt) {
+      return (
+        <button type="button" className="sub-pc-buy" disabled title="Centriyon will send you a plan.">
+          Request sent · {formatLicenseDate(quoteRequestedAt.slice(0, 10))}
+        </button>
+      );
+    }
     if (plan.duration === 'enterprise') {
       return <button type="button" className="sub-pc-buy" onClick={() => setContactFor({ planId: plan.id, contact: plan.contact })}>Contact us</button>;
     }
@@ -185,7 +195,7 @@ export default function SubscriptionPage() {
             contact={contactFor.contact}
             defaultName={user?.full_name ?? ''}
             onClose={() => setContactFor(null)}
-            onSent={() => undefined}
+            onSent={() => setQuoteRequestedAt(new Date().toISOString())}
           />
         )}
       </FormDialog>

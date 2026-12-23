@@ -538,6 +538,17 @@ export default function PreviewPage() {
     [patchSection],
   );
 
+  /** Skip a section, or undo that. Skipping only lets the user continue: a
+   *  section with no content is left out of the report either way. */
+  const toggleSkipped = (code: string) => {
+    setSkipped((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
+    });
+  };
+
   const total = sections.length;
   const section = sections[currentIndex] ?? null;
 
@@ -685,7 +696,7 @@ export default function PreviewPage() {
                   file={sectionFile[section.section_code] ?? null}
                   onFileChange={(f) => handleExtract(section, f)}
                   onProduce={() => handleProduce(section)}
-                  onSkip={() => setSkipped((s) => new Set(s).add(section.section_code))}
+                  onSkip={() => toggleSkipped(section.section_code)}
                   skipped={skipped.has(section.section_code)}
                   companyId={companyId}
                   reportId={reportId ?? null}
@@ -1046,7 +1057,7 @@ function SectionPanel({
           onClick={onSkip}
           style={{ background: 'none', border: 'none', fontSize: 13, color: MUTED, cursor: 'pointer', padding: 0, textDecoration: 'underline', textUnderlineOffset: 2 }}
         >
-          {skipped ? 'Skipped — will be flagged' : 'Skip for now'}
+          {skipped ? 'Skipped, left out of the report · Undo' : 'Skip for now'}
         </button>
         {!isAttach && (
           <button

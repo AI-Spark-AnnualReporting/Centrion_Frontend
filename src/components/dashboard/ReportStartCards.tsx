@@ -1,4 +1,6 @@
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { NO_MODULE_ACCESS, canOpenModulePage } from '@/lib/features';
 
 // The three "start a report" cards (ESG / Quarterly / Annual). Shared between the
 // first-run Welcome screen (full) and the personal Workspace dashboard (compact).
@@ -12,6 +14,7 @@ interface ReportCard {
   cta: string;
   accent: string; // solid accent (text, checks, button)
   headerGradient: string;
+  path: string; // the page it opens, for the access check
   onOpen: (navigate: ReturnType<typeof useNavigate>) => void;
   icon: React.ReactNode;
 }
@@ -27,6 +30,7 @@ const CARDS: ReportCard[] = [
     cta: 'Open ESG Studio',
     accent: '#16A34A',
     headerGradient: 'linear-gradient(135deg,#14532D,#16A34A)',
+    path: '/reports',
     onOpen: (navigate) => navigate('/reports'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
@@ -44,6 +48,7 @@ const CARDS: ReportCard[] = [
     cta: 'Open Quarterly',
     accent: '#4040C8',
     headerGradient: 'linear-gradient(135deg,#2E2E9E,#4747CC)',
+    path: '/reports/quarterly',
     onOpen: (navigate) => navigate('/reports/quarterly'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
@@ -62,6 +67,7 @@ const CARDS: ReportCard[] = [
     cta: 'Open Annual',
     accent: '#7C3AED',
     headerGradient: 'linear-gradient(135deg,#4C1D95,#7C3AED)',
+    path: '/annual-report',
     onOpen: (navigate) => navigate('/annual-report'),
     icon: (
       <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
@@ -90,11 +96,14 @@ export interface MiniExtraCard {
   accent: string;
   headerGradient: string;
   icon: React.ReactNode;
+  path?: string;
   onOpen: (navigate: ReturnType<typeof useNavigate>) => void;
 }
 
 export function ReportStartCards({ mini = false, extraCards = [] }: { mini?: boolean; extraCards?: MiniExtraCard[] }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isOpenToUser = (path?: string) => !path || canOpenModulePage(user, path);
 
   // Mini — slim horizontal tiles (icon + title + Open). Minimal screen area;
   // used on the personal workspace dashboard right under the hero.
@@ -117,9 +126,11 @@ export function ReportStartCards({ mini = false, extraCards = [] }: { mini?: boo
             <button
               type="button"
               onClick={() => c.onOpen(navigate)}
-              style={{ fontSize: 11.5, fontWeight: 700, color: c.accent, background: `${c.accent}14`, border: 'none', borderRadius: 8, padding: '7px 11px', cursor: 'pointer', flexShrink: 0 }}
+              disabled={!isOpenToUser(c.path)}
+              title={isOpenToUser(c.path) ? undefined : NO_MODULE_ACCESS}
+              style={{ fontSize: 11.5, fontWeight: 700, color: c.accent, background: `${c.accent}14`, border: 'none', borderRadius: 8, padding: '7px 11px', cursor: isOpenToUser(c.path) ? 'pointer' : 'not-allowed', opacity: isOpenToUser(c.path) ? 1 : 0.55, flexShrink: 0 }}
             >
-              Open →
+              {isOpenToUser(c.path) ? 'Open →' : '🔒 No access'}
             </button>
           </div>
         ))}
@@ -186,6 +197,8 @@ export function ReportStartCards({ mini = false, extraCards = [] }: { mini?: boo
             <button
               type="button"
               onClick={() => c.onOpen(navigate)}
+              disabled={!isOpenToUser(c.path)}
+              title={isOpenToUser(c.path) ? undefined : NO_MODULE_ACCESS}
               style={{
                 width: '100%',
                 padding: '10px 14px',
@@ -195,7 +208,8 @@ export function ReportStartCards({ mini = false, extraCards = [] }: { mini?: boo
                 color: '#fff',
                 fontSize: 12.5,
                 fontWeight: 700,
-                cursor: 'pointer',
+                cursor: isOpenToUser(c.path) ? 'pointer' : 'not-allowed',
+                opacity: isOpenToUser(c.path) ? 1 : 0.55,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -203,7 +217,7 @@ export function ReportStartCards({ mini = false, extraCards = [] }: { mini?: boo
                 marginTop: 'auto',
               }}
             >
-              {c.cta} →
+              {isOpenToUser(c.path) ? `${c.cta} →` : '🔒 No access'}
             </button>
           </div>
         </div>
