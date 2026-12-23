@@ -15,6 +15,7 @@ import { ApiError, boardReports } from '@/lib/api';
 import { usePipelinePoll } from '@/hooks/use-pipeline-poll';
 import { Spinner } from '@/components/shared/Spinner';
 import { EditableSectionContent } from '@/components/quarterly/EditableSectionContent';
+import { ApproveConfirmDialog } from '@/components/quarterly/ApproveConfirmDialog';
 import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import type { BoardOutlineSection, BoardSection, BoardSectionLayout } from '@/types/board';
 import {
@@ -28,6 +29,7 @@ import {
   errorMessage,
   isBoardCoverSection,
   isBoardExcluded,
+  isHumanAuthored,
   readExistingRunId,
   REQ_TEXT,
   toBoardProduced,
@@ -119,6 +121,12 @@ export default function BoardPreviewPage() {
     fileName: string;
     run_id: string;
     poll_url: string;
+  } | null>(null);
+  // A chosen document waiting for the user to agree that it replaces their text.
+  const [pendingUpload, setPendingUpload] = useState<{
+    code: string;
+    slot: string;
+    file: File;
   } | null>(null);
   // Extraction is only half of it — the section is written from the document
   // afterwards, and that leg is a separate request. Held until BOTH finish, so
@@ -250,6 +258,23 @@ export default function BoardPreviewPage() {
     },
     [reportId],
   );
+
+  // An upload rewrites the whole section, so ask first when a person changed it.
+  const requestUpload = (code: string, slot: string, file: File) => {
+    const section = sections.find((s) => s.section_code === code);
+    if (section && isHumanAuthored(section)) {
+      setPendingUpload({ code, slot, file });
+      return;
+    }
+    void handleUploadFile(code, slot, file);
+  };
+
+  const confirmUpload = () => {
+    if (!pendingUpload) return;
+    const { code, slot, file } = pendingUpload;
+    setPendingUpload(null);
+    void handleUploadFile(code, slot, file);
+  };
 
   // No node timeline on this panel, so don't fetch one. Short cadence because
   // the whole wait is short: at 3s, up to three of those seconds are spent
@@ -489,7 +514,7 @@ export default function BoardPreviewPage() {
                 onProfilesSaved={handleProfilesSaved}
                 onRefine={handleRefine}
                 onConfirm={handleConfirm}
-                onUploadFile={handleUploadFile}
+                onUploadFile={requestUpload}
                 onChooseLayout={() => {
                   setLayoutError(null);
                   setLayoutFor(active.section_code);
@@ -516,6 +541,22 @@ export default function BoardPreviewPage() {
           error={layoutError}
           onApply={(l) => void handleLayout(layoutFor, l)}
           onClose={() => setLayoutFor(null)}
+        />
+      )}
+
+      {pendingUpload && (
+        <ApproveConfirmDialog
+          title="Replace your changes?"
+          description={
+            <>
+              You changed this section. Uploading <b>{pendingUpload.file.name}</b> will rewrite it,
+              and your changes will be lost.
+            </>
+          }
+          confirmLabel="Upload & rewrite"
+          cancelLabel="Keep my text"
+          onConfirm={confirmUpload}
+          onClose={() => setPendingUpload(null)}
         />
       )}
 
@@ -1228,8 +1269,8 @@ function SectionPanel({
         />
       )}
 
-      {/* A written section keeps the upload too — replacing the document it was
-          read from is the fix when the wrong one fed it, and re-reading beats
+      {/* A written section keeps the upload too — a new document is
+          the fix when the wrong one fed it, and re-reading beats
           retyping. `NeedsInput` renders its own, so this covers the rest. */}
       {!readOnly && (produced || s.status === 'empty') && !editing && (
         working ? (
@@ -1239,7 +1280,7 @@ function SectionPanel({
             <AttachDocument
               code={s.section_code}
               slot={slot}
-              label="Replace the supporting document"
+              label="Upload a document & rewrite this section"
               disabled={!!busy}
               onUploadFile={onUploadFile}
             />

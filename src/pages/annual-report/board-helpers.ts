@@ -341,6 +341,14 @@ export const BOARD_MEETING_SECTIONS = ['BR35', 'BR36'];
  */
 export const BOARD_PROFILE_SECTIONS = ['BR32'];
 
+/**
+ * True when a person changed this section, by hand or with Refine. Rewriting it
+ * would lose their work. Mirrors _is_human_authored in Centriton's board.py.
+ */
+export function isHumanAuthored(section: BoardSection): boolean {
+  return !!(section.feeder?.edited || section.feeder?.refined);
+}
+
 /** Every type the platform ingests. Mirrors config.ALLOWED_EXTENSIONS. */
 export const BOARD_UPLOAD_ACCEPT = '.pdf,.docx,.xlsx,.csv,.txt';
 
@@ -548,11 +556,18 @@ function pick(o: Record<string, unknown>, ...keys: string[]): string | null {
   return null;
 }
 
+export interface BoardConflict {
+  message: string;
+  reportId: string | null;
+  /** The existing report is approved, so it can only be viewed. */
+  approved: boolean;
+}
+
 /**
  * A 409 from `POST /reports` — an unfinished report already exists for this
  * company and year. The body shape isn't fixed, so read it defensively.
  */
-export function readBoardConflict(err: ApiError): { message: string; reportId: string | null } {
+export function readBoardConflict(err: ApiError): BoardConflict {
   const body = (err.body ?? {}) as Record<string, unknown>;
   const detail = body.detail;
   const detailObj = isRec(detail) ? detail : {};
@@ -562,7 +577,8 @@ export function readBoardConflict(err: ApiError): { message: string; reportId: s
   const message =
     (typeof detail === 'string' ? detail : pick(detailObj, 'message')) ??
     'A board report already exists for this financial year.';
-  return { message, reportId };
+  const approved = isBoardLocked(pick(detailObj, 'existing_report_status'));
+  return { message, reportId, approved };
 }
 
 /**

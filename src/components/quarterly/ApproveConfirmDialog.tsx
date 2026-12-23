@@ -12,6 +12,8 @@ export function ApproveConfirmDialog({
   onClose,
   title = 'Approve and lock this report?',
   confirmLabel = 'Approve & Lock',
+  cancelLabel = 'Cancel',
+  description,
   children,
 }: {
   approving?: boolean;
@@ -21,6 +23,9 @@ export function ApproveConfirmDialog({
   /** Defaults keep the original quarterly wording. */
   title?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
+  /** Replaces the approval copy. Set it whenever the dialog isn't approving. */
+  description?: React.ReactNode;
   /** Rendered under the copy — the board flow lists its approval blockers here. */
   children?: React.ReactNode;
 }) {
@@ -56,9 +61,13 @@ export function ApproveConfirmDialog({
         <div style={{ padding: '20px 22px 4px' }}>
           <div style={{ fontSize: 16, fontWeight: 800, color: DARK }}>{title}</div>
           <p style={{ margin: '10px 0 0', fontSize: 13, color: MUTED, lineHeight: 1.6 }}>
-            By approving, you confirm the report content is final. After this you will{' '}
-            <strong>NOT</strong> be able to edit any section, regenerate content, or change the
-            outline. The report will be locked and available for export.
+            {description ?? (
+              <>
+                By approving, you confirm the report content is final. After this you will{' '}
+                <strong>NOT</strong> be able to edit any section, regenerate content, or change the
+                outline. The report will be locked and available for export.
+              </>
+            )}
           </p>
           {children}
           {error && <div style={{ marginTop: 10, fontSize: 12, color: '#DC2626' }}>{error}</div>}
@@ -66,7 +75,7 @@ export function ApproveConfirmDialog({
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, padding: '18px 22px' }}>
           <button type="button" className="btn bs" onClick={onClose} disabled={approving} style={{ fontSize: 13, padding: '9px 18px' }}>
-            Cancel
+            {cancelLabel}
           </button>
           <button
             type="button"

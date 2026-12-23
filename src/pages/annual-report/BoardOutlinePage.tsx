@@ -147,11 +147,12 @@ export default function BoardOutlinePage() {
     void boardReports
       .getOutline(reportId)
       .then((res) => {
-        if (!cancelled) {
-          setAnyProduced(
-            (res.sections ?? []).some((s) => s.status === 'produced' || s.status === 'locked'),
-          );
-        }
+        if (cancelled) return;
+        setAnyProduced(
+          (res.sections ?? []).some((s) => s.status === 'produced' || s.status === 'locked'),
+        );
+        // Still generating, e.g. after a page refresh: go back to watching it.
+        if (res.active_run) setRun(res.active_run);
       })
       .catch(() => {});
     void boardReports
@@ -297,7 +298,7 @@ export default function BoardOutlinePage() {
     }
   }, [reportId, flushSave]);
 
-  // Confirm before a full regenerate — it is minutes of work, not because it is
+  // Confirm before an update — it can be minutes of work, not because it is
   // destructive: the server preserves edited and refined sections itself.
   const generate = useCallback(() => {
     if (anyProduced) {
@@ -402,8 +403,8 @@ export default function BoardOutlinePage() {
         )}
         {anyProduced && !locked && (
           <Notice tone="green">
-            This report has been generated. <b>Regenerate all</b> rebuilds it from your documents
-            using the structure below.
+            This report has been generated. <b>Update changed sections</b> writes again only the
+            sections whose documents or structure changed.
           </Notice>
         )}
         {!readOnly && !anyProduced && missingRequired.length > 0 && (
@@ -493,10 +494,10 @@ export default function BoardOutlinePage() {
                 className="btn bs"
                 onClick={generate}
                 disabled={missingRequired.length > 0}
-                title="Re-run every section from your source documents"
+                title="Write again only the sections whose documents or structure changed"
                 style={{ padding: '10px 18px', fontSize: 13 }}
               >
-                Regenerate all
+                Update changed sections
               </button>
             )}
             <button
@@ -684,8 +685,9 @@ function SectionRow({
 function RegenerateDialog({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   return (
     <ApproveConfirmDialog
-      title="Regenerate every section?"
-      confirmLabel="Regenerate"
+      title="Update the changed sections?"
+      confirmLabel="Update"
+      description="Sections whose documents or structure changed are written again. This can take a few minutes."
       onConfirm={onConfirm}
       onClose={onCancel}
     >
@@ -702,7 +704,7 @@ function RegenerateDialog({ onConfirm, onCancel }: { onConfirm: () => void; onCa
         }}
       >
         <b style={{ color: '#16803C' }}>Your own work is kept.</b> Sections you edited by hand or
-        refined with AI are left exactly as they are — only the rest are rewritten.
+        refined with AI are left exactly as they are, and so are sections where nothing changed.
       </div>
     </ApproveConfirmDialog>
   );
