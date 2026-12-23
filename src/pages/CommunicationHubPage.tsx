@@ -2295,7 +2295,7 @@ export default function CommunicationHubPage() {
         <div>
           <h1 style={{ fontSize: 25, fontWeight: 800, color: '#1A1D2E', letterSpacing: '-.4px' }}>Communication Hub</h1>
           <p style={{ fontSize: 13, color: '#7A8199', marginTop: 6, maxWidth: 620 }}>
-            Every report in one place. On each one, brief the team, email investors, or publish it.
+            Every report in one place. On each one, brief the team or email investors.
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
@@ -2333,7 +2333,7 @@ export default function CommunicationHubPage() {
             <span style={{ fontSize: 12, fontWeight: 700, color: '#5A6080' }}>Each report:</span>
             <LegendDot color="#7C3AED" label="Internal — brief & sign-off" />
             <LegendDot color="#16A34A" label="External — email investors" />
-            <LegendDot color="#0EA5C4" label="Publish — to your platform" />
+            <LegendDot color="#0EA5C4" label="Publish — coming soon" />
           </div>
 
           {/* Report / thread list */}

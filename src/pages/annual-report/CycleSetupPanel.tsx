@@ -70,6 +70,8 @@ export interface CycleSetupPanelProps {
   withoutLead: number;
   canSubmit: boolean;
   submitting: boolean;
+  /** The departments on screen are the ones already saved: nothing new to submit. */
+  submitted: boolean;
   /** The section list is being (re)built: submitting now would use an unfinished list. */
   building: boolean;
   /** Result of the last submit: one of them is shown under the button. */
@@ -85,6 +87,7 @@ export default function CycleSetupPanel({
   withoutLead,
   canSubmit,
   submitting,
+  submitted,
   building,
   message,
   error,
@@ -98,6 +101,7 @@ export default function CycleSetupPanel({
 
   let note = `${left} of ${steps.length} steps left`;
   if (left === 0) note = 'Assigns the departments. The cycle stays in draft.';
+  if (submitted) note = 'The project manager can now kick off the cycle.';
   if (building) note = "Building sections… Submit is available when it's done.";
 
   return (
@@ -123,9 +127,9 @@ export default function CycleSetupPanel({
         type="button"
         style={{ width: '100%', justifyContent: 'center' }}
         onClick={onSubmit}
-        disabled={!canSubmit || submitting || building}
+        disabled={!canSubmit || submitting || submitted || building}
       >
-        {submitting ? 'Submitting…' : '✓ Submit cycle'}
+        {submitButtonLabel(submitting, submitted)}
       </button>
 
       {message || error ? (
@@ -148,6 +152,12 @@ export default function CycleSetupPanel({
       )}
     </aside>
   );
+}
+
+/** What the main button says: to do, in progress, or done. */
+function submitButtonLabel(submitting: boolean, submitted: boolean): string {
+  if (submitting) return 'Submitting…';
+  return submitted ? '✓ Submitted' : '✓ Submit cycle';
 }
 
 /** One step: its number (✓ when done), title and status line. Jumps to its card. */

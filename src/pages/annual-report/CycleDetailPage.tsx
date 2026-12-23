@@ -337,6 +337,15 @@ function buildSavedLeads(
   return saved;
 }
 
+/** True when the departments on screen are exactly the ones saved on the cycle. */
+function departmentsAreSaved(
+  assigned: DepartmentAssignment[],
+  savedLeads: Map<string, SavedDepartmentLead>,
+): boolean {
+  if (assigned.length !== savedLeads.size) return false;
+  return assigned.every((a) => savedLeads.has(a.department_id));
+}
+
 type AssignmentItem = AssignDepartmentsPayload['assignments'][number];
 
 /**
@@ -632,6 +641,7 @@ export default function CycleDetailPage() {
   const canSaveDepartments =
     assigned.length > 0 && everyDepartmentHasLead(assigned, allDepartments, selfLeadName);
   const canSubmit = chosenSource !== null && canSaveDepartments;
+  const submitted = canSubmit && departmentsAreSaved(assigned, savedLeads);
 
   // The Cycle setup panel's steps scroll to the card where each one is done, and
   // flash it briefly so the eye lands on it.
@@ -1019,6 +1029,7 @@ export default function CycleDetailPage() {
           withoutLead={departmentsWithoutLead(assigned, allDepartments, selfLeadName)}
           canSubmit={canSubmit}
           submitting={submitting}
+          submitted={submitted}
           building={sectionsBusy}
           message={submitMsg}
           error={submitErr}

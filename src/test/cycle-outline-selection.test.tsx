@@ -133,15 +133,21 @@ describe("Outline card", () => {
     const overview = overviewWith("system");
     overview.departments = [
       { department_id: "dep_fin", department_name: "Finance", department_code: "FIN" },
+      { department_id: "dep_hr", department_name: "HR", department_code: "HR" },
     ] as never[];
     api.overview.mockResolvedValue(overview);
     api.sections.mockResolvedValue(SECTIONS);
     api.listDepartments.mockResolvedValue([
       { id: "dep_fin", department_name: "Finance", department_code: "FIN", has_hod: true, is_active: true },
+      { id: "dep_hr", department_name: "HR", department_code: "HR", has_hod: true, is_active: true },
     ]);
     api.assignDepartments.mockResolvedValue({ success: true, message: "", assignments_created: 1, assignments_removed: 1, assignments: [] });
     renderPage();
 
+    // Opened again after a submit: nothing changed yet, so nothing to submit.
+    expect(await screen.findByRole("button", { name: /Submitted/ })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove HR" }));
     const submit = await screen.findByRole("button", { name: /Submit cycle/ });
     await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);

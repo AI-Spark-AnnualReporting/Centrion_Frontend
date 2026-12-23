@@ -23,6 +23,7 @@ function renderPanel(props: Partial<React.ComponentProps<typeof CycleSetupPanel>
       withoutLead={0}
       canSubmit={false}
       submitting={false}
+      submitted={false}
       building={false}
       message=""
       error=""
@@ -77,6 +78,12 @@ describe("CycleSetupPanel", () => {
     fireEvent.click(button);
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/The cycle stays in draft/)).toBeInTheDocument();
+  });
+
+  it("says Submitted and stays off when there is nothing new to submit", () => {
+    renderPanel({ outlineChosen: true, departmentCount: 1, canSubmit: true, submitted: true });
+    expect(screen.getByRole("button", { name: /Submitted/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Submit cycle/ })).not.toBeInTheDocument();
   });
 
   it("stays disabled while the sections are being built", () => {
