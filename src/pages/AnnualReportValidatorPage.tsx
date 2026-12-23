@@ -61,7 +61,15 @@ type RunState =
   // retryable: whether "Validate again" can work - a run that failed while
   // reading its concepts or tone saved nothing to re-run with.
   | { stage: "results"; jobId: string; validation: ReportValidation; retryable: boolean }
-  | { stage: "failed"; jobId: string; message: string; retryable: boolean };
+  | { stage: "failed"; jobId: string; message: string; retryable: boolean }
+  // We couldn't reach the server. The validation itself may still be running.
+  | { stage: "disconnected"; jobId: string };
+
+/** True when we got no usable answer, so we can't say the validation failed. */
+function isConnectionProblem(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true;
+  return err.status === 429 || err.status >= 500;
+}
 
 export default function AnnualReportValidatorPage() {
   // License: every run counts, "Validate again" too.
@@ -113,7 +121,7 @@ export default function AnnualReportValidatorPage() {
   if (run.stage === "results") {
     return (
       <div className="w-full space-y-6 p-6">
-        <Button onClick={goBack} className="gap-1.5">
+        <Button variant="outline" onClick={goBack} className="gap-1.5">
           <ArrowLeft className="h-4 w-4" /> Back
         </Button>
         <PageHeader
@@ -122,14 +130,14 @@ export default function AnnualReportValidatorPage() {
           action={
             run.retryable ? (
               <span title={validatorRoom.blocked ? validatorRoom.reason : undefined}>
-                <Button variant="outline" disabled={validatorRoom.blocked} onClick={() => retry(run.jobId)}>
+                <Button disabled={validatorRoom.blocked} onClick={() => retry(run.jobId)}>
                   Validate again
                 </Button>
               </span>
             ) : (run.validation.skipped ?? []).length > 0 ? (
               // A check was skipped for an input with nothing usable in it -
               // re-running the same input would only skip it again.
-              <Button variant="outline" onClick={goBack}>
+              <Button onClick={goBack}>
                 Start a new validation
               </Button>
             ) : undefined
@@ -140,10 +148,28 @@ export default function AnnualReportValidatorPage() {
     );
   }
 
+  if (run.stage === "disconnected") {
+    return (
+      <div className="mx-auto w-full max-w-xl space-y-4 p-6">
+        <Button variant="outline" onClick={goBack} className="gap-1.5">
+          <ArrowLeft className="h-4 w-4" /> Back
+        </Button>
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+          <div>
+            <p className="text-sm font-bold text-amber-900">We lost the connection</p>
+            <p className="mt-0.5 text-sm text-amber-800">Your validation may still be running. Check again to see where it is.</p>
+          </div>
+        </div>
+        <Button onClick={() => setRun({ stage: "running", jobId: run.jobId })}>Check again</Button>
+      </div>
+    );
+  }
+
   if (run.stage === "failed") {
     return (
       <div className="mx-auto w-full max-w-xl space-y-4 p-6">
-        <Button onClick={goBack} className="gap-1.5">
+        <Button variant="outline" onClick={goBack} className="gap-1.5">
           <ArrowLeft className="h-4 w-4" /> Back
         </Button>
         <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4">
@@ -198,6 +224,10 @@ export default function AnnualReportValidatorPage() {
         });
       }
     } catch (err) {
+      if (isConnectionProblem(err)) {
+        setRun({ stage: "disconnected", jobId: job.job_id });
+        return;
+      }
       setRun({
         stage: "failed",
         jobId: job.job_id,
@@ -246,7 +276,11 @@ function RunningView({
       try {
         job = await sarValidator.poll(jobId);
       } catch (err) {
-        if (!cancelled) {
+        if (cancelled) return;
+        if (isConnectionProblem(err)) {
+          // Not through `terminal`: that plays the loader's "finished" animation.
+          onDoneRef.current({ stage: "disconnected", jobId });
+        } else {
           const message = err instanceof ApiError ? err.message : "Validation failed. Please try again.";
           setTerminal({ stage: "failed", jobId, message, retryable: false });
         }

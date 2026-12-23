@@ -38,7 +38,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 230 27% 14%;
 
-    --primary: 240 52% 52%;
+    --primary: 240 55.3% 51.8%; /* #4040C8, same as .bp */
     --primary-foreground: 0 0% 100%;
 
     --secondary: 230 20% 95%;

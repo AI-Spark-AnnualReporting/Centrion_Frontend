@@ -408,8 +408,8 @@ function KeyReady({ company, made, onDone }: { company: string; made: GeneratedL
       </div>
       <div className="sub-key-copy" aria-label="License key">{made.license_key}</div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-        <button type="button" className="btn bs" onClick={copy}>{copied ? 'Copied' : 'Copy key'}</button>
-        <button type="button" className="btn bp" onClick={onDone}>Done — back to Licenses</button>
+        <button type="button" className="btn bp" onClick={copy}>{copied ? 'Copied' : 'Copy key'}</button>
+        <button type="button" className="btn bs" onClick={onDone}>Done — back to Licenses</button>
       </div>
     </>
   );

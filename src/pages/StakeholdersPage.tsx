@@ -770,7 +770,7 @@ function CredentialBanner({ credential, onDismiss }: CredentialBannerProps) {
               fontSize: 11,
               fontWeight: 700,
               color: '#fff',
-              background: '#16A34A',
+              background: '#4040C8',
               border: 'none',
               borderRadius: 6,
               cursor: 'pointer',
