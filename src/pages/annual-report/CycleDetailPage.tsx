@@ -933,7 +933,7 @@ export default function CycleDetailPage() {
               nothing to act on for a company's own (Previous) sections. */}
           {canManage && !outlineLocked && chosenSource === 'system' && (
             <button className="btn bs bsm" type="button" disabled={sectionsBusy} onClick={() => resolveSections()}>
-              {sectionsBusy ? 'Resolving…' : '⟳ Re-resolve from current profile'}
+              {sectionsBusy ? 'Adding sections…' : 'Add missing sections'}
             </button>
           )}
         </div>

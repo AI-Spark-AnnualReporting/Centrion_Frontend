@@ -91,7 +91,7 @@ describe("Outline card", () => {
     expect(await screen.findByText("No outline selected yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Select outline" })).toBeInTheDocument();
     expect(screen.queryByText("Rebuild from this list")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Re-resolve from current profile/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Add missing sections/)).not.toBeInTheDocument();
     // The Cycle setup panel names the missing step and keeps Submit cycle disabled.
     expect(screen.getByText("Select an outline")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Submit cycle/ })).toBeDisabled();
@@ -106,7 +106,7 @@ describe("Outline card", () => {
     expect(await screen.findByText("Selected outline")).toBeInTheDocument();
     expect(screen.getByText("System · 1 section")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Change outline/ })).toBeInTheDocument();
-    expect(screen.getByText(/Re-resolve from current profile/)).toBeInTheDocument();
+    expect(screen.getByText(/Add missing sections/)).toBeInTheDocument();
     expect(screen.getByText("Table of Contents")).toBeInTheDocument();
   });
 
@@ -120,13 +120,13 @@ describe("Outline card", () => {
     expect(api.resolveSections).toHaveBeenCalledWith("cyc_1");
   });
 
-  it("hides Re-resolve on the Previous outline", async () => {
+  it("hides Add missing sections on the Previous outline", async () => {
     api.overview.mockResolvedValue(overviewWith("previous"));
     api.sections.mockResolvedValue(SECTIONS);
     renderPage();
 
     expect(await screen.findByText("Selected outline")).toBeInTheDocument();
-    expect(screen.queryByText(/Re-resolve from current profile/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Add missing sections/)).not.toBeInTheDocument();
   });
 
   it("Submit cycle sends the whole department list with replace, so removed ones go", async () => {
@@ -160,7 +160,7 @@ describe("Outline card", () => {
     expect(await screen.findByText(/1 removed/)).toBeInTheDocument();
   });
 
-  it("locks the outline once the cycle has started: no Change outline, no Re-resolve", async () => {
+  it("locks the outline once the cycle has started: no Change outline, no Add missing sections", async () => {
     api.overview.mockResolvedValue(overviewWith("system", "active"));
     api.sections.mockResolvedValue(SECTIONS);
     renderPage();
@@ -168,7 +168,7 @@ describe("Outline card", () => {
     expect(await screen.findByText("Selected outline")).toBeInTheDocument();
     expect(screen.getByText(/Locked because the cycle has started/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Change outline/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Re-resolve from current profile/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Add missing sections/)).not.toBeInTheDocument();
     expect(screen.getByText("Table of Contents")).toBeInTheDocument();
   });
 });

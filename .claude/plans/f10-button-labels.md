@@ -77,4 +77,9 @@ F10 does not name its button. W1 is the best guess and still needs confirming wi
 - Centriyon: 2,012 tests pass, 2 fail (`upload-reports`, `spark-license-key-page`). Both also fail on clean `pre-staging`.
 - AnnualReporting: type check, build and all 26 lib tests pass.
 - Open: W17 "Done" still only tries to close the tab, so the dialog stays open if the browser blocks it.
-- Open: "Re-assemble & validate" on the validation page was not in the list and keeps its name.
+
+## Same label elsewhere (2026-12-23)
+A second search across both apps and the email buttons found two buttons with the old wording:
+- Centriyon `CycleDetailPage.tsx`: "Re-resolve from current profile" is now "Add missing sections".
+- AnnualReporting `validation/page.tsx`: "Re-assemble & validate" is now "Assemble again & validate". Messages and tooltips that said "re-assemble" match it.
+- The email buttons in both backends were correct.
