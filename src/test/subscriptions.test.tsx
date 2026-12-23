@@ -445,7 +445,7 @@ describe("SparkPlanEditorPage", () => {
       status: "draft", price: null, offer_prices: { modules: { quarterly_report: 500 }, users: 500 },
     }));
     expect(toast).toHaveBeenCalledWith({ title: "Offer emailed to admin@aramco.test, cfo@aramco.test" });
-    expect(await screen.findByText(/Offer sent 2026-11-09 to admin@aramco.test, cfo@aramco.test/)).toBeInTheDocument();
+    expect(await screen.findByText(/Offer sent/)).toHaveTextContent("Offer sent on 9 Nov 2026 to admin@aramco.test, cfo@aramco.test");
     expect(screen.getByRole("button", { name: "✓ Approve for Aramco" })).toBeEnabled();   // appears once it's emailed
   });
 
@@ -465,7 +465,7 @@ describe("SparkPlanEditorPage", () => {
       name: "QA Fit Plus", ends_at: "2027-11-08", modules: ["quarterly_report", "leadership"], report_limits: { quarterly: 2 },
       max_users: 25 } });
     renderEditor("/spark/subscriptions/plan_gold/edit");
-    expect(await screen.findByText(/Their request:/)).toHaveTextContent("Current plan: QA Fit Plus (ends 2027-11-08)");
+    expect(await screen.findByText(/Their request:/)).toHaveTextContent("Current plan: QA Fit Plus (ends 8 Nov 2027)");
     expect(screen.getByRole("switch", { name: "Quarterly Report" })).toHaveTextContent("Current: 2 reports");
     expect(screen.getByRole("switch", { name: "Leadership" })).toHaveTextContent("Current: included");
     expect(screen.getByRole("switch", { name: "Earnings Report" })).not.toHaveTextContent("Current");   // not in their plan
@@ -531,7 +531,7 @@ describe("SparkPlanEditorPage", () => {
     expect(await screen.findByRole("button", { name: "✓ Approve for Aramco" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Price for the users"), { target: { value: "999" } });
     expect(screen.queryByRole("button", { name: "✓ Approve for Aramco" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Changed since you emailed it on 2026-11-09 — send the offer again/)).toBeInTheDocument();
+    expect(screen.getByText(/Changed since you emailed it/)).toHaveTextContent("Changed since you emailed it on 9 Nov 2026 — send the offer again");
     // Typing the old number back = what the client saw: Approve is back.
     fireEvent.change(screen.getByLabelText("Price for the users"), { target: { value: "0" } });
     expect(screen.getByRole("button", { name: "✓ Approve for Aramco" })).toBeInTheDocument();
@@ -913,7 +913,7 @@ describe("SparkQuotesPage", () => {
     sparkPlans.approveOffer.mockResolvedValue({});
     render(<MemoryRouter><SparkQuotesPage /></MemoryRouter>);
     expect(await screen.findByText("Offer sent", { selector: "span" })).toBeInTheDocument();
-    expect(screen.getByText("Emailed 2026-11-05 to admin@aramco.test")).toBeInTheDocument();
+    expect(screen.getByText(/^Emailed/)).toHaveTextContent("Emailed on 5 Nov 2026 to admin@aramco.test");
     expect(screen.getByRole("button", { name: "Edit offer" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "✓ Approve" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));

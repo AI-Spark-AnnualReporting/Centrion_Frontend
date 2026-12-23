@@ -2,6 +2,8 @@
 // Disclosure Timeline card (dashboard) and the Board & Meetings page, so both
 // format and place dates identically.
 
+import { plainDate } from '@/lib/time';
+
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const SHORT_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 export const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -26,6 +28,12 @@ export function formatTime(timeStr: string): string {
   return `${hour12}:${(m || 0).toString().padStart(2, '0')} ${period}`;
 }
 
+// Meetings are saved with no time zone and mean Riyadh time, as the invite
+// emails say: "2:00 PM (Riyadh)".
+export function meetingTime(timeStr: string): string {
+  return `${formatTime(timeStr)} (Riyadh)`;
+}
+
 // Whole-day difference (target − from), ignoring time-of-day.
 export function diffDays(target: Date, from: Date): number {
   const a = new Date(target.getFullYear(), target.getMonth(), target.getDate());
@@ -42,7 +50,7 @@ export function toIsoDate(d: Date): string {
 
 // "12 Dec 2025"
 export function formatDayMonth(d: Date): string {
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return plainDate(toIsoDate(d));
 }
 
 // Friendly countdown that scales the unit to the distance — days near-term, then

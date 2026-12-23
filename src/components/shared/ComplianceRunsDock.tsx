@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useComplianceRuns, type WatchedRun } from '@/context/ComplianceRunsContext';
 import { runStateLabel, runTitle } from '@/lib/compliance-runs';
-import { relativeSince } from '@/lib/time';
+import { EventTime } from './EventTime';
 
 // The progress screen is a full-bleed takeover for one specific run, and the
 // user is already looking at exactly what this dock would say about it. Only
@@ -64,7 +64,7 @@ function Row({ run, onOpen, onDismiss }: { run: WatchedRun; onOpen: () => void; 
             .join(' · ')}
         </span>
       </button>
-      <span className="cdock-row-age">{relativeSince(run.createdAt)}</span>
+      <span className="cdock-row-age"><EventTime value={run.createdAt} /></span>
       <button
         type="button"
         className="cdock-row-x"

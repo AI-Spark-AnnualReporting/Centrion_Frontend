@@ -7,6 +7,7 @@
 //
 // Plan: Centriton/.claude/plans/company-licensing.md (rounds 18 and 22)
 
+import { plainDate } from '@/lib/time';
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { license } from '@/lib/api';
@@ -34,11 +35,6 @@ export function checkHigher(value: string, current: number): Check {
 
 function digitsOnly(value: string): string {
   return value.replace(/[^0-9]/g, '');
-}
-
-function formatDate(isoDate: string | null): string {
-  if (!isoDate) return '';
-  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 function plural(count: number, word: string): string {
@@ -81,7 +77,7 @@ export function UpgradeRequestDialog({ data, companyName, startWithRenewal = fal
 
   // The request in plain words, for the footer count and the confirm step.
   const summary: string[] = [];
-  if (renewal) summary.push(`Renew my license (ends ${formatDate(data.expires_at)})`);
+  if (renewal) summary.push(`Renew my license (ends ${plainDate(data.expires_at)})`);
   limits.forEach((limit, index) => {
     if (checks[index].state !== 'ok') return;
     const after = Number(wanted[limit.key]);
@@ -144,13 +140,13 @@ export function UpgradeRequestDialog({ data, companyName, startWithRenewal = fal
           <div style={{ padding: '20px 24px' }}>
             <DialogTitle style={{ fontSize: 15, fontWeight: 800 }}>Request upgrade</DialogTitle>
             <div style={{ fontSize: 12, color: '#8A91AE', marginTop: 3 }}>
-              Current license: {formatDate(data.starts_at)} → {formatDate(data.expires_at)} · type only what you need more of
+              Current license: {plainDate(data.starts_at)} → {plainDate(data.expires_at)} · type only what you need more of
             </div>
 
             {startWithRenewal && (
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14, fontSize: 12.5, fontWeight: 600 }}>
                 <input type="checkbox" checked={renewal} onChange={(e) => setRenewal(e.target.checked)} />
-                Renew my license (ends {formatDate(data.expires_at)})
+                Renew my license (ends {plainDate(data.expires_at)})
               </label>
             )}
 

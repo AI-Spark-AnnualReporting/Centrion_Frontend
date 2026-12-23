@@ -16,6 +16,7 @@
 // Mockup: Centrion_Frontend/.claude/mockups/license-key-editor-mockup.html
 // Plan: Centriton/.claude/plans/license-key-page-and-people-checks.md
 
+import { plainDate } from '@/lib/time';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Spinner } from '@/components/shared/Spinner';
@@ -51,11 +52,6 @@ function todayText(): string {
 /** 'YYYY-MM-DD' plus n days. */
 function addDays(isoDate: string, days: number): string {
   return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-/** '2026-11-09' → '9 Nov 2026'. */
-function formatDate(isoDate: string): string {
-  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 /** Which kind of key this is, from the client's current key. */
@@ -120,7 +116,7 @@ function upgradeChanges(form: PlanLimits, current: PlanLimits, endsAt: string, c
                         catalogue: LicensableModule[]): ReviewRow[] {
   const rows: ReviewRow[] = [];
   if (endsAt !== currentEnd) {
-    rows.push({ kind: 'up', icon: '▲', name: 'End date', before: formatDate(currentEnd), after: formatDate(endsAt) });
+    rows.push({ kind: 'up', icon: '▲', name: 'End date', before: plainDate(currentEnd), after: plainDate(endsAt) });
   }
   if (form.max_users !== current.max_users) {
     rows.push({ kind: 'up', icon: '▲', name: 'Users', before: String(current.max_users), after: String(form.max_users) });
@@ -256,14 +252,14 @@ function KeyEditor({ row }: { row: KeyRow }) {
         </div>
         <div>
           <span className="sub-key-f">Start</span>
-          <div className="sub-key-fixed">{mode === 'upgrade' ? `Started ${formatDate(startsAt)}` : `Today, ${formatDate(startsAt)}`}</div>
+          <div className="sub-key-fixed">{mode === 'upgrade' ? `Started ${plainDate(startsAt)}` : `Today, ${plainDate(startsAt)}`}</div>
         </div>
         <div>
           <label>
             End
             <input className="inp" type="date" value={endsAt} min={earliestEnd} onChange={(e) => setEndsAt(e.target.value)} />
           </label>
-          {!endOk && <div className="sub-err">Not before {formatDate(earliestEnd)}</div>}        </div>
+          {!endOk && <div className="sub-err">Not before {plainDate(earliestEnd)}</div>}        </div>
         {onPrem ? (
           <div>
             <label>
@@ -302,7 +298,7 @@ function KeyEditor({ row }: { row: KeyRow }) {
             <ReviewChanges mode={mode} company={company} changes={changes} error={error} saving={saving}
               onBack={() => setReviewing(false)} onConfirm={makeKey} onPrem={onPrem}
               clientId={onPrem ? clientId.trim().toUpperCase() : ''}
-              period={`${formatDate(startsAt)} → ${formatDate(endsAt)}`} />
+              period={`${plainDate(startsAt)} → ${plainDate(endsAt)}`} />
           )}
         </DialogContent>
       </Dialog>

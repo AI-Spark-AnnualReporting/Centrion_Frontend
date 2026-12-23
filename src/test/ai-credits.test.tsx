@@ -19,7 +19,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
 });
 
 const {
-  actionName, formatCredits, formatCreditsDetail, formatDollars, formatPaidDate, isNotEnoughCreditsMessage, monthOf,
+  actionName, formatCredits, formatCreditsDetail, formatDollars, isNotEnoughCreditsMessage, monthOf,
   packMinimumPrice, packSavingPercent,
 } = await import("@/components/ai-credits/creditFormat");
 const { AiCreditsBanner, bannerText } = await import("@/components/ai-credits/AiCreditsBanner");
@@ -69,12 +69,6 @@ describe("credit helpers", () => {
     expect(packSavingPercent(packs[2], packs)).toBe(20);
     expect(packTileLine(packs[0], packs)).toBe("$50.00 · $0.100 a credit");
     expect(packTileLine(packs[1], packs)).toBe("$90.00 · save 10%");
-  });
-
-  it("shows a paid date without 'Invalid Date' (full timestamps)", () => {
-    expect(formatPaidDate("2026-11-18T12:11:00.123+00:00")).toBe("18 Nov 2026");
-    expect(formatPaidDate(null)).toBe("—");
-    expect(formatPaidDate("not a date")).toBe("—");
   });
 
   it("recognises the backend's not-enough-credits refusals", () => {

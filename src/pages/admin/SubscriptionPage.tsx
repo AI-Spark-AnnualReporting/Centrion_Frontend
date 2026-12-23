@@ -7,6 +7,7 @@
 //
 // Plan: Centriton/.claude/plans/cloud-subscriptions-v2-redesign.md
 
+import { EventTime } from '@/components/shared/EventTime';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Spinner } from '@/components/shared/Spinner';
@@ -157,7 +158,7 @@ export default function SubscriptionPage() {
     if (plan.duration === 'enterprise' && quoteRequestedAt) {
       return (
         <button type="button" className="sub-pc-buy" disabled title="Centriyon will send you a plan.">
-          Request sent · {formatLicenseDate(quoteRequestedAt.slice(0, 10))}
+          Request sent · <EventTime value={quoteRequestedAt} />
         </button>
       );
     }

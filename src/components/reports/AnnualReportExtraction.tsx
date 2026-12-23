@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { X } from 'lucide-react';
@@ -365,7 +366,7 @@ export function ContentsPage({ detail }: { detail: ReportOutlineDetail | null })
       <FactRow label="Pages in the report" value={detail.page_count} />
       <FactRow label="Why it was not found" value={detail.reason} />
       <FactRow label="Checks that failed" value={detail.failed_checks?.join(', ')} />
-      <FactRow label="Read on" value={formatDate(detail.extracted_at ?? null)} />
+      <FactRow label="Read on" value={detail.extracted_at && <EventTime value={detail.extracted_at} />} />
       {detail.entries && detail.entries.length > 0 && <ContentsEntries entries={detail.entries} />}
     </div>
   );
@@ -528,11 +529,4 @@ function humanize(key: string): string {
 function formatNumber(value: number | null | undefined): string | null {
   if (value === null || value === undefined) return null;
   return value.toLocaleString();
-}
-
-function formatDate(value: string | null): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }

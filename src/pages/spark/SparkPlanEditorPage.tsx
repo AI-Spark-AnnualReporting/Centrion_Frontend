@@ -17,6 +17,8 @@
 // Routes: /spark/subscriptions/new, /spark/subscriptions/:planId/edit
 // Plan: Centriton/.claude/plans/cloud-subscriptions-v2-redesign.md
 
+import { EventTime } from '@/components/shared/EventTime';
+import { plainDate } from '@/lib/time';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ErrorPopup, isNameTaken } from '@/components/shared/ErrorPopup';
@@ -401,15 +403,15 @@ export default function SparkPlanEditorPage() {
       {isQuote && plan?.quote && (
         <div style={{ fontSize: 12, color: '#5A6080', marginTop: -6 }}>
           Their request: <b>{plan.quote.name}</b> · {plan.quote.phone} — “{plan.quote.message}”
-          {current && <> · <b>Current plan: {current.name}</b> (ends {current.ends_at})</>}
+          {current && <> · <b>Current plan: {current.name}</b> (ends {plainDate(current.ends_at)})</>}
           {canApprove && (
             <span style={{ color: '#4040C8', fontWeight: 700, marginLeft: 8 }}>
-              · Offer sent {sentOffer!.sent_at!.slice(0, 10)} to {(sentOffer!.sent_to ?? []).join(', ')}
+              · Offer sent <EventTime value={sentOffer!.sent_at} inSentence /> to {(sentOffer!.sent_to ?? []).join(', ')}
             </span>
           )}
           {changedSinceSent && (
             <span style={{ color: '#D97706', fontWeight: 700, marginLeft: 8 }}>
-              · Changed since you emailed it on {sentOffer!.sent_at!.slice(0, 10)} — send the offer again
+              · Changed since you emailed it <EventTime value={sentOffer!.sent_at} inSentence /> — send the offer again
             </span>
           )}
         </div>

@@ -3,12 +3,14 @@
 //
 // Route: /spark/companies/:companyId · Plan: Centriton/.claude/plans/spark-company-dashboard.md
 
+import { EventTime } from '@/components/shared/EventTime';
+import { plainDate } from '@/lib/time';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Spinner } from '@/components/shared/Spinner';
-import { formatCredits, formatCreditsDetail, formatDollars, formatPaidDate } from '@/components/ai-credits/creditFormat';
-import { CreditsLeft, Meter, PlanStatusChip, daysUntil, formatDay } from '@/components/spark/companyKpis';
+import { formatCredits, formatCreditsDetail, formatDollars } from '@/components/ai-credits/creditFormat';
+import { CreditsLeft, Meter, PlanStatusChip, daysUntil } from '@/components/spark/companyKpis';
 import { roleMeta } from '@/constants/roles';
 import { spark } from '@/lib/api';
 import type { SparkCompanyDashboard, UsageRange } from '@/types/spark';
@@ -101,14 +103,16 @@ export default function SparkCompanyDashboardPage() {
 
 function Header({ dashboard }: { dashboard: SparkCompanyDashboard }) {
   const { company, plan } = dashboard;
-  const details = [company.jurisdiction, company.created_at ? `joined ${formatPaidDate(company.created_at)}` : '']
-    .filter(Boolean).join(' · ');
   const daysLeft = plan && plan.status === 'active' ? daysUntil(plan.ends_at) : null;
   return (
     <div className="card" style={{ padding: '16px 18px', display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
       <div>
         <div style={{ fontSize: 18, fontWeight: 800, color: INK }}>{company.name}</div>
-        <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{details || 'Jurisdiction not set'}</div>
+        <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>
+          {company.jurisdiction || (!company.created_at && 'Jurisdiction not set')}
+          {company.jurisdiction && company.created_at && ' · '}
+          {company.created_at && <>joined <EventTime value={company.created_at} inSentence /></>}
+        </div>
       </div>
       <div style={{ textAlign: 'right' }}>
         {plan ? (
@@ -118,7 +122,7 @@ function Header({ dashboard }: { dashboard: SparkCompanyDashboard }) {
               <PlanStatusChip status={plan.status} />
             </div>
             <div style={{ fontSize: 12, color: MUTED, marginTop: 3 }}>
-              {formatDay(plan.starts_at)} → {formatDay(plan.ends_at)}
+              {plainDate(plan.starts_at)} → {plainDate(plan.ends_at)}
               {daysLeft !== null && ` · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}
             </div>
           </>
@@ -162,7 +166,7 @@ function KpiTiles({ dashboard }: { dashboard: SparkCompanyDashboard }) {
       </Tile>
       <Tile title="Reports this period" hint="counted against the plan">{dashboard.reports_this_period}</Tile>
       <Tile title="Last activity">
-        <span style={{ fontSize: 16 }}>{dashboard.last_activity ? formatPaidDate(dashboard.last_activity) : 'None yet'}</span>
+        <span style={{ fontSize: 16 }}>{dashboard.last_activity ? <EventTime value={dashboard.last_activity} /> : 'None yet'}</span>
       </Tile>
     </div>
   );
@@ -395,7 +399,7 @@ function Purchases({ dashboard }: { dashboard: SparkCompanyDashboard }) {
             {purchases.length === 0 && <tr className="urow"><td colSpan={4} style={{ color: FAINT }}>No credit packs bought.</td></tr>}
             {purchases.map((pack) => (
               <tr key={pack.id} className="urow">
-                <td>{formatPaidDate(pack.paid_at)}</td>
+                <td><EventTime value={pack.paid_at} /></td>
                 <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatCredits(pack.credits)}</td>
                 <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatDollars(pack.price)}</td>
                 <td style={{ color: MUTED }}>{pack.bought_by ?? '—'}</td>

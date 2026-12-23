@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { EventTime } from '@/components/shared/EventTime';
+import { plainDate } from '@/lib/time';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Spinner } from '@/components/shared/Spinner';
 import { companies, getSectors } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -33,19 +35,13 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-function InfoItem({ label, value }: { label: string; value: string }) {
+function InfoItem({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <div style={{ fontSize: 11, color: '#9BA3C4', marginBottom: 4 }}>{label}</div>
       <div style={{ fontSize: 13, color: '#1A1D2E', fontWeight: 600 }}>{value}</div>
     </div>
   );
-}
-
-function fmtDate(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString();
 }
 
 // On/off pill toggle for the company-structure booleans.
@@ -407,8 +403,8 @@ export function CompanyDetailsCard() {
                 >
                   <InfoItem label="Plan" value={company.plan_name ?? 'Enterprise'} />
                   <InfoItem label="Max Seats" value={String(company.max_seats ?? 12)} />
-                  <InfoItem label="Plan Renewal" value={fmtDate(company.plan_renewal_date)} />
-                  <InfoItem label="Account Created" value={fmtDate(company.created_at)} />
+                  <InfoItem label="Plan Renewal" value={plainDate(company.plan_renewal_date)} />
+                  <InfoItem label="Account Created" value={<EventTime value={company.created_at} />} />
                 </div>
               </div>
             )}

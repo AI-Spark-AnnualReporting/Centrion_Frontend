@@ -7,6 +7,7 @@
 // app's separate form/run pages — nothing here needs to be deep-linkable, and
 // an admin leaving mid-run can just start again.
 
+import { EventTime } from "@/components/shared/EventTime";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowLeft, Plus, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,14 +31,6 @@ const ACCEPT = ".pdf,.docx";
 const REPORT_ACCEPT = ".docx";
 const MAX_CONCEPTS = 5;
 const POLL_MS = 3000;
-
-/** "Oct 11, 2026, 12:31 PM" for the results header; empty if unknown. */
-function checkedAt(validatedAt: string | undefined): string {
-  if (!validatedAt) return "";
-  const date = new Date(validatedAt);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
 
 // No fixed steps here (see RunningView) - these rotate under the loader
 // instead, same spot Compliance Validation uses for its own tips.
@@ -126,7 +119,11 @@ export default function AnnualReportValidatorPage() {
         </Button>
         <PageHeader
           title="Annual Report Validator"
-          description={`${run.validation.filename ?? "External report"} — checked ${checkedAt(run.validation.validated_at)}`}
+          description={
+            <>
+              {run.validation.filename ?? "External report"} — checked <EventTime value={run.validation.validated_at} inSentence withTime />
+            </>
+          }
           action={
             run.retryable ? (
               <span title={validatorRoom.blocked ? validatorRoom.reason : undefined}>
@@ -837,7 +834,7 @@ function formatFileSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-function PageHeader({ title, description, action }: { title: string; description: string; action?: React.ReactNode }) {
+function PageHeader({ title, description, action }: { title: string; description: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4">
       <div>

@@ -733,7 +733,7 @@ describe('EarningsSetupPage — earnings reports dashboard', () => {
     expect(await screen.findByText('Q4 2023')).toBeInTheDocument();
     expect(screen.getByText('FY 2025')).toBeInTheDocument();
     expect(screen.getByText('View →')).toBeInTheDocument();
-    expect(screen.getAllByText('Started Jul 16, 2026').length).toBe(2);
+    expect(screen.getAllByText('16 Jul 2026').length).toBe(2);
   });
 
   it('clicking a tile navigates to that report\'s preview', async () => {

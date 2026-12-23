@@ -6,10 +6,11 @@
 //
 // Route: /admin-console/billing · Plan: Centrion_Frontend/.claude/plans/admin-settings-tabs.md
 
+import { EventTime } from '@/components/shared/EventTime';
 import { useCallback, useEffect, useState } from 'react';
 import { Spinner } from '@/components/shared/Spinner';
 import { SettingsTabs } from '@/components/admin/SettingsTabs';
-import { formatDollars, formatPaidDate } from '@/components/ai-credits/creditFormat';
+import { formatDollars } from '@/components/ai-credits/creditFormat';
 import { aiCredits } from '@/lib/api';
 import { PAGE_SIZES, Pager } from '@/pages/spark/SparkLicensesPage';
 import { Section } from '@/pages/admin/UsagePage';
@@ -86,7 +87,7 @@ function InvoicesSection() {
               )}
               {data.items.map((invoice) => (
                 <tr key={`${invoice.kind}-${invoice.id}`} className="urow">
-                  <td>{formatPaidDate(invoice.paid_at)}</td>
+                  <td><EventTime value={invoice.paid_at} /></td>
                   <td>{invoice.description}</td>
                   <td style={{ textAlign: 'right' }}>{formatDollars(invoice.total)}</td>
                   <td><span className="badge b-gn">Paid</span></td>

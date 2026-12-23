@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useState, useEffect, useCallback } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -10,7 +11,7 @@ import { ApproveConfirmDialog } from '@/components/quarterly/ApproveConfirmDialo
 import { DownloadMenu } from '@/components/quarterly/DownloadMenu';
 import { EditableSectionContent } from '@/components/quarterly/EditableSectionContent';
 import { ReportHubPanel } from '@/components/communications/ReportHubPanel';
-import { ReportStatusCard, formatApprovedDate } from '@/components/shared/ReportStatusCard';
+import { ReportStatusCard } from '@/components/shared/ReportStatusCard';
 import { isCoverSection, byDisplayOrder } from '@/components/quarterly/sectionState';
 import type {
   CompanyDesignDefault, ProducedSection, AssembledSection, CoverTemplate, ColorPalette, BrandColors, CoverSelectionPayload, MetricsMode, Typography } from '@/types/quarterly';
@@ -360,7 +361,7 @@ export default function AssembledReportPage() {
             <>
               <span className="badge b-gn" style={{ fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2L5 8.7l4.5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                Approved &amp; Locked{approvedAt ? ` · ${formatApprovedDate(approvedAt) ?? ''}` : ''}
+                Approved &amp; Locked{approvedAt && <> · <EventTime value={approvedAt} /></>}
               </span>
               <DownloadMenu companyId={companyId} reportId={reportId ?? null} title={coverMeta.title ?? undefined} label="Export" />
             </>

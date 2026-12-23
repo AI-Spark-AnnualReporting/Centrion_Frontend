@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { formatDistanceToNow } from 'date-fns';
+import { EventTime } from '@/components/shared/EventTime';
 import {
   agentRuns,
   boardReports,
@@ -55,7 +55,7 @@ export interface AppNotification {
   body?: string;
   /** Small trailing context (sender, report). */
   meta?: string;
-  /** ISO timestamp — rendered as "2 hours ago". */
+  /** ISO timestamp — rendered as "2 hours ago", then the date. */
   timestamp: string;
   unread: boolean;
   /** Route opened when the row is clicked. */
@@ -233,12 +233,6 @@ function reportKind(actionUrl: string | null | undefined): 'earnings' | 'quarter
   if (actionUrl.startsWith('/earnings/')) return 'earnings';
   if (actionUrl.startsWith('/quarterly-report/')) return 'quarterly';
   return null;
-}
-
-function relativeTime(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return formatDistanceToNow(d, { addSuffix: true });
 }
 
 // Scoped hover/entrance rules the inline styles can't express.
@@ -833,7 +827,7 @@ export function NotificationBell() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 5 }}>
                         <span style={{ fontSize: 11, fontWeight: 700, color: meta.accent }}>{n.meta ?? meta.label}</span>
                         <span style={{ width: 3, height: 3, borderRadius: '50%', background: '#CBD0E4' }} />
-                        <span style={{ fontSize: 11, color: '#9BA3C4' }}>{relativeTime(n.timestamp)}</span>
+                        <span style={{ fontSize: 11, color: '#9BA3C4' }}><EventTime value={n.timestamp} /></span>
                         {n.action && (
                           <button
                             type="button"

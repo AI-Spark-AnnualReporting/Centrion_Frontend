@@ -14,7 +14,7 @@ import { LicenseCard } from '@/components/license/LicenseCard';
 import { useAuth } from '@/context/AuthContext';
 import { IS_ON_PREM } from '@/lib/deployment';
 import type { ActivityType, AdminOverview } from '@/types/admin';
-import { shortDateTime } from '@/lib/time';
+import { EventTime } from '@/components/shared/EventTime';
 
 const PRIMARY = '#4040C8';
 const TEAL = '#0D9488';
@@ -291,7 +291,7 @@ export default function AdminOverviewPage() {
                     <span style={{ color: '#5A6080' }}>{a.action}</span>
                   </div>
                   <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 2 }}>
-                    {shortDateTime(a.timestamp)}
+                    <EventTime value={a.timestamp} withTime />
                   </div>
                 </div>
                 <span className={`badge ${ACTIVITY_BADGE[a.type] ?? 'b-gy'}`}>{a.type}</span>

@@ -215,7 +215,7 @@ describe('the annual milestone and a cycle for that year', () => {
     expect(annual.date).toEqual(new Date(2026, 10, 0)); // 31 Oct 2026 = October year-end
     expect(annual.subtitle).toContain('October 2026');
     expect(annual.subtitle).not.toContain('official deadline');
-    expect(annual.note).toBe('Cycle deadline: 15 Sept 2026');
+    expect(annual.note).toBe('Cycle deadline: 15 Sep 2026');
     expect(annual.cta).toEqual({ label: 'Open cycle', path: '/annual-report/cycles/cyc1' });
   });
 

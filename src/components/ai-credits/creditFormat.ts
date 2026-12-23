@@ -51,13 +51,6 @@ export function packSavingPercent(pack: CreditPack, packs: CreditPack[]): number
 
 /** A date and time as people read them: "18 Nov 2026" (no "Invalid Date" for
  *  full timestamps). '—' when empty or unreadable. */
-export function formatPaidDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
 /** True for the backend's "can't start, not enough credits" refusals (403). */
 export function isNotEnoughCreditsMessage(message: string | null | undefined): boolean {
   const text = message ?? '';

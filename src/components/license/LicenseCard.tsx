@@ -8,6 +8,7 @@
 //
 // Plan: Centriton/.claude/plans/company-licensing.md
 
+import { plainDate } from '@/lib/time';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CopyBox } from '@/components/spark/CopyBox';
@@ -154,7 +155,7 @@ export function LicenseCard() {
           ))}
           <div>
             <div style={{ fontSize: 11, color: '#9BA3C4' }}>Period</div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#1A1D2E' }}>{data.starts_at} → {data.expires_at}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#1A1D2E' }}>{plainDate(data.starts_at)} → {plainDate(data.expires_at)}</div>
           </div>
         </div>
       )}

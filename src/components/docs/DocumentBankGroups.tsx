@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useState, type ReactNode } from 'react';
 import type { BankDocument, ReportGroup, ReportCategory } from '@/types/report';
 
@@ -14,14 +15,6 @@ export function formatBytes(bytes: number | null): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
 }
 
 // `file_type` arrives as ".pdf" — drop the leading dot for the icon badge.
@@ -307,7 +300,7 @@ export function DocumentRow({ doc, extra }: { doc: BankDocument; extra?: ReactNo
           {doc.filename}
         </div>
         <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 2 }}>
-          {formatBytes(doc.file_size_bytes)} · Uploaded {formatDate(doc.created_at)}
+          {formatBytes(doc.file_size_bytes)} · Uploaded <EventTime value={doc.created_at} />
         </div>
       </div>
       {extra && <div className="docrow-extra">{extra}</div>}

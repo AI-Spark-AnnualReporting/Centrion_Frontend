@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { meetings as meetingsApi } from '@/lib/api';
 import { canCreateFeature } from '@/lib/features';
 import type { Meeting } from '@/types/meeting';
-import { SHORT_MONTHS, toLocalDate, formatTime } from '@/lib/calendar';
+import { SHORT_MONTHS, toLocalDate, meetingTime } from '@/lib/calendar';
 
 /** Board Meetings — upcoming scheduled meetings (real, from meetings.list). */
 
@@ -84,7 +84,7 @@ export function BoardMeetingsCard() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 2 }}>{m.title}</div>
                 <div style={{ fontSize: 10.5, color: '#9BA3C4', marginBottom: 5 }}>
-                  {formatTime(m.meeting_time)}
+                  {meetingTime(m.meeting_time)}
                   {m.participants.length > 0 && ` · ${m.participants.length} ${m.participants.length === 1 ? 'attendee' : 'attendees'}`}
                 </div>
                 <span className={`badge ${badge}`} style={{ fontSize: 9 }}>{label}</span>

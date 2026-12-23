@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { meetings as meetingsApi, team } from '@/lib/api';
 import type { AttendanceStatus, Meeting, MeetingMinutes } from '@/types/meeting';
@@ -437,7 +438,7 @@ export default function MeetingMinutesPanel({
 
       <div style={{ padding: '14px 24px 18px', borderTop: '1px solid #ECEEF8', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <span style={{ fontSize: 10, color: '#9BA3C4' }}>
-          {saved?.updated_at ? `Last saved ${new Date(saved.updated_at).toLocaleString('en-GB')}` : ''}
+          {saved?.updated_at && <>Last saved <EventTime value={saved.updated_at} inSentence withTime /></>}
         </span>
         <div style={{ display: 'flex', gap: 10 }}>
           <button className="btn bs" onClick={onClose} style={{ padding: '9px 18px' }}>Close</button>

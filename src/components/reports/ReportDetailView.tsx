@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useEffect, useState } from 'react';
 import { reports as reportsApi, ApiError } from '@/lib/api';
 import type { CoverageCriticalGap, CoverageIndicator, CoverageResponse } from '@/types/report';
@@ -1012,7 +1013,7 @@ export function ReportDetailView({ coverage }: ReportDetailViewProps) {
                     {doc.filename}
                   </div>
                   <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 1 }}>
-                    {formatBytes(doc.file_size_bytes)} · Uploaded {new Date(doc.uploaded_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
+                    {formatBytes(doc.file_size_bytes)} · Uploaded <EventTime value={doc.uploaded_at} />
                   </div>
                 </div>
                 <span

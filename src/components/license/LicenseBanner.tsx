@@ -18,6 +18,7 @@
 //
 // Mockup agreed 2026-11-02. Plan: Centriton/.claude/plans/company-licensing.md
 
+import { plainDate } from '@/lib/time';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -82,9 +83,7 @@ function todayText(): string {
 
 /** '2026-12-31' → '31 Dec 2026'. */
 export function formatLicenseDate(isoDate: string | null): string {
-  if (!isoDate) return '';
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return isoDate ? plainDate(isoDate) : '';
 }
 
 /** Whole days from today (UTC) to the license's last day; 0 = ends today. */

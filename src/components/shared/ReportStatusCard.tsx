@@ -1,3 +1,5 @@
+import { EventTime } from './EventTime';
+
 // The "Report status" rail card — a dot, Approved/Draft, and the approval date.
 //
 // Extracted from PublishBar so the quarterly assembled report shows the same
@@ -11,15 +13,6 @@ const FAINT = '#9BA3C4';
 const ACCENT = '#4040C8';
 const APPROVED_GREEN = '#10B981';
 
-// "2026-07-30T09:16:44Z" → "Jul 30, 2026". Null for a missing/unparseable
-// timestamp so the caller falls back rather than printing "Invalid Date".
-export function formatApprovedDate(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
 export function ReportStatusCard({
   approved,
   approvedAt,
@@ -32,7 +25,6 @@ export function ReportStatusCard({
   approvedAt?: string | null;
   className?: string;
 }) {
-  const date = formatApprovedDate(approvedAt);
   return (
     <div className={className} style={{ padding: '14px 16px' }}>
       <div
@@ -59,7 +51,7 @@ export function ReportStatusCard({
         />
         <span style={{ fontSize: 13.5, fontWeight: 700, color: INK }}>{approved ? 'Approved' : 'Draft'}</span>
         <span style={{ fontSize: 12, color: MUTED, marginLeft: 2 }}>
-          {approved ? (date ? `· approved ${date}` : '· final & locked') : '· editing in progress'}
+          {approved ? (approvedAt ? <>· approved <EventTime value={approvedAt} inSentence /></> : '· final & locked') : '· editing in progress'}
         </span>
       </div>
     </div>

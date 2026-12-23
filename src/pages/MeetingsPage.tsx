@@ -1,3 +1,4 @@
+import { plainDate } from '@/lib/time';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -32,7 +33,7 @@ import {
   WEEKDAYS,
   diffDays,
   formatCountdown,
-  formatTime,
+  meetingTime,
   isSameDay,
   toIsoDate,
   toLocalDate,
@@ -103,20 +104,12 @@ function needsMinutes(m: Meeting, date: Date, now: Date): boolean {
   return !m.has_minutes && m.status !== 'cancelled' && (m.status === 'completed' || date < now);
 }
 
-function fullDateTime(d: Date): string {
-  const datePart = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const period = d.getHours() >= 12 ? 'PM' : 'AM';
-  const hour12 = ((d.getHours() + 11) % 12) + 1;
-  const mm = d.getMinutes().toString().padStart(2, '0');
-  return `${datePart} · ${hour12}:${mm} ${period}`;
-}
-
 function meetingMeta(m: Meeting): string {
   const parts = [
     typeLabel(m.meeting_type),
     m.participants.length ? `${m.participants.length} participant${m.participants.length === 1 ? '' : 's'}` : null,
     platformLabel(m.platform),
-    formatTime(m.meeting_time),
+    meetingTime(m.meeting_time),
   ].filter(Boolean);
   return parts.join(' · ');
 }
@@ -614,7 +607,7 @@ function MeetingDetailModal({
             </>
           ) : (
             <>
-              <DetailRow icon={ICON_CAL} label="Date & Time">{fullDateTime(date)}</DetailRow>
+              <DetailRow icon={ICON_CAL} label="Date & Time">{plainDate(current.meeting_date)} · {meetingTime(current.meeting_time)}</DetailRow>
               <DetailRow icon={ICON_CLOCK} label="Platform">{platformLabel(current.platform)}</DetailRow>
               <DetailRow
                 icon={ICON_PEOPLE}

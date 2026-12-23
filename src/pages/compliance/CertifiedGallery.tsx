@@ -6,6 +6,7 @@
 // A card opens its run in read-only mode: certification is a record of what was
 // true at sign-off, not a workspace.
 
+import { riyadhDate } from '@/lib/time';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { complianceValidation } from '@/lib/api';
@@ -19,14 +20,6 @@ const CERTIFIED_GRADIENTS = [
   'linear-gradient(135deg,#065F46,#059669)',
   'linear-gradient(135deg,#4C1D95,#7C3AED)',
 ] as const;
-
-// "2026-07-22T00:28:53Z" → "Jul 22, 2026". Matches the report gallery's footer.
-function formatCertifiedDate(iso?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
 
 // "FY-2025" → "FY 2025", "Q1-2026" → "Q1 2026". The API's own string is the
 // fallback, so an unfamiliar format still renders rather than vanishing.
@@ -267,7 +260,7 @@ function CertifiedCard({ run, gradient }: { run: CertifiedRun; gradient: string 
           style={{ fontSize: 10, color: '#9BA3C4', textAlign: 'right' }}
           title={`Certified by ${run.certified_by}`}
         >
-          Certified {formatCertifiedDate(run.certified_at)}
+          Certified {riyadhDate(run.certified_at)}
         </span>
       </div>
     </div>

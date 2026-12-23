@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { complianceValidation } from '@/lib/api';
 import { isDismissed, dismissRun, runHref, runTitle, RUN_STATE_LABEL } from '@/lib/compliance-runs';
-import { relativeSince } from '@/lib/time';
+import { EventTime } from '@/components/shared/EventTime';
 import type { ReportType, RunListItem } from '@/types/compliance';
 import { MONO, MUTED, safeScore } from './compliance-ui';
 
@@ -39,12 +39,6 @@ const FACE: Record<string, { gradient: string; label: string; action: string }> 
 // "FY-2025" → "FY 2025". Mirrors the certified card.
 function formatPeriod(period: string | undefined): string {
   return (period ?? '').replace(/[-_]/g, ' ').trim() || '—';
-}
-
-function sinceLabel(iso: string | undefined): string {
-  if (!iso) return '';
-  const ms = new Date(iso).getTime();
-  return Number.isNaN(ms) ? '' : relativeSince(ms);
 }
 
 function ResumeCard({ run, onDismiss }: { run: RunListItem; onDismiss: () => void }) {
@@ -220,7 +214,7 @@ function ResumeCard({ run, onDismiss }: { run: RunListItem; onDismiss: () => voi
           {face.action}
         </span>
         <span style={{ fontSize: 10, color: '#9BA3C4', textAlign: 'right' }}>
-          {sinceLabel(run.updated_at)}
+          {run.updated_at && <EventTime value={run.updated_at} />}
         </span>
       </div>
     </div>

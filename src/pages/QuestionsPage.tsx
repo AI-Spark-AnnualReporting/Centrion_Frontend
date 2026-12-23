@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError, companies as companiesApi } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -26,27 +27,6 @@ function statusTone(status: string) {
 
 function formatPeriod(period: string): string {
   return period.replace(/-/g, ' ').trim();
-}
-
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function formatRelative(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  const diffMs = Date.now() - d.getTime();
-  const sec = Math.round(diffMs / 1000);
-  if (sec < 60) return 'just now';
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const day = Math.round(hr / 24);
-  if (day < 30) return `${day}d ago`;
-  return formatDate(iso);
 }
 
 interface ReportGroup {
@@ -126,8 +106,8 @@ function QuestionRow({ q }: { q: CompanyQuestion }) {
       <td style={{ padding: '10px 12px', fontSize: 12, color: '#1A1D2E', lineHeight: 1.55, whiteSpace: 'pre-wrap', minWidth: 240 }}>
         {q.question_text}
       </td>
-      <td style={{ padding: '10px 12px', fontSize: 11, color: '#9BA3C4', whiteSpace: 'nowrap', textAlign: 'right' }} title={formatDate(q.created_at)}>
-        {formatRelative(q.created_at)}
+      <td style={{ padding: '10px 12px', fontSize: 11, color: '#9BA3C4', whiteSpace: 'nowrap', textAlign: 'right' }}>
+        <EventTime value={q.created_at} />
       </td>
     </tr>
   );
@@ -175,7 +155,7 @@ function ReportSection({ group }: { group: ReportGroup }) {
             {formatPeriod(group.period)} · {group.reportType.toUpperCase()} report
           </div>
           <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 2 }}>
-            Created {formatDate(group.createdAt)} · {group.questions.length}{' '}
+            Created <EventTime value={group.createdAt} /> · {group.questions.length}{' '}
             {group.questions.length === 1 ? 'question' : 'questions'}
           </div>
         </div>

@@ -1,86 +1,126 @@
-// Lightweight relative-time formatting for activity feeds / "last active".
-// Returns a "—" placeholder for empty/invalid input rather than throwing.
+// The one place that turns dates and times into text.
+//
+//   eventTime      something that happened: "5 minutes ago", then "21 Dec 2026"
+//   eventDateTime  the same for history screens: "21 Dec 2026, 14:32"
+//   onEvent        the same inside a sentence: "5 minutes ago" / "on 21 Dec 2026"
+//   fullDateTime   hover text: "21 Dec 2026, 14:32 (GMT+3)"
+//   plainDate      a deadline or plan date; the day never shifts
+//   riyadhDate     certificate dates, which must match the printed PDF
+//
+// Events follow the viewer's own time zone. In a component prefer <EventTime>,
+// which adds the hover text and keeps counting while the page is open.
 
-export function relativeTime(input?: string | null): string {
-  if (!input) return "—";
-  const then = new Date(input).getTime();
-  if (Number.isNaN(then)) return "—";
+export type TimeInput = string | number | null | undefined;
 
-  const diffMs = Date.now() - then;
-  const sec = Math.round(diffMs / 1000);
-  if (sec < 0) return "just now";
-  if (sec < 45) return "Active now";
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min} min ago`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr} hour${hr === 1 ? "" : "s"} ago`;
-  const day = Math.round(hr / 24);
-  if (day === 1) return "Yesterday";
-  if (day < 7) return `${day} days ago`;
-  const wk = Math.round(day / 7);
-  if (wk < 5) return `${wk} week${wk === 1 ? "" : "s"} ago`;
-  const mo = Math.round(day / 30);
-  if (mo < 12) return `${mo} month${mo === 1 ? "" : "s"} ago`;
-  const yr = Math.round(day / 365);
-  return `${yr} year${yr === 1 ? "" : "s"} ago`;
+const EMPTY = "—";
+const MINUTE_MS = 60_000;
+const DAY_MINUTES = 24 * 60;
+// A clock a little out of step can put an event just ahead of "now".
+const CLOCK_DRIFT_MINUTES = 5;
+// Saudi Arabia is UTC+3 all year.
+const RIYADH_OFFSET_MS = 3 * 60 * MINUTE_MS;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+// Our own names: the browser's en-GB short form of September is "Sept".
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function twoDigits(n: number): string {
+  return String(n).padStart(2, "0");
 }
 
-// Same idea as relativeTime, but for an epoch-millisecond stamp — locally
-// stored records carry numbers, not API date strings. Phrased for "when did
-// this happen", so it says "just now" rather than relativeTime's "Active now".
-export function relativeSince(timestampMs: number): string {
-  const sec = Math.max(0, Math.round((Date.now() - timestampMs) / 1000));
-  if (sec < 60) return "just now";
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min} min ago`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr} hour${hr === 1 ? "" : "s"} ago`;
-  const day = Math.round(hr / 24);
-  if (day === 1) return "yesterday";
-  return `${day} days ago`;
+/** The input as a Date, or null when it is empty or not a time. */
+function toDate(input: TimeInput): Date | null {
+  if (input === null || input === undefined || input === "") return null;
+  const date = new Date(input);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// Compact "09 Jun 2026 · 14:32" timestamp used in the activity feed.
-export function shortDateTime(input?: string | null): string {
-  if (!input) return "";
-  const d = new Date(input);
-  if (Number.isNaN(d.getTime())) return "";
-  const date = d.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-  const time = d.toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return `${date} · ${time}`;
+function isDateOnly(input: TimeInput): boolean {
+  return typeof input === "string" && DATE_ONLY.test(input);
 }
 
-// For a "when was this made" column that only needs to stand out while it is
-// recent: under 24 hours it reads "Just now", "5 minutes ago", "3 hours ago";
-// after that it is the plain local date (YYYY-MM-DD), so older rows read the
-// way they always did. `nowMs` is passed in so a page can refresh the labels
-// on a timer, and so tests can fix the clock.
-export function recentOrDate(input: string | null | undefined, nowMs: number): string {
-  if (!input) return "—";
-  // A bare date has no time to measure from (an older backend sends these).
-  if (/^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
+/** "21 Dec 2026" in the viewer's time zone. */
+function localDate(d: Date): string {
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
 
-  const then = new Date(input);
-  if (Number.isNaN(then.getTime())) return "—";
+/** "21 Dec 2026", reading the date's UTC day. */
+function utcDate(d: Date): string {
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
 
-  const minutes = Math.floor((nowMs - then.getTime()) / 60000);
+/** "14:32" in the viewer's time zone. */
+function localTime(d: Date): string {
+  return `${twoDigits(d.getHours())}:${twoDigits(d.getMinutes())}`;
+}
+
+/** The viewer's offset at that moment: "GMT+3", "GMT+5:30", "GMT". */
+function zoneLabel(d: Date): string {
+  const offset = -d.getTimezoneOffset();
+  if (offset === 0) return "GMT";
+  const hours = Math.floor(Math.abs(offset) / 60);
+  const minutes = Math.abs(offset) % 60;
+  const sign = offset > 0 ? "+" : "-";
+  return `GMT${sign}${hours}${minutes ? `:${twoDigits(minutes)}` : ""}`;
+}
+
+/** "Just now", "5 minutes ago", "3 hours ago"; null when it isn't recent. */
+function agoText(d: Date, nowMs: number): string | null {
+  const minutes = Math.floor((nowMs - d.getTime()) / MINUTE_MS);
+  if (minutes < -CLOCK_DRIFT_MINUTES || minutes >= DAY_MINUTES) return null;
   if (minutes < 1) return "Just now";
   if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  return localDate(then);
+  return `${hours} hour${hours === 1 ? "" : "s"} ago`;
 }
 
-// A Date as YYYY-MM-DD in the viewer's own time zone.
-function localDate(d: Date): string {
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${month}-${day}`;
+/** An event: time ago under 24 hours, then "21 Dec 2026". "—" when empty. */
+export function eventTime(input: TimeInput, nowMs: number = Date.now()): string {
+  // A bare date has no time to count from.
+  if (isDateOnly(input)) return plainDate(input as string);
+  const date = toDate(input);
+  if (!date) return EMPTY;
+  return agoText(date, nowMs) ?? localDate(date);
+}
+
+/** An event on a history screen: time ago, then "21 Dec 2026, 14:32". */
+export function eventDateTime(input: TimeInput, nowMs: number = Date.now()): string {
+  if (isDateOnly(input)) return plainDate(input as string);
+  const date = toDate(input);
+  if (!date) return EMPTY;
+  return agoText(date, nowMs) ?? exactDateTime(input);
+}
+
+/** An event after a verb: "just now", "5 minutes ago", "on 21 Dec 2026". Empty text when empty. */
+export function onEvent(input: TimeInput, nowMs: number = Date.now(), withTime = false): string {
+  const date = toDate(input);
+  if (!date) return "";
+  const ago = isDateOnly(input) ? null : agoText(date, nowMs);
+  if (ago) return ago === "Just now" ? "just now" : ago;
+  return `on ${withTime ? eventDateTime(input, nowMs) : eventTime(input, nowMs)}`;
+}
+
+/** "21 Dec 2026, 14:32", never as time ago (a scheduled send, for example). */
+export function exactDateTime(input: TimeInput): string {
+  const date = toDate(input);
+  return date ? `${localDate(date)}, ${localTime(date)}` : EMPTY;
+}
+
+/** Hover text: "21 Dec 2026, 14:32 (GMT+3)". Undefined when there is nothing to add. */
+export function fullDateTime(input: TimeInput): string | undefined {
+  const date = toDate(input);
+  if (!date || isDateOnly(input)) return undefined;
+  return `${exactDateTime(input)} (${zoneLabel(date)})`;
+}
+
+/** A calendar date with no time zone: "2027-03-31" → "31 Mar 2027" everywhere. */
+export function plainDate(input: string | null | undefined): string {
+  if (!input) return EMPTY;
+  const date = toDate(`${input.slice(0, 10)}T00:00:00Z`);
+  return date ? utcDate(date) : EMPTY;
+}
+
+/** The Riyadh day of a moment: "23 Dec 2026". */
+export function riyadhDate(input: TimeInput): string {
+  const date = toDate(input);
+  return date ? utcDate(new Date(date.getTime() + RIYADH_OFFSET_MS)) : EMPTY;
 }

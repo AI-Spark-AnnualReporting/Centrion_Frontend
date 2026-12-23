@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { statusPill } from '@/components/dashboard/report-status';
@@ -23,7 +24,7 @@ import { SectionContent } from '@/components/quarterly/SectionContent';
 import { CoverRenderer } from '@/components/quarterly/CoverRenderer';
 import { isTableOfContentsSection } from '@/pages/earnings/helpers';
 import { isCoverSection } from '@/components/quarterly/sectionState';
-import { initials, relativeTime } from './helpers';
+import { initials } from './helpers';
 import { Skeleton } from '@/components/ui/skeleton';
 
 /* Reviewer screen — the "Open as reviewer" destination.
@@ -204,7 +205,7 @@ function CommentRow({
             {comment.author.full_name}
             {comment.author.is_you && ' (you)'}
           </span>
-          <span style={{ fontSize: 10.5, color: '#9BA3C4' }}>{relativeTime(comment.created_at)}</span>
+          <span style={{ fontSize: 10.5, color: '#9BA3C4' }}><EventTime value={comment.created_at} /></span>
           {comment.resolved && <span className="badge b-gy">Resolved</span>}
         </div>
         {showSection && comment.section_title && (
@@ -233,13 +234,6 @@ function SectionBodySkeleton() {
       <Skeleton style={{ height: 11, width: '78%' }} />
     </div>
   );
-}
-
-function formatRemovedOn(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function ReviewerView({
@@ -814,7 +808,7 @@ export function ReviewerView({
                   </>
                 ) : removedAt ? (
                   <>
-                    You were removed from this conversation on {formatRemovedOn(removedAt)}. You can read what was
+                    You were removed from this conversation <EventTime value={removedAt} inSentence />. You can read what was
                     said up to then.
                   </>
                 ) : reviewClosed ? (

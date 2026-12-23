@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useEffect, useRef, useState } from 'react';
 import { Spinner } from '@/components/shared/Spinner';
 import { useLicenseRoom } from '@/components/license/useLicenseRoom';
@@ -158,14 +159,6 @@ function isApprovedReport(r: ReportSummary): boolean {
   );
 }
 
-// "2026-04-26T07:47:38..." → "Apr 26, 2026" for the gallery card footer.
-function formatGenDate(iso?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
 // Cycles through three brand-aligned gradients so consecutive cards look
 // distinct without forcing per-report styling on the backend.
 const REPORT_CARD_GRADIENTS = [
@@ -173,16 +166,6 @@ const REPORT_CARD_GRADIENTS = [
   'linear-gradient(135deg,#059669,#10B981)',
   'linear-gradient(135deg,#7C3AED,#8B5CF6)',
 ] as const;
-
-// Rough "3 min" / "2 h" humaniser for the resume-run banner.
-function formatSince(timestampMs: number): string {
-  const diffSec = Math.max(0, Math.round((Date.now() - timestampMs) / 1000));
-  if (diffSec < 60) return `${diffSec}s`;
-  const mins = Math.round(diffSec / 60);
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.round(mins / 60);
-  return `${hrs}h`;
-}
 
 // Secondary picker for "+ Add new…" — current year ±10 → 21 options (year numbers only).
 function yearPickerOptions(): number[] {
@@ -895,8 +878,9 @@ export default function ReportsPage() {
             </div>
             <div style={{ color: '#5A6080' }}>
               {resumableRun.fileName
-                ? `"${resumableRun.fileName}" — started ${formatSince(resumableRun.savedAt)} ago.`
-                : `Started ${formatSince(resumableRun.savedAt)} ago.`}
+                ? `"${resumableRun.fileName}" — started `
+                : 'Started '}
+              <EventTime value={resumableRun.savedAt} inSentence />.
             </div>
           </div>
           <button
@@ -1019,7 +1003,7 @@ export default function ReportsPage() {
                             {isApprovedReport(r) ? 'View →' : 'Continue →'}
                           </span>
                           <span style={{ fontSize: 10, color: '#9BA3C4' }}>
-                            {r.generated_at ? `Generated ${formatGenDate(r.generated_at)}` : 'In progress'}
+                            {r.generated_at ? <>Generated <EventTime value={r.generated_at} /></> : 'In progress'}
                           </span>
                         </div>
                       </div>
@@ -1701,7 +1685,7 @@ export default function ReportsPage() {
                         {gaps} {gaps === 1 ? 'gap' : 'gaps'}
                       </span>
                     </div>
-                    <span style={{ fontSize: 10, color: '#9BA3C4' }}>Generated {formatGenDate(r.generated_at)}</span>
+                    <span style={{ fontSize: 10, color: '#9BA3C4' }}>Generated <EventTime value={r.generated_at} /></span>
                   </div>
                 </div>
               </div>

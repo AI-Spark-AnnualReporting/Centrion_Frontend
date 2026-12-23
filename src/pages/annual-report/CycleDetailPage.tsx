@@ -1,3 +1,5 @@
+import { EventTime } from '@/components/shared/EventTime';
+import { plainDate } from '@/lib/time';
 import { useEffect, useMemo, useState } from 'react';
 import { Spinner } from '@/components/shared/Spinner';
 import { YearPicker } from '@/components/shared/YearPicker';
@@ -42,7 +44,6 @@ import {
   SectionModeLegend,
   SectionStatusBadge,
   SessionStatusBadge,
-  formatCycleDate,
   isOverdue,
   safePct,
 } from './cycle-ui';
@@ -764,7 +765,7 @@ export default function CycleDetailPage() {
             <div style={{ fontSize: 11, color: '#9BA3C4', marginTop: 2 }}>
               FY{cycle.fiscal_year} · Deadline{' '}
               <span style={{ color: isOverdue(cycle.submission_deadline, cycle.status) ? '#DC2626' : '#9BA3C4' }}>
-                {formatCycleDate(cycle.submission_deadline)}
+                {plainDate(cycle.submission_deadline)}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
@@ -905,7 +906,7 @@ export default function CycleDetailPage() {
                     </div>
                   </td>
                   <td style={td}><SessionStatusBadge status={d.session_status} /></td>
-                  <td style={{ ...td, color: '#5A6080' }}>{d.submitted_at ? formatCycleDate(d.submitted_at) : '—'}</td>
+                  <td style={{ ...td, color: '#5A6080' }}><EventTime value={d.submitted_at} /></td>
                 </tr>
               ))}
             </tbody>

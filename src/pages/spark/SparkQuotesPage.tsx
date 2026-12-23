@@ -8,6 +8,7 @@
 // Plans: Centriton/.claude/plans/cloud-subscriptions.md and
 // cloud-subscriptions-v2-redesign.md
 
+import { EventTime } from '@/components/shared/EventTime';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Spinner } from '@/components/shared/Spinner';
@@ -152,12 +153,12 @@ export default function SparkQuotesPage() {
                     <td style={CELL}>{quote.quote?.name ?? quote.quote?.asked_by_name ?? '—'}</td>
                     <td style={{ ...CELL, fontFamily: "'DM Mono', monospace", fontSize: 11.5, whiteSpace: 'nowrap' }}>{quote.quote?.phone ?? '—'}</td>
                     <td style={{ ...CELL, maxWidth: 320, color: '#3A3F55', lineHeight: 1.5 }}>{quote.quote?.message ?? '—'}</td>
-                    <td style={CELL}>{(quote.quote?.asked_at ?? quote.created_at).slice(0, 10)}</td>
+                    <td style={CELL}><EventTime value={quote.quote?.asked_at ?? quote.created_at} /></td>
                     <td style={CELL}>
                       <span className={`badge ${badge.cls}`}>{badge.label}</span>
                       {(state === 'sent' || state === 'changed') && quote.quote?.offer?.sent_at && (
                         <div style={{ fontSize: 11, color: '#9BA3C4', marginTop: 4, maxWidth: 220 }}>
-                          Emailed {quote.quote.offer.sent_at.slice(0, 10)} to {(quote.quote.offer.sent_to ?? []).join(', ')}
+                          Emailed <EventTime value={quote.quote.offer.sent_at} inSentence /> to {(quote.quote.offer.sent_to ?? []).join(', ')}
                         </div>
                       )}
                     </td>

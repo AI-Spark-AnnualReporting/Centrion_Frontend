@@ -17,6 +17,7 @@
 // says "we can't verify this" and nothing more, and there is no client-side
 // format check to give a would-be prober a faster oracle either.
 
+import { riyadhDate } from '@/lib/time';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CentriyonMark } from '@/components/shared/CentriyonMark';
@@ -40,13 +41,6 @@ const REPORT_TYPE_LABELS: Record<string, string> = {
   esg: 'ESG Report',
   board_pack: 'Board Pack',
 };
-
-function formatCertifiedAt(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
-}
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -271,7 +265,7 @@ export default function VerifyCertificatePage() {
                   }
                 />
                 {result.certified_at && (
-                  <Field label="CERTIFIED" value={formatCertifiedAt(result.certified_at)} />
+                  <Field label="CERTIFIED" value={riyadhDate(result.certified_at)} />
                 )}
                 <Field
                   label="PUBLICATION GATE"

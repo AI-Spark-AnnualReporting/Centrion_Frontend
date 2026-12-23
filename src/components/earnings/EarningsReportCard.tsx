@@ -1,15 +1,8 @@
+import { EventTime } from '@/components/shared/EventTime';
 import type { EarningsReportSummary } from '@/types/earnings';
 
 // Indigo gradient — product UI stays indigo (D-05); no violet/cyan.
 const GRADIENT = 'linear-gradient(135deg,#3535B5,#4747CC)';
-
-// "2026-07-16T10:00:00Z" → "Jul 16, 2026" for the card footer.
-function formatGenDate(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
 
 function variantLabel(variant: string): string {
   if (variant === 'annual') return 'Annual';
@@ -34,7 +27,6 @@ export function EarningsReportCard({
   onOpen: (report: EarningsReportSummary) => void;
 }) {
   // The server fills generated_at with the day the report was created.
-  const started = formatGenDate(report.generated_at);
   const actionText = `${report.action || 'Open'} →`;
 
   return (
@@ -96,7 +88,7 @@ export function EarningsReportCard({
           {actionText}
         </span>
         <span style={{ fontSize: 10, color: '#9BA3C4' }}>
-          {started ? `Started ${started}` : 'In progress'}
+          {report.generated_at ? <>Started <EventTime value={report.generated_at} /></> : 'In progress'}
         </span>
       </div>
     </div>

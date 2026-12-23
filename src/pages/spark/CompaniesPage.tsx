@@ -28,7 +28,7 @@ import {
   type SparkDirectoryStats,
 } from "@/lib/api";
 import { gradientFor, initialsOf } from "@/lib/avatar";
-import { recentOrDate, shortDateTime } from "@/lib/time";
+import { EventTime } from "@/components/shared/EventTime";
 import { SPARK_TEMP_PASSWORD, suggestAdminEmail, suggestPmEmail } from "@/lib/sparkLogins";
 import CompanyLoginsDialog from "./CompanyLoginsDialog";
 
@@ -88,13 +88,6 @@ function byLatestCycle(a: SparkCompanyRow, b: SparkCompanyRow): number {
     return timeA < timeB ? 1 : -1;
   }
   return (a.name ?? "").localeCompare(b.name ?? "");
-}
-
-/** The hover text for the Latest cycle column: the full local date and time.
- *  None for a plain date (older backend): it has no time to show. */
-function cycleHoverText(value: string | null | undefined): string | undefined {
-  if (!value || value.length <= 10) return undefined;
-  return shortDateTime(value) || undefined;
 }
 
 /** A cycle's creation time in milliseconds, or -Infinity when there is none,
@@ -867,13 +860,6 @@ export default function SparkCompaniesPage() {
   const [adding, setAdding] = useState(false);
   // The company whose Logins dialog is open (only Spark-created rows have one).
   const [loginsFor, setLoginsFor] = useState<{ id: string; name: string } | null>(null);
-  // "Now" for the Latest cycle column, moved on once a minute so "5 minutes
-  // ago" keeps counting while the page is open. No request is made.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Catch-all: the sidebar button and the "Acting as" chip already clear before
   // navigating, but browser-back and a typed URL can land here with a company
@@ -1167,14 +1153,13 @@ export default function SparkCompaniesPage() {
                   </td>
                   <td style={td}>
                     <span
-                      title={cycleHoverText(c.latest_cycle_created_at)}
                       style={{
                         fontFamily: "'DM Mono', monospace",
                         fontSize: 12,
                         color: c.latest_cycle_created_at ? "#1A1D2E" : "#C4C9DD",
                       }}
                     >
-                      {recentOrDate(c.latest_cycle_created_at, now)}
+                      <EventTime value={c.latest_cycle_created_at} />
                     </span>
                   </td>
                   <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>

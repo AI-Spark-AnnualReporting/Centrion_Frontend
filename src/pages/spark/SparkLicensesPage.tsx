@@ -10,6 +10,8 @@
 //
 // Plan: Centriton/.claude/plans/company-licensing.md (round 17)
 
+import { EventTime } from '@/components/shared/EventTime';
+import { plainDate } from '@/lib/time';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Spinner } from '@/components/shared/Spinner';
@@ -468,7 +470,7 @@ export default function SparkLicensesPage() {
                       {request.lines.map((line) => <div key={line}>{line}</div>)}
                     </td>
                     <td style={CELL}>{request.asked_by ?? '—'}</td>
-                    <td style={CELL}>{request.sent_at?.slice(0, 10) ?? '—'}</td>
+                    <td style={CELL}><EventTime value={request.sent_at} /></td>
                     <td style={{ ...CELL, textAlign: 'right' }}>{row && keyButton(row, 'Make new key')}</td>
                   </tr>
                 );
@@ -522,7 +524,7 @@ export default function SparkLicensesPage() {
                   <td style={{ ...CELL, ...MONO }}>{usersCell(row)}</td>
                   <td style={CELL}><ModulesCell row={row} modules={modules} /></td>
                   <td style={CELL}>
-                    {row.expires_at ?? '—'}
+                    {plainDate(row.expires_at)}
                     {isEndingSoon(row) && (
                       <span className="badge" style={{ marginLeft: 6, background: '#EAF1FF', color: '#1D4ED8' }}>
                         {daysUntilEnd(row) === 0 ? 'ends today' : `ends in ${daysUntilEnd(row)} days`}

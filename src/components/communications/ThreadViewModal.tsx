@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -21,7 +22,6 @@ import {
   ATTACHMENT_ACCEPT,
   formatFileSize,
   initials,
-  relativeTime,
   roleLabel,
   SECTION_LABEL,
   validateAttachmentFile,
@@ -402,7 +402,7 @@ function MessageRow({ message, onPreview }: { message: ThreadMessage; onPreview:
               <span className="badge b-gy">{roleLabel(sender.role)}</span>
             </>
           )}
-          <span style={{ fontSize: 11.5, color: '#9BA3C4' }}>{relativeTime(created_at)}</span>
+          <span style={{ fontSize: 11.5, color: '#9BA3C4' }}><EventTime value={created_at} /></span>
         </div>
         {attachment ? (
           <AttachmentChip attachment={attachment} onPreview={onPreview} />

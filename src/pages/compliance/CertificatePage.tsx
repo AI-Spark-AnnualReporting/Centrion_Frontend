@@ -14,6 +14,7 @@
 // derivation, and an ID invented here would resolve to nothing at /verify.
 // Better to say where the code lives than to show one that doesn't work.
 
+import { riyadhDate } from '@/lib/time';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CentriyonMark } from '@/components/shared/CentriyonMark';
@@ -106,14 +107,6 @@ function StatTile({
       </div>
     </div>
   );
-}
-
-// "2026-07-27T12:36:30+00:00" → "27 Jul 2026".
-function formatIssuedDate(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 const REPORT_TYPE_LABELS: Record<string, string> = {
@@ -456,7 +449,7 @@ export default function CertificatePage() {
           >
             {listRow?.certified_at && (
               <div>
-                Issued <span style={{ color: DARK }}>{formatIssuedDate(listRow.certified_at)}</span>
+                Issued <span style={{ color: DARK }}>{riyadhDate(listRow.certified_at)}</span>
                 {listRow.certified_by ? ` · signed off by ${listRow.certified_by}` : ''}
               </div>
             )}

@@ -171,9 +171,9 @@ describe("Spark company directory", () => {
     expect(screen.getByText("Latest cycle")).toBeInTheDocument();
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent("Zed Holdings");
-    expect(rows[0]).toHaveTextContent("2026-12-20");
+    expect(rows[0]).toHaveTextContent("20 Dec 2026");
     expect(rows[1]).toHaveTextContent("Acme Corporation");
-    expect(rows[1]).toHaveTextContent("2026-11-04");
+    expect(rows[1]).toHaveTextContent("4 Nov 2026");
     expect(rows[2]).toHaveTextContent("Bahri");
     expect(rows[2]).toHaveTextContent("—");
   });
@@ -199,7 +199,7 @@ describe("Spark company directory", () => {
     expect(rows[1]).toHaveTextContent("Acme Corporation");
     expect(rows[1]).toHaveTextContent("3 hours ago");
     expect(rows[2]).toHaveTextContent("Bahri");
-    expect(rows[2]).toHaveTextContent("2026-01-15");
+    expect(rows[2]).toHaveTextContent("15 Jan 2026");
     // Hovering shows the full date and time.
     expect(screen.getByText("5 minutes ago")).toHaveAttribute("title");
   });

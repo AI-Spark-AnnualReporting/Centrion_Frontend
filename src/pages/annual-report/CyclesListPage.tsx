@@ -1,3 +1,5 @@
+import { EventTime } from '@/components/shared/EventTime';
+import { plainDate } from '@/lib/time';
 import { useEffect, useMemo, useState } from 'react';
 import { Spinner } from '@/components/shared/Spinner';
 import { useNavigate } from 'react-router-dom';
@@ -12,9 +14,6 @@ import CompanyLoginsDialog from '@/pages/spark/CompanyLoginsDialog';
 import { readAndClearNewLogins, type NewLoginsRecord } from '@/lib/sparkLogins';
 import {
   CycleStatusBadge,
-  formatCreatedDate,
-  formatCreatedTooltip,
-  formatCycleDate,
   isOverdue,
 } from './cycle-ui';
 
@@ -284,12 +283,12 @@ export default function CyclesListPage() {
                     </td>
                     {/* When the admin created the cycle (created_at). Muted so it
                         never competes with the deadline; full date + time on hover. */}
-                    <td style={{ ...td, color: '#9BA3C4', whiteSpace: 'nowrap' }} title={formatCreatedTooltip(c.created_at)}>
-                      {formatCreatedDate(c.created_at)}
+                    <td style={{ ...td, color: '#9BA3C4', whiteSpace: 'nowrap' }}>
+                      <EventTime value={c.created_at} />
                     </td>
                     <td style={{ ...td, color: overdue ? '#DC2626' : '#5A6080', fontWeight: overdue ? 700 : 400 }}>
                       {overdue && <span style={{ marginRight: 4 }}>⚑</span>}
-                      {formatCycleDate(c.submission_deadline)}
+                      {plainDate(c.submission_deadline)}
                     </td>
                     <td style={td}>
                       <CycleStatusBadge status={c.status} />

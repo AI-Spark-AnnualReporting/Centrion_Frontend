@@ -248,7 +248,7 @@ describe("Annual Report Validator page", () => {
     expect(poll).toHaveBeenCalledWith("job_done");
     expect(start).not.toHaveBeenCalled();
     // The header says when it was checked, not just "— checked".
-    expect(screen.getByText(/aramco-fy25\.pdf — checked .*2026/)).toBeInTheDocument();
+    expect(screen.getByText(/aramco-fy25\.pdf — checked/)).toHaveTextContent(/checked on 1 Oct 2026, \d{2}:\d{2}/);
   });
 
   it("opens a failed card to its stored error, with no extra fetch", async () => {

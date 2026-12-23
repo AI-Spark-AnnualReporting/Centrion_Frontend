@@ -1,3 +1,6 @@
+import { EventTime } from '@/components/shared/EventTime';
+import { plainDate } from '@/lib/time';
+import { meetingTime } from '@/lib/calendar';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -95,29 +98,6 @@ function toLocalDate(dateStr: string, timeStr: string): Date {
 
 function isSameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
-function formatTime(timeStr: string): string {
-  const [h, m] = timeStr.split(':').map((x) => parseInt(x, 10));
-  if (Number.isNaN(h)) return timeStr;
-  const period = h >= 12 ? 'PM' : 'AM';
-  const hour12 = ((h + 11) % 12) + 1;
-  return `${hour12}:${(m || 0).toString().padStart(2, '0')} ${period}`;
-}
-
-function formatRelativePast(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  const diffMs = Date.now() - d.getTime();
-  const sec = Math.round(diffMs / 1000);
-  if (sec < 60) return 'just now';
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const day = Math.round(hr / 24);
-  if (day < 30) return `${day}d ago`;
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
 }
 
 function initialsFor(name: string | null | undefined, fallback = '?'): string {
@@ -320,7 +300,7 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
                 {nextMeeting.title}
               </div>
               <div style={{ fontSize: 10, color: 'rgba(255,255,255,.5)', marginBottom: 12 }}>
-                {nextMeeting._date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} · {formatTime(nextMeeting.meeting_time)}
+                {plainDate(nextMeeting.meeting_date)} · {meetingTime(nextMeeting.meeting_time)}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
                 {[
@@ -421,7 +401,7 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
                         {mtg.title}
                       </div>
                       <div style={{ fontSize: 10, color: '#9BA3C4' }}>
-                        {formatTime(mtg.meeting_time)}
+                        {meetingTime(mtg.meeting_time)}
                         {mtg.participants.length > 0 && ` · ${mtg.participants.length} ${mtg.participants.length === 1 ? 'attendee' : 'attendees'}`}
                       </div>
                       <div style={{ display: 'flex', gap: 4, marginTop: 5 }}>
@@ -631,7 +611,7 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
                         >
                           <b>{typeLabel}</b> scheduled — {m.title}
                         </div>
-                        <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 1 }}>{formatRelativePast(m.created_at)}</div>
+                        <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 1 }}><EventTime value={m.created_at} /></div>
                       </div>
                     </div>
                   );
@@ -694,7 +674,7 @@ export function DashboardBoard({ refreshKey = 0 }: { refreshKey?: number }) {
                           {q.question_text}
                         </div>
                         <div style={{ fontSize: 10, color: '#9BA3C4', marginTop: 2 }}>
-                          {framework} · {q.indicator?.indicator_label ?? 'Indicator'} · {formatRelativePast(q.created_at)}
+                          {framework} · {q.indicator?.indicator_label ?? 'Indicator'} · <EventTime value={q.created_at} />
                         </div>
                       </div>
                     </div>

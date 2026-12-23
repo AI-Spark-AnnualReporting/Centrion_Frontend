@@ -1,3 +1,4 @@
+import { EventTime } from '@/components/shared/EventTime';
 import type { BoardReportSummary } from '@/types/board';
 
 // One board report tile on the setup screen. Mirrors EarningsReportCard's design
@@ -7,14 +8,6 @@ import type { BoardReportSummary } from '@/types/board';
 
 // Indigo gradient — product UI stays indigo; no violet/cyan.
 const GRADIENT = 'linear-gradient(135deg,#3535B5,#4747CC)';
-
-// "2026-07-16T10:00:00Z" → "Jul 16, 2026" for the card footer.
-function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-}
 
 // "FY-2025" → "FY 2025"; anything else passes through.
 function periodDisplay(period: string): string {
@@ -45,7 +38,6 @@ export function BoardReportCard({
 }) {
   const locked = report.status !== 'draft';
   const action = locked ? 'View' : 'Continue';
-  const updated = formatDate(report.updated_at);
 
   return (
     <div
@@ -101,7 +93,7 @@ export function BoardReportCard({
         <span style={{ fontSize: 11, fontWeight: 700, color: '#4040C8', background: 'rgba(64,64,200,.08)', padding: '4px 10px', borderRadius: 999 }}>
           {action} →
         </span>
-        <span style={{ fontSize: 10, color: '#9BA3C4' }}>{updated ? `Updated ${updated}` : ''}</span>
+        <span style={{ fontSize: 10, color: '#9BA3C4' }}>{report.updated_at && <>Updated <EventTime value={report.updated_at} /></>}</span>
       </div>
     </div>
   );

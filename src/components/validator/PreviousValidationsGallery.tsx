@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sarValidator } from "@/lib/api";
-import { relativeTime } from "@/lib/time";
+import { EventTime } from "@/components/shared/EventTime";
 import type { ValidationJobSummary } from "@/types/annual-report-validator";
 
 const FACE: Record<ValidationJobSummary["status"], { gradient: string; label: string; action: string }> = {
@@ -139,7 +139,7 @@ function Card({ job, onOpen }: { job: ValidationJobSummary; onOpen: (job: Valida
           {face.action}
         </span>
         <span style={{ fontSize: 10, color: "#9BA3C4", textAlign: "right" }}>
-          {relativeTime(job.created_at)}
+          <EventTime value={job.created_at} />
         </span>
       </div>
     </div>

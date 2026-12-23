@@ -1,8 +1,9 @@
+import { EventTime } from '@/components/shared/EventTime';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { communications } from '@/lib/api';
 import type { ThreadSummary } from '@/lib/api';
-import { abbreviateName, relativeTime } from '@/components/communications/helpers';
+import { abbreviateName } from '@/components/communications/helpers';
 import { statusPill } from './report-status';
 
 /**
@@ -92,7 +93,6 @@ export function ShareholderCommsCard() {
       ) : (
         rows.map((t, i) => {
           const pill = t.report ? statusPill(t.report.status, t.report.status_label) : null;
-          const when = relativeTime(t.updated_at);
           return (
             <div
               key={t.thread_id}
@@ -106,7 +106,7 @@ export function ShareholderCommsCard() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: '#1A1D2E', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.report ? t.report.title : (t.subject?.trim() || 'Discussion')}</div>
                 <div style={{ fontSize: 10.5, color: '#9BA3C4', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {leadLine(t)}{when ? ` · ${when}` : ''}
+                  {leadLine(t)}{t.updated_at && <> · <EventTime value={t.updated_at} /></>}
                 </div>
               </div>
               {pill && (

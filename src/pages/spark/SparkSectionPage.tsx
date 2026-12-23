@@ -8,8 +8,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { formatCredits, formatDollars, formatPaidDate } from '@/components/ai-credits/creditFormat';
-import { CreditsLeft, PlanStatusChip, endingSoonText, formatDay } from '@/components/spark/companyKpis';
+import { formatCredits, formatDollars } from '@/components/ai-credits/creditFormat';
+import { CreditsLeft, PlanStatusChip, endingSoonText } from '@/components/spark/companyKpis';
 import { Spinner } from '@/components/shared/Spinner';
 import { spark } from '@/lib/api';
 import { roleMeta } from '@/constants/roles';
@@ -23,7 +23,8 @@ import type {
 import type { InviteUserResponse } from '@/types/admin';
 import { InviteResultModal } from '@/pages/admin/AdminUsersPage';
 import { useToast } from '@/hooks/use-toast';
-import { relativeTime, shortDateTime } from '@/lib/time';
+import { EventTime } from '@/components/shared/EventTime';
+import { plainDate } from '@/lib/time';
 import { gradientFor, initialsOf } from '@/lib/avatar';
 import { titleCase as label } from '@/lib/utils';
 import { SECTIONS, isSectionKey, type SectionKey } from '@/constants/spark-sections';
@@ -247,7 +248,7 @@ function PlanCell({ company }: { company: SparkCompanyRow }) {
       <div style={{ fontWeight: 600, color: '#1A1D2E', marginBottom: 3 }}>{plan.name || 'Plan'}</div>
       <PlanStatusChip status={plan.status} />
       {endText && <div style={{ ...SMALL_GREY, color: '#D97706' }}>{endText}</div>}
-      {plan.status === 'expired' && <div style={SMALL_GREY}>ended {formatDay(plan.ends_at)}</div>}
+      {plan.status === 'expired' && <div style={SMALL_GREY}>ended {plainDate(plan.ends_at)}</div>}
     </div>
   );
 }
@@ -282,7 +283,7 @@ function RevenueCell({ company }: { company: SparkCompanyRow }) {
         <b>{formatDollars(company.total_paid ?? 0, 0)}</b> <span style={{ color: '#5A6080' }}>paid</span>
       </div>
       <div style={SMALL_GREY}>
-        {company.last_activity ? `last active ${formatPaidDate(company.last_activity)}` : 'no activity yet'}
+        {company.last_activity ? <>last active <EventTime value={company.last_activity} inSentence /></> : 'no activity yet'}
       </div>
     </div>
   );
@@ -293,7 +294,7 @@ type CompaniesTab = 'cloud' | 'spark';
 
 function LastActivityCell({ company }: { company: SparkCompanyRow }) {
   if (!company.last_activity) return <span style={{ color: '#9BA3C4' }}>no activity yet</span>;
-  return <span>{formatPaidDate(company.last_activity)}</span>;
+  return <EventTime value={company.last_activity} />;
 }
 
 // Cloud companies are customers: plan, seats, credits and money. Spark
@@ -793,7 +794,7 @@ function InternalUsersPanel({
                   </span>
                 </td>
                 <td style={{ color: '#5A6080' }}>
-                  {u.last_active ? relativeTime(u.last_active) : <Dash />}
+                  {u.last_active ? <EventTime value={u.last_active} /> : <Dash />}
                 </td>
               </tr>
             ))}
@@ -1425,7 +1426,7 @@ export default function SparkSectionPage() {
                 </span>
               </td>
               <td style={{ color: '#5A6080' }}>
-                {u.last_active ? relativeTime(u.last_active) : <Dash />}
+                {u.last_active ? <EventTime value={u.last_active} /> : <Dash />}
               </td>
             </tr>
           )}
@@ -1475,7 +1476,7 @@ export default function SparkSectionPage() {
                 </span>
               </td>
               <td style={{ color: '#5A6080' }}>
-                {r.created_at ? shortDateTime(r.created_at) : <Dash />}
+                {r.created_at ? <EventTime value={r.created_at} /> : <Dash />}
               </td>
             </tr>
           )}

@@ -39,14 +39,6 @@ export function endingSoonText(plan: SparkPlanSummary | null | undefined, today:
   return days === 1 ? 'ends tomorrow' : `ends in ${days} days`;
 }
 
-/** A YYYY-MM-DD date as "19 Nov 2026". */
-export function formatDay(day: string | null | undefined): string {
-  if (!day) return '—';
-  const date = new Date(`${day.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-}
-
 export function PlanStatusChip({ status }: { status: SparkPlanStatus }) {
   return <span className={`badge ${STATUS_BADGE[status]}`}>{STATUS_TEXT[status]}</span>;
 }

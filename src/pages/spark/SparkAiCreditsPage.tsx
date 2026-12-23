@@ -13,6 +13,7 @@
 //
 // Route: /spark/ai-credits · Plan: Centriton/.claude/plans/ai-credits.md
 
+import { EventTime } from '@/components/shared/EventTime';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ErrorPopup } from '@/components/shared/ErrorPopup';
@@ -567,7 +568,7 @@ function ModelPriceRow({ price, onSave }: { price: ModelPrice; onSave: (model: s
           <div role="alert" style={{ fontSize: 11, color: '#DC2626', marginTop: 4 }}>Enter a price of 0 or more in both boxes.</div>
         )}
       </td>
-      <td style={{ color: '#9BA3C4' }}>{price.updated_at ? price.updated_at.slice(0, 10) : '—'}</td>
+      <td style={{ color: '#9BA3C4' }}><EventTime value={price.updated_at} /></td>
       <td>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
           {state.changed && state.valid && (

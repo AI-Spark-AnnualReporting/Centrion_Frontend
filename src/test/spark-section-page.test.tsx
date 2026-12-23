@@ -296,7 +296,7 @@ describe("Spark section page", () => {
     expect(screen.getByText("full")).toBeTruthy();
     expect(screen.getByText("177 used in 30 days")).toBeTruthy();
     expect(screen.getByText("$1,271")).toBeTruthy();
-    expect(screen.getByText("last active 24 Nov 2026")).toBeTruthy();
+    expect(screen.getByText(/^last active/)).toHaveTextContent("last active on 24 Nov 2026");
     expect(screen.queryByText("Sector")).toBeNull();
     expect(screen.queryByText("Joined")).toBeNull();
   });
