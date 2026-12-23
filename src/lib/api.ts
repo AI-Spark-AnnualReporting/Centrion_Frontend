@@ -3715,49 +3715,6 @@ export const earnings = {
       return patch;
     }),
 
-  // Save a user's manual input for a needs_input section (typed directly, or
-  // edited after extractSectionInput prefilled it from an uploaded file).
-  // Reuses the section-produce route — the backend turns the raw text into
-  // this section's actual mode-appropriate content (table/kpi sections still
-  // need structured data, not just a stored string) and flips its feeder to
-  // ready. NOT called for a bare regenerate — there's no button for that
-  // anymore; this is the "Save" action on the needs-input form only.
-  produceEarningsSection: (
-    reportId: string,
-    sectionCode: string,
-    body: { user_input: string },
-  ): Promise<EarningsProducedSection> =>
-    request<unknown>(
-      `/api/v1/earnings/reports/${encodeURIComponent(reportId)}/sections/${encodeURIComponent(sectionCode)}/produce`,
-      { method: "POST", body },
-    ).then((raw) => {
-      const sec = normalizeEarningsSection(earnRecord(raw).section ?? raw);
-      if (!sec) throw new Error("Produce earnings section: response was not a section.");
-      return sec;
-    }),
-
-  // Extract text from an uploaded document to PREFILL the needs-input textarea
-  // — never saves anything on its own; the user reviews/edits the result and
-  // Save (produceEarningsSection) is the actual persist step. Route/shape
-  // TODO(Step 0): confirm live — proposed in the backend spec for this feature.
-  extractSectionInput: (
-    reportId: string,
-    sectionCode: string,
-    file: File,
-  ): Promise<string> => {
-    const fd = new FormData();
-    fd.append("file", file);
-    return request<unknown>(
-      `/api/v1/earnings/reports/${encodeURIComponent(reportId)}/sections/${encodeURIComponent(sectionCode)}/extract-input`,
-      { method: "POST", form: fd },
-    ).then((raw) => {
-      const o = earnRecord(raw);
-      const text = earnStr(o.extracted_text) ?? earnStr(o.text) ?? earnStr(o.content);
-      if (text == null) throw new Error("Extract section input: response carried no extracted text.");
-      return text;
-    });
-  },
-
   // Inline-edit a produced section's content. Unwraps a { section } envelope.
   patchEarningsSectionContent: (
     reportId: string,
@@ -4752,10 +4709,14 @@ export interface SendExternalBody {
   body?: string | null;
 }
 
+// What happened to a real send. 'skipped' = nothing went out (email is turned
+// off, or no address was usable). null = nothing was sent yet (draft, scheduled).
+export type EmailDeliveryStatus = 'sent' | 'failed' | 'skipped' | null;
+
 export interface SendExternalResponse {
   send: EmailSend;
   recipient_count: number;
-  delivery_status: 'sent' | 'failed' | 'skipped' | null;
+  delivery_status: EmailDeliveryStatus;
 }
 
 // ── History tab: email sends + publications ────────────────────────────────
@@ -4877,10 +4838,12 @@ export interface EmailSendDetail {
 export interface CreateEmailSendResponse {
   send: EmailSendDetail;
   recipient_count: number;
+  delivery_status: EmailDeliveryStatus;
 }
 
 export interface UpdateEmailSendResponse {
   send: EmailSendDetail;
+  delivery_status: EmailDeliveryStatus;
 }
 
 export interface DraftListItem {
@@ -5891,7 +5854,12 @@ export const sparkPlans = {
 };
 
 export const subscriptions = {
-  plans: () => request<{ items: PlanForClient[]; modules_catalogue: LicensableModule[] }>("/api/v1/subscription-plans"),
+  plans: () => request<{
+    items: PlanForClient[];
+    modules_catalogue: LicensableModule[];
+    // When the company asked for the Enterprise quote still waiting for an answer.
+    quote_requested_at?: string | null;
+  }>("/api/v1/subscription-plans"),
 
   current: () => request<CurrentSubscription>("/api/v1/subscriptions/current"),
 

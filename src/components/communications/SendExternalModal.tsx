@@ -5,7 +5,7 @@ import { communications, companies, ApiError, type ComposeRecipient } from '@/li
 import type { Company } from '@/types/company';
 import { RecipientChip } from './RecipientChip';
 import { RichTextEditor, openAnchorFromEvent } from './RichTextEditor';
-import { SECTION_LABEL, companyDomain } from './helpers';
+import { SECTION_LABEL, companyDomain, emailNotSentMessage } from './helpers';
 
 /* "Send externally" — available on any open thread (ad-hoc or report-based).
    Same write/preview layout as ExternalEmailModal (the report-centric
@@ -180,8 +180,9 @@ export function SendExternalModal({
         audience_label: 'Investors',
         body: plainBody ? plainBody : undefined,
       });
-      if (res.delivery_status === 'failed') {
-        toast({ title: 'Could not deliver the email', variant: 'destructive' });
+      const notSent = emailNotSentMessage(res.delivery_status);
+      if (notSent) {
+        toast({ title: notSent, variant: 'destructive' });
       } else {
         toast({
           title: 'Sent externally',

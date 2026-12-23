@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { formatDistanceToNow } from 'date-fns';
+import type { EmailDeliveryStatus } from '@/lib/api';
 import type { Company } from '@/types/company';
 
 /* Shared helpers for the communication thread components. Extracted from
@@ -87,4 +88,13 @@ export function companyDomain(company: Company | null, fallbackName: string): st
   }
   const slug = fallbackName.toLowerCase().replace(/[^a-z0-9]+/g, '');
   return `${slug || 'company'}.com`;
+}
+
+/** Why an email did not go out, in words for the user. Returns null when it was sent. */
+export function emailNotSentMessage(status: EmailDeliveryStatus): string | null {
+  if (status === 'sent') return null;
+  if (status === 'failed') {
+    return 'Email could not be delivered to everyone. Some recipients may have received it.';
+  }
+  return "Email was not sent. Email may be turned off, or the addresses can't receive mail.";
 }

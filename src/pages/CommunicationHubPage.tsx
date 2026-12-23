@@ -39,6 +39,7 @@ import {
   initials,
   relativeTime,
   validateAttachmentFile,
+  emailNotSentMessage,
 } from '@/components/communications/helpers';
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -164,12 +165,14 @@ function ChannelBtn({
   count,
   tone,
   onClick,
+  disabled = false,
 }: {
   icon: React.ReactNode;
   label: string;
   count: number | null;
   tone: 'internal' | 'external' | 'publish';
   onClick?: () => void;
+  disabled?: boolean;
 }) {
   const color = tone === 'internal' ? '#7C3AED' : tone === 'external' ? '#16A34A' : '#0EA5C4';
   const bg = tone === 'internal' ? '#F1ECFF' : tone === 'external' ? '#E7F7EE' : '#E4F5FA';
@@ -178,10 +181,12 @@ function ChannelBtn({
       type="button"
       className="ch-btn"
       onClick={onClick}
+      disabled={disabled}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
+        opacity: disabled ? 0.55 : 1,
         padding: '7px 11px',
         borderRadius: 9,
         border: '1.5px solid #E5E7EF',
@@ -189,7 +194,7 @@ function ChannelBtn({
         fontSize: 12,
         fontWeight: 600,
         color: '#4A5170',
-        cursor: 'pointer',
+        cursor: disabled ? 'not-allowed' : 'pointer',
         transition: '.15s',
       }}
     >
@@ -223,7 +228,6 @@ function ThreadRow({
   last,
   onOpen,
   onExternal,
-  onPublish,
   onReview,
   onAttached,
 }: {
@@ -231,7 +235,6 @@ function ThreadRow({
   last: boolean;
   onOpen: (thread: ThreadSummary) => void;
   onExternal: (thread: ThreadSummary) => void;
-  onPublish: () => void;
   // Opens the reviewer view straight from the row — same action the thread
   // modal's footer button fires. Only rendered while the report is actually
   // out for review; the view itself self-gates approve/reassign on can_act.
@@ -437,7 +440,7 @@ function ThreadRow({
         {!removed_at && (
           <ChannelBtn icon={ICON_MAIL} label="External" count={null} tone="external" onClick={() => onExternal(thread)} />
         )}
-        <ChannelBtn icon={ICON_PUBLISH} label="Publish" count={null} tone="publish" onClick={onPublish} />
+        <ChannelBtn icon={ICON_PUBLISH} label="Publish (coming soon)" count={null} tone="publish" disabled />
         {/* Out for review now, OR sent back and the comments still need
             reading — without the second case the author had no way in from
             the list. Gone once the report is signed off: there is nothing left
@@ -812,7 +815,7 @@ const SHOW_DELIVERY_OPTIONS = false;
 // Scheduled sends are hidden for now — the composer always sends immediately.
 const SHOW_SCHEDULE = false;
 
-function ExternalEmailModal({
+export function ExternalEmailModal({
   report,
   draftId,
   onClose,
@@ -986,13 +989,19 @@ function ExternalEmailModal({
       recipients: finalRecipients.map((r) => ({ name: r.name, org: r.org, contact: r.contact, email: r.email })),
     };
     try {
-      if (sendId) {
-        await communications.updateEmailSend(sendId, payload);
-      } else {
-        const res = await communications.createEmailSend(payload);
-        setSendId(res.send.id);
-      }
+      const res = sendId
+        ? await communications.updateEmailSend(sendId, payload)
+        : await communications.createEmailSend(payload);
       onSaved?.();
+      const notSent = status === 'tracked' ? emailNotSentMessage(res.delivery_status) : null;
+      if (notSent) {
+        // Keep the window and the text. The backend locks an email after a send
+        // attempt, so trying again must create a new one.
+        setSendId(null);
+        setFormError(notSent);
+        return;
+      }
+      setSendId(res.send.id);
       if (status === 'draft') {
         toast({ title: 'Draft saved' });
       } else {
@@ -1452,340 +1461,6 @@ function ExternalEmailModal({
                 <path d="M12.5 1.5L6 8M12.5 1.5L8.3 12.5l-2.3-4.5L1.5 5.7 12.5 1.5z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
               </svg>
               {schedule ? 'Schedule send' : 'Send email'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ══════════════════════════════════════════════════════════════════════
-   Publish modal — opens from a row's Publish button. A static placeholder
-   (later parts wire it to the backend): fill in the public listing on the
-   left, preview the public IR page on the right.
-═══════════════════════════════════════════════════════════════════════ */
-const PUBLISH_TEAL = '#0EA5C4';
-
-// Publish-destination icons.
-const ICON_GLOBE = (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-    <circle cx="8" cy="8" r="5.6" stroke="currentColor" strokeWidth="1.3" />
-    <path d="M2.6 8h10.8M8 2.4c1.6 1.7 1.6 9.5 0 11.2M8 2.4c-1.6 1.7-1.6 9.5 0 11.2" stroke="currentColor" strokeWidth="1.3" />
-  </svg>
-);
-const ICON_PORTAL = (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-    <rect x="2.4" y="3.4" width="11.2" height="9.2" rx="1.6" stroke="currentColor" strokeWidth="1.3" />
-    <circle cx="6" cy="7.4" r="1.3" stroke="currentColor" strokeWidth="1.2" />
-    <path d="M9 6.6h2.8M9 9h2.8M4 10.4c.4-1 1.1-1.4 2-1.4s1.6.4 2 1.4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-  </svg>
-);
-const ICON_MEGAPHONE = (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-    <path d="M3 6.5v3l6 2.6V3.9L3 6.5z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-    <path d="M9 5l3.5-1.4v8.8L9 11" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-    <path d="M4.4 9.6l.7 3.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-  </svg>
-);
-const ICON_FILING = (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-    <path d="M3 13V3M13 13H3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-    <rect x="5" y="7.5" width="2" height="3.5" stroke="currentColor" strokeWidth="1.2" />
-    <rect x="9" y="5.5" width="2" height="5.5" stroke="currentColor" strokeWidth="1.2" />
-  </svg>
-);
-const ICON_CAL = (
-  <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-    <rect x="2.2" y="3" width="9.6" height="8.4" rx="1.4" stroke="currentColor" strokeWidth="1.2" />
-    <path d="M2.2 5.4h9.6M4.6 2v2M9.4 2v2" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-  </svg>
-);
-const ICON_EYE_SM = (
-  <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-    <path d="M1.4 7S3.4 3.4 7 3.4 12.6 7 12.6 7 10.6 10.6 7 10.6 1.4 7 1.4 7z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
-    <circle cx="7" cy="7" r="1.6" stroke="currentColor" strokeWidth="1.2" />
-  </svg>
-);
-
-function StatCard({ value, label }: { value: React.ReactNode; label: string }) {
-  return (
-    <div style={{ flex: 1, minWidth: 0, border: '1px solid #EEEFF6', borderRadius: 12, padding: '18px 16px', background: '#fff' }}>
-      <div style={{ fontSize: 21, fontWeight: 800, color: '#1A1D2E', letterSpacing: '-.5px', lineHeight: 1.15 }}>{value}</div>
-      <div style={{ fontSize: 9.5, fontWeight: 800, color: '#9BA3C4', letterSpacing: '.7px', marginTop: 14 }}>{label}</div>
-    </div>
-  );
-}
-
-function PublishModal({ onClose }: { onClose: () => void }) {
-  const [category, setCategory] = useState('Financial results');
-  const [headline, setHeadline] = useState('AI Noor Capital reports stable Q3 FY2025 results');
-  const [summary, setSummary] = useState(
-    'Net income held firm at SAR 4.2bn, supported by disciplined cost control and resilient core margins. Operating cash flow rose 6% and full-year guidance is reaffirmed. The full results deck and segment detail are available to download.',
-  );
-  const [pubWebsite, setPubWebsite] = useState(true);
-  const [pubPortal, setPubPortal] = useState(true);
-  const [pubNewsroom, setPubNewsroom] = useState(false);
-  const [pubTadawul, setPubTadawul] = useState(false);
-  const [schedule, setSchedule] = useState(false);
-
-  const FIELD_LABEL: React.CSSProperties = {
-    fontSize: 12.5,
-    color: '#8890AE',
-    fontWeight: 600,
-    paddingTop: 10,
-    width: 74,
-    flexShrink: 0,
-  };
-  const SECTION_LABEL: React.CSSProperties = {
-    fontSize: 10,
-    fontWeight: 800,
-    color: '#9BA3C4',
-    letterSpacing: '.7px',
-    margin: '24px 0 4px',
-  };
-
-  return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div
-        className="modal-content"
-        style={{ width: 1140, maxWidth: '96vw', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: '20px 24px 16px' }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              background: 'linear-gradient(150deg,#22C3D6,#0EA5C4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              boxShadow: '0 4px 12px rgba(14,165,196,.28)',
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <path d="M10 13V4.5M6.5 8L10 4.3 13.5 8" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M4 13v2a1.2 1.2 0 0 0 1.2 1.2h9.6A1.2 1.2 0 0 0 16 15v-2" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 9.5, fontWeight: 800, color: '#9BA3C4', letterSpacing: '.9px' }}>
-              PUBLISH · TO YOUR PLATFORM
-            </div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#1A1D2E', marginTop: 2, letterSpacing: '-.2px' }}>
-              Publishing: Q3 FY2025 Report
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            style={{
-              flexShrink: 0,
-              width: 28,
-              height: 28,
-              border: 'none',
-              background: 'transparent',
-              color: '#9BA3C4',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: 8,
-            }}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Two columns */}
-        <div style={{ display: 'flex', flex: 1, minHeight: 0, borderTop: '1px solid #ECEEF8' }}>
-          {/* ── Left: details ─────────────────────────────────────────── */}
-          <div style={{ flex: '1 1 0', minWidth: 0, padding: '20px 24px', overflowY: 'auto', maxHeight: 'min(64vh, 560px)' }}>
-            <div style={{ ...SECTION_LABEL, marginTop: 0 }}>DETAILS</div>
-
-            {/* Category */}
-            <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start', marginBottom: 14 }}>
-              <span style={FIELD_LABEL}>Category</span>
-              <select
-                className="inp"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                style={{ flex: 1, cursor: 'pointer' }}
-              >
-                <option>Financial results</option>
-                <option>ESG report</option>
-                <option>Board update</option>
-                <option>Press release</option>
-                <option>Dividend announcement</option>
-              </select>
-            </div>
-
-            {/* Headline */}
-            <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start', marginBottom: 14 }}>
-              <span style={FIELD_LABEL}>Headline</span>
-              <input className="inp" value={headline} onChange={(e) => setHeadline(e.target.value)} style={{ flex: 1 }} />
-            </div>
-
-            {/* Summary */}
-            <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
-              <span style={FIELD_LABEL}>Summary</span>
-              <textarea
-                className="inp"
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                style={{ flex: 1, minHeight: 110, resize: 'vertical', lineHeight: 1.5 }}
-              />
-            </div>
-
-            {/* Publish to */}
-            <div style={SECTION_LABEL}>PUBLISH TO</div>
-            <DeliveryRow icon={ICON_GLOBE} title="Public IR website" subtitle="alnoorcapital.com/investors — anyone can view" on={pubWebsite} onChange={setPubWebsite} accent={PUBLISH_TEAL} />
-            <DeliveryRow icon={ICON_PORTAL} title="Investor portal" subtitle="Logged-in investors only" on={pubPortal} onChange={setPubPortal} accent={PUBLISH_TEAL} />
-            <DeliveryRow icon={ICON_MEGAPHONE} title="Newsroom / press" subtitle="Public press releases" on={pubNewsroom} onChange={setPubNewsroom} accent={PUBLISH_TEAL} />
-            <DeliveryRow icon={ICON_FILING} title="Tadawul filing" subtitle="Regulatory disclosure (Saudi Exchange)" on={pubTadawul} onChange={setPubTadawul} accent={PUBLISH_TEAL} />
-          </div>
-
-          {/* ── Right: public IR page preview ─────────────────────────── */}
-          <div
-            style={{
-              flex: '1 1 0',
-              minWidth: 0,
-              background: '#F3F4F8',
-              borderLeft: '1px solid #ECEEF8',
-              padding: '16px 22px 22px',
-              overflowY: 'auto',
-              maxHeight: 'min(64vh, 560px)',
-            }}
-          >
-            {/* Window chrome + caption */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-              <div style={{ display: 'flex', gap: 7 }}>
-                <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#FF5F57' }} />
-                <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#FEBC2E' }} />
-                <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#28C840' }} />
-              </div>
-              <span style={{ fontSize: 11.5, color: '#9BA3C4', fontWeight: 600 }}>Public IR page preview</span>
-            </div>
-
-            {/* Browser card */}
-            <div style={{ borderRadius: 14, overflow: 'hidden', boxShadow: '0 10px 30px rgba(26,29,46,.10)', background: '#fff' }}>
-              {/* Site nav */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                  padding: '16px 20px',
-                  background: 'linear-gradient(120deg,#1B1740,#2C2668)',
-                }}
-              >
-                <span
-                  style={{
-                    flexShrink: 0,
-                    width: 28,
-                    height: 28,
-                    borderRadius: 8,
-                    background: 'rgba(255,255,255,.16)',
-                    color: '#fff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                    <rect x="2.5" y="2.5" width="4.2" height="4.2" rx="1" stroke="#fff" strokeWidth="1.3" />
-                    <rect x="9.3" y="2.5" width="4.2" height="4.2" rx="1" stroke="#fff" strokeWidth="1.3" />
-                    <rect x="2.5" y="9.3" width="4.2" height="4.2" rx="1" stroke="#fff" strokeWidth="1.3" />
-                    <rect x="9.3" y="9.3" width="4.2" height="4.2" rx="1" stroke="#fff" strokeWidth="1.3" />
-                  </svg>
-                </span>
-                <span style={{ fontSize: 14, fontWeight: 800, color: '#fff', flex: 1 }}>AI Noor Capital</span>
-                <div style={{ display: 'flex', gap: 18, fontSize: 12, fontWeight: 600 }}>
-                  <span style={{ color: 'rgba(255,255,255,.6)' }}>Home</span>
-                  <span style={{ color: '#fff', fontWeight: 700 }}>Investors</span>
-                  <span style={{ color: 'rgba(255,255,255,.6)' }}>Newsroom</span>
-                  <span style={{ color: 'rgba(255,255,255,.6)' }}>Governance</span>
-                </div>
-              </div>
-
-              {/* Page body */}
-              <div style={{ padding: '18px 22px 22px' }}>
-                <div style={{ fontSize: 12, color: '#9BA3C4', marginBottom: 14 }}>Investors › News &amp; announcements</div>
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    padding: '4px 11px',
-                    borderRadius: 20,
-                    background: '#E4F5FA',
-                    color: '#0E8FAD',
-                    fontSize: 11.5,
-                    fontWeight: 700,
-                  }}
-                >
-                  {category}
-                </span>
-                <div style={{ fontSize: 22, fontWeight: 800, color: '#1A1D2E', lineHeight: 1.25, letterSpacing: '-.4px', marginTop: 14 }}>
-                  {headline}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12, fontSize: 12, color: '#8890AE', fontWeight: 600 }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ICON_CAL} Publishes today</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>{ICON_EYE_SM} Public</span>
-                </div>
-                <div style={{ fontSize: 13.5, color: '#3A4066', lineHeight: 1.7, marginTop: 16 }}>{summary}</div>
-
-                {/* Stat cards */}
-                <div style={{ display: 'flex', gap: 12, marginTop: 18 }}>
-                  <StatCard value={<>SAR 4.2bn</>} label="NET INCOME" />
-                  <StatCard value={<>+6%</>} label="OPERATING CASH FLOW" />
-                  <StatCard value={<>SAR 1.10</>} label="DIVIDEND /" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            padding: '14px 24px',
-            borderTop: '1px solid #ECEEF8',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Toggle on={schedule} onChange={setSchedule} color={PUBLISH_TEAL} />
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#5A6080' }}>Schedule</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button type="button" className="btn bs" onClick={onClose}>
-              Save draft
-            </button>
-            <button
-              type="button"
-              className="btn"
-              style={{
-                gap: 7,
-                background: PUBLISH_TEAL,
-                color: '#fff',
-                borderRadius: 10,
-                boxShadow: '0 4px 14px rgba(14,165,196,.32)',
-              }}
-            >
-              <svg width="15" height="15" viewBox="0 0 20 20" fill="none">
-                <path d="M10 13V4.5M6.5 8L10 4.3 13.5 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M4 13v2a1.2 1.2 0 0 0 1.2 1.2h9.6A1.2 1.2 0 0 0 16 15v-2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-              Publish now
             </button>
           </div>
         </div>
@@ -2507,7 +2182,6 @@ export default function CommunicationHubPage() {
   const [sendExternalTarget, setSendExternalTarget] = useState<ThreadSummary | null>(null);
   const [reopenDraftId, setReopenDraftId] = useState<string | null>(null);
   const [draftsRefresh, setDraftsRefresh] = useState(0);
-  const [showPublish, setShowPublish] = useState(false);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(routeThreadId ?? null);
   // Reviewer screen, opened from the thread modal's "Open as reviewer".
   const [reviewThreadId, setReviewThreadId] = useState<string | null>(null);
@@ -2610,7 +2284,6 @@ export default function CommunicationHubPage() {
           onSent={() => void fetchThreads()}
         />
       )}
-      {showPublish && <PublishModal onClose={() => setShowPublish(false)} />}
       {showNew && (
         <NewThreadModal
           onClose={() => setShowNew(false)}
@@ -2691,7 +2364,6 @@ export default function CommunicationHubPage() {
                   last={i === threads.length - 1}
                   onOpen={openThread}
                   onExternal={(t) => (t.report ? setExternalThread(t) : setSendExternalTarget(t))}
-                  onPublish={() => setShowPublish(true)}
                   onReview={(t) => setReviewThreadId(t.thread_id)}
                   onAttached={() => void fetchThreads()}
                 />

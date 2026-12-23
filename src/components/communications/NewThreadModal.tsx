@@ -415,10 +415,13 @@ export function NewThreadModal({
               ),
               audience_label: 'Investors',
             });
-            description =
-              sendRes.delivery_status === 'failed'
-                ? 'Your team has been briefed, but the external email could not be delivered.'
-                : `Your team has been briefed and ${finalRecipients.length} external recipient${finalRecipients.length === 1 ? '' : 's'} emailed.`;
+            if (sendRes.delivery_status === 'sent') {
+              description = `Your team has been briefed and ${finalRecipients.length} external recipient${finalRecipients.length === 1 ? '' : 's'} emailed.`;
+            } else if (sendRes.delivery_status === 'failed') {
+              description = 'Your team has been briefed, but the external email could not be delivered to everyone.';
+            } else {
+              description = 'Your team has been briefed, but the external email was not sent.';
+            }
           } catch {
             description = 'Your team has been briefed, but the external email failed to send.';
           }
