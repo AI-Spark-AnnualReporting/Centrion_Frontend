@@ -1,4 +1,4 @@
-import { onlySharedPages, threadPath } from '@/components/communications/helpers';
+import { onlySharedPages, threadPath, withCycle } from '@/components/communications/helpers';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EventTime } from '@/components/shared/EventTime';
@@ -205,7 +205,7 @@ function buildThreadNotifications(threads: ThreadSummary[]): AppNotification[] {
       return {
         id: `thread:${t.thread_id}`,
         type: 'thread_message' as const,
-        title: t.report ? t.report.title : (t.subject?.trim() || 'Discussion'),
+        title: t.report ? t.report.title : withCycle(t.subject?.trim() || 'Discussion', t),
         body: `${sender}: ${lm.preview}`,
         meta: plural,
         timestamp: t.updated_at,

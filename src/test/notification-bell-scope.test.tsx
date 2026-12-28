@@ -154,6 +154,14 @@ describe("notification bell scoping", () => {
     });
   });
 
+  it("names the cycle of a shared page", async () => {
+    auth.user = { user_id: "u_spark", role: "spark_internal", company_id: null };
+    listThreads.mockResolvedValue({ threads: [{ ...SHARED, cycle_name: "Test v1" }] });
+    render(<NotificationBell />);
+    fireEvent.click(screen.getByRole("button"));
+    expect(await screen.findByText("Kickoff Questionnaire · Test v1")).toBeInTheDocument();
+  });
+
   it("still polls and renders for a normal company user", async () => {
     auth.user = { user_id: "u_admin", role: "admin", company_id: "cmp_1" };
     render(<NotificationBell />);

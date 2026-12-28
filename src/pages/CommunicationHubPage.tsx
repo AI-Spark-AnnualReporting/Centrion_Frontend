@@ -42,6 +42,7 @@ import {
   validateAttachmentFile,
   emailNotSentMessage,
   onlySharedPages,
+  sharedFrom,
 } from '@/components/communications/helpers';
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -367,7 +368,7 @@ function ThreadRow({
           )}
         </div>
         <div style={{ fontSize: 12, color: '#8890AE', marginTop: 3 }}>
-          {thread.link_path && thread.company_name ? `${thread.company_name} · ` : ''}
+          {sharedFrom(thread)}
           Owner: {ownerLabel} · <EventTime value={updated_at} />
         </div>
         <div style={{ fontSize: 12.5, color: '#5A6080', marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>

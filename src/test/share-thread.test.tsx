@@ -26,7 +26,7 @@ const NORMAL = {
   updated_at: "2026-12-28T09:00:00Z", last_message: null, internal_count: 1, unread_count: 0,
 };
 const SHARED = {
-  ...NORMAL, thread_id: "t-shared", company_id: "cmp_other", company_name: "Najd Foods",
+  ...NORMAL, thread_id: "t-shared", company_id: "cmp_other", company_name: "Najd Foods", cycle_name: "Test v1",
   link_path: "/pm/cycles/c1/kickoff", subject: "Kickoff Questionnaire", is_private: true,
 };
 
@@ -85,7 +85,8 @@ describe("a shared page's row in the Hub", () => {
     await screen.findByText("Kickoff Questionnaire");
     expect(screen.getAllByText("PAGE")).toHaveLength(1);
     expect(screen.getAllByText("PDF")).toHaveLength(1);
-    expect(screen.getByText(/Najd Foods/)).toBeInTheDocument();
+    expect(screen.getByText(/^Najd Foods · Test v1 · Owner: Spark \(you\)/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Test v1/)).toHaveLength(1);
   });
 
   it("keeps External and Publish on both rows", async () => {
@@ -99,7 +100,7 @@ describe("a shared page's row in the Hub", () => {
     renderHub();
     await screen.findByText("Kickoff Questionnaire");
     fireEvent.click(screen.getAllByRole("button", { name: /^Internal/ })[0]);
-    expect(await screen.findByText("Najd Foods · Private thread")).toBeInTheDocument();
+    expect(await screen.findByText("Najd Foods · Test v1 · Private thread")).toBeInTheDocument();
 
     const threadCalls = calls.filter((c) => c.url.includes("/threads/t-shared/"));
     expect(threadCalls.length).toBeGreaterThanOrEqual(2); // messages + read
@@ -127,7 +128,7 @@ describe("the Hub for Spark with no client open", () => {
 
   it("opens a thread as its own company", async () => {
     renderHub(threadPath(SHARED));
-    expect(await screen.findByText("Najd Foods · Private thread")).toBeInTheDocument();
+    expect(await screen.findByText("Najd Foods · Test v1 · Private thread")).toBeInTheDocument();
     const threadCalls = calls.filter((c) => c.url.includes("/threads/t-shared/"));
     expect(threadCalls.every((c) => c.company === "cmp_other")).toBe(true);
   });
@@ -159,7 +160,7 @@ describe("a thread's address", () => {
 
   it("opens a linked thread as the company in the address", async () => {
     renderHub(threadPath(SHARED));
-    await screen.findByText("Najd Foods · Private thread");
+    await screen.findByText("Najd Foods · Test v1 · Private thread");
     const threadCalls = calls.filter((c) => c.url.includes("/threads/t-shared/"));
     expect(threadCalls.every((c) => c.company === "cmp_other")).toBe(true);
   });

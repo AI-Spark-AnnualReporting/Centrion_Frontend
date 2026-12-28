@@ -28,6 +28,7 @@ import {
   mergeMessages,
   roleLabel,
   SECTION_LABEL,
+  sharedFrom,
   validateAttachmentFile,
 } from './helpers';
 
@@ -751,9 +752,8 @@ export function ThreadViewModal({
   const report = thread?.report ?? null;
   const isAdHoc = !!thread && !report;
   const title = report ? report.title : (thread?.subject?.trim() || 'Discussion');
-  const sharedFrom = thread?.company_name ? `${thread.company_name} · ` : '';
   const subtitle = thread?.link_path
-    ? `${sharedFrom}Private thread`
+    ? `${sharedFrom(thread)}Private thread`
     : isAdHoc ? 'General discussion' : 'Shared and assigned for review';
   const assignment = thread?.assignment ?? null;
   // Where the report itself lives, when that is where this thread's controls
