@@ -2,6 +2,7 @@ import { EventTime } from '@/components/shared/EventTime';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { useThreadScroll, useThreadUpdates } from '@/hooks/use-thread-updates';
 import {
   communications,
   ApiError,
@@ -16,7 +17,7 @@ import {
 } from '@/lib/api';
 import { MentionComposer, MemberPicker } from './MentionComposer';
 import { AttachedReportCard } from './AttachedReportCard';
-import { SharedPageCard } from './SharedPageCard';
+import { SharedPageButton } from './SharedPageButton';
 import { Link } from 'react-router-dom';
 import { canOpenReport, hasSomethingToReview, generationHref, opensModulePage } from '@/lib/reportRoutes';
 import { SendExternalModal } from './SendExternalModal';
@@ -24,6 +25,7 @@ import {
   ATTACHMENT_ACCEPT,
   formatFileSize,
   initials,
+  mergeMessages,
   roleLabel,
   SECTION_LABEL,
   validateAttachmentFile,
@@ -506,14 +508,36 @@ export function ThreadViewModal({
   // Re-pull the thread so a just-logged system message (e.g. from a
   // send-external) shows up without the user having to close/reopen.
   const reloadThread = () => {
-    communications
-      .getThread(threadId, companyId)
-      .then((detail) => {
-        setThread(detail.thread);
-        setMessages(detail.messages);
-      })
-      .catch(() => {});
+    communications.getThread(threadId, companyId).then(showLatest).catch(() => {});
   };
+
+  const { boxRef, hasNew, goToNewest, beforeNewMessages, followOwnMessage, onScroll } =
+    useThreadScroll(!loading && !error, messages, !justShared);
+
+  const addOwnMessage = (own: ThreadMessage) => {
+    followOwnMessage();
+    setMessages((prev) => mergeMessages(prev, [own]));
+  };
+
+  // A newer copy of the open thread: its people, and any new messages.
+  const showLatest = (latest: ThreadDetailResponse) => {
+    const shownIds = new Set(messages.map((m) => m.id));
+    const hasNews = latest.messages.some((m) => !m.sender.is_you && !shownIds.has(m.id));
+    if (hasNews) {
+      beforeNewMessages();
+      // Seen here, so the bell needn't list it.
+      communications.markThreadRead(threadId, companyId).catch(() => {});
+    }
+    setThread(latest.thread);
+    setMessages((prev) => mergeMessages(prev, latest.messages));
+  };
+
+  useThreadUpdates(
+    threadId,
+    !loading && !error,
+    () => communications.getThread(threadId, companyId),
+    showLatest,
+  );
 
   // On open → load the thread, then its members, and fire read (idempotent).
   // With initialPayload the thread is already painted; we still refresh members
@@ -587,7 +611,7 @@ export function ThreadViewModal({
   const addComment = async (question: MessageQuestion, text: string) => {
     const body = { message: text, mentioned_user_ids: [], question };
     const res = await communications.sendMessage(threadId, body, companyId);
-    setMessages((prev) => [...prev, res.message]);
+    addOwnMessage(res.message);
   };
 
   // So when they can't add, the "@" picker only offers people already here.
@@ -649,7 +673,7 @@ export function ThreadViewModal({
     if (pendingFile) {
       try {
         const res = await communications.uploadAttachment(threadId, pendingFile, companyId);
-        setMessages((prev) => [...prev, res.message]);
+        addOwnMessage(res.message);
         setPendingFile(null);
       } catch (e) {
         setSending(false);
@@ -679,7 +703,7 @@ export function ThreadViewModal({
         message: text,
         mentioned_user_ids: mentions.map((m) => m.id), // UUIDs, not user_id
       }, companyId);
-      setMessages((prev) => [...prev, res.message]);
+      addOwnMessage(res.message);
       setMessage('');
       setMentions([]);
       setSending(false);
@@ -824,7 +848,12 @@ export function ThreadViewModal({
           </button>
         </div>
 
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 22px 4px', borderTop: '1px solid #ECEEF8' }}>
+        <div
+          ref={boxRef}
+          onScroll={onScroll}
+          data-testid="thread-scroll"
+          style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 22px 4px', borderTop: '1px solid #ECEEF8' }}
+        >
           {loading ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '56px 0' }}>
               <div className="proc-ring" style={{ width: 34, height: 34, borderWidth: 3 }} />
@@ -883,16 +912,6 @@ export function ThreadViewModal({
                     onClick={assignment ? undefined : openReview}
                   />
                 </div>
-              )}
-
-              {thread?.link_path && (
-                <SharedPageCard
-                  threadId={threadId}
-                  title={title}
-                  companyId={thread.company_id}
-                  companyName={thread.company_name}
-                  commenting={{ messages, onAdd: readOnly ? undefined : addComment }}
-                />
               )}
 
               {threadMembers.length > 0 && (
@@ -1250,6 +1269,19 @@ export function ThreadViewModal({
           )}
         </div>
 
+        {hasNew && (
+          <div style={{ position: 'relative', height: 0 }}>
+            <button
+              type="button"
+              className="btn bp"
+              style={{ position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)' }}
+              onClick={goToNewest}
+            >
+              New messages
+            </button>
+          </div>
+        )}
+
         {/* Footer */}
         <div
           style={{
@@ -1265,6 +1297,15 @@ export function ThreadViewModal({
             Close
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {thread?.link_path && !loading && !error && (
+              <SharedPageButton
+                threadId={threadId}
+                title={title}
+                companyId={thread.company_id}
+                companyName={thread.company_name}
+                commenting={{ messages, onAdd: readOnly ? undefined : addComment }}
+              />
+            )}
             {thread && !loading && !error && !readOnly && (
               <button type="button" className="btn bs" style={{ gap: 8 }} onClick={() => setShowSendExternal(true)}>
                 {ICON_MAIL}

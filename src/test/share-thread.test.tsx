@@ -10,7 +10,7 @@ let mockAuth: Record<string, unknown> = {};
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => mockAuth }));
 
 const { default: CommunicationHubPage } = await import("@/pages/CommunicationHubPage");
-const { SharedPageCard } = await import("@/components/communications/SharedPageCard");
+const { SharedPageButton } = await import("@/components/communications/SharedPageButton");
 const { threadPath } = await import("@/components/communications/helpers");
 const { communications, sarValidator } = await import("@/lib/api");
 const { setActingCompany, clearActingCompany } = await import("@/lib/acting-company");
@@ -166,20 +166,20 @@ describe("a thread's address", () => {
 });
 
 describe("viewing a shared page", () => {
-  const card = () =>
+  const button = () =>
     render(
-      <SharedPageCard
+      <SharedPageButton
         threadId="t-shared" title="Brief" companyId="cmp_other" companyName="Najd Foods"
         commenting={{ messages: [] }}
       />,
     );
   const view = async () => {
-    fireEvent.click(screen.getByText("View"));
+    fireEvent.click(screen.getByText("View Brief"));
     return screen.findByRole("dialog", { name: "Brief" });
   };
 
   it("shows it in a window, read only, as the thread's own company", async () => {
-    card();
+    button();
     const dialog = within(await view());
     expect(await dialog.findByText("Who reads it?")).toBeInTheDocument();
     // Every option shows, and only the picked one is marked.
@@ -195,7 +195,7 @@ describe("viewing a shared page", () => {
   it("closes on Escape without closing the thread under it", async () => {
     const threadKeys = vi.fn();
     window.addEventListener("keydown", threadKeys);
-    card();
+    button();
     await view();
     fireEvent.keyDown(document.body, { key: "Escape" });
     window.removeEventListener("keydown", threadKeys);
@@ -206,9 +206,9 @@ describe("viewing a shared page", () => {
   it("offers no way to the real page, for Spark or a company user", async () => {
     for (const user of [SPARK, PM]) {
       mockAuth = { user, actingCompany: null };
-      const { unmount } = card();
+      const { unmount } = button();
       await view();
-      expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["View", "Close"]);
+      expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["View Brief", "Close"]);
       unmount();
     }
   });
@@ -257,7 +257,7 @@ describe("commenting on one question", () => {
 
   const openPage = async () => {
     renderHub(threadPath(SHARED));
-    fireEvent.click(await screen.findByText("View"));
+    fireEvent.click(await screen.findByText("View Kickoff Questionnaire"));
     const dialog = within(await screen.findByRole("dialog", { name: "Kickoff Questionnaire" }));
     await dialog.findByText("Why now?");
     return dialog;
@@ -297,6 +297,13 @@ describe("commenting on one question", () => {
     expect(await dialog.findByRole("alert")).toHaveTextContent("You were removed");
     fireEvent.keyDown(box, { key: "Escape" });
     expect(box).toHaveValue("Keep me");
+  });
+
+  it("keeps View in the bottom bar, beside Send externally", async () => {
+    renderHub(threadPath(SHARED));
+    const view = await screen.findByRole("button", { name: "View Kickoff Questionnaire" });
+    expect(screen.getByTestId("thread-scroll")).not.toContainElement(view);
+    expect(view.nextElementSibling).toHaveTextContent("Send externally");
   });
 
   it("lets a removed person read comments but not add one", async () => {
