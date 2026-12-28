@@ -89,8 +89,16 @@ describe("Report team card", () => {
     openSarInNewTab.mockClear();
   });
 
-  it("sends each role to a different workspace", () => {
+  it("hides the department head and their Open by default", () => {
+    // Spark's PM does the department work from the PM workspace.
     render(<ReportTeamCard cycle={CYCLE} departments={DEPTS} pmName="Sara Nasser" />);
+    fireEvent.click(screen.getByText("Human Resources"));
+    expect(screen.queryByText("DEPARTMENT HEAD")).not.toBeInTheDocument();
+    expect(nextPaths()).toEqual(["/pm"]);
+  });
+
+  it("sends each role to a different workspace", () => {
+    render(<ReportTeamCard showDepartmentHead cycle={CYCLE} departments={DEPTS} pmName="Sara Nasser" />);
     fireEvent.click(screen.getByText("Human Resources"));
     expect(nextPaths()).toEqual(["/pm", "/hod/sessions/sess_hr"]);
   });
@@ -103,7 +111,7 @@ describe("Report team card", () => {
   });
 
   it("carries the acting company on every link", () => {
-    render(<ReportTeamCard cycle={CYCLE} departments={DEPTS} pmName="Sara Nasser" />);
+    render(<ReportTeamCard showDepartmentHead cycle={CYCLE} departments={DEPTS} pmName="Sara Nasser" />);
     fireEvent.click(screen.getByText("Human Resources"));
     for (const link of opened()) {
       // Without this the SAR app has no company and every scoped route 403s.
@@ -119,14 +127,14 @@ describe("Report team card", () => {
   });
 
   it("clicking Open does not fold or unfold the row", () => {
-    render(<ReportTeamCard cycle={CYCLE} departments={DEPTS} pmName="Sara Nasser" />);
+    render(<ReportTeamCard showDepartmentHead cycle={CYCLE} departments={DEPTS} pmName="Sara Nasser" />);
     fireEvent.click(screen.getByText("Human Resources"));
     opened();
     expect(screen.getByText("DEPARTMENT HEAD")).toBeInTheDocument();
   });
 
   it("hides each department's roles until its row is clicked", () => {
-    render(<ReportTeamCard cycle={CYCLE} departments={DEPTS} pmName="Sara Nasser" />);
+    render(<ReportTeamCard showDepartmentHead cycle={CYCLE} departments={DEPTS} pmName="Sara Nasser" />);
     // Collapsed: only the PM can be opened.
     expect(openButtons()).toHaveLength(1);
     expect(screen.queryByText("DEPARTMENT HEAD")).not.toBeInTheDocument();
@@ -141,7 +149,7 @@ describe("Report team card", () => {
       DEPTS[0],
       { ...DEPTS[1], session_id: "sess_fin" },
     ];
-    render(<ReportTeamCard cycle={CYCLE} departments={withTwo} pmName="Sara Nasser" />);
+    render(<ReportTeamCard showDepartmentHead cycle={CYCLE} departments={withTwo} pmName="Sara Nasser" />);
 
     fireEvent.click(screen.getByText("Human Resources"));
     expect(nextPaths()).toContain("/hod/sessions/sess_hr");
@@ -158,7 +166,7 @@ describe("Report team card", () => {
   });
 
   it("still expands a department with no session, but can't open it", () => {
-    render(<ReportTeamCard cycle={CYCLE} departments={[DEPTS[1]]} pmName="Sara Nasser" />);
+    render(<ReportTeamCard showDepartmentHead cycle={CYCLE} departments={[DEPTS[1]]} pmName="Sara Nasser" />);
     fireEvent.click(screen.getByText("Finance"));
     // The roles are visible so you can see who they are...
     expect(screen.getByText("DEPARTMENT HEAD")).toBeInTheDocument();
@@ -180,7 +188,7 @@ describe("Report team card", () => {
     const headless: CycleDepartmentProgress[] = [
       { ...DEPTS[0], hod_name: undefined },
     ];
-    render(<ReportTeamCard cycle={CYCLE} departments={headless} pmName="Sara Nasser" />);
+    render(<ReportTeamCard showDepartmentHead cycle={CYCLE} departments={headless} pmName="Sara Nasser" />);
     fireEvent.click(screen.getByText("Human Resources"));
     expect(screen.getByText("Nobody")).toBeInTheDocument();
     expect(screen.queryByText("Unknown")).not.toBeInTheDocument();

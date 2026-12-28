@@ -7,6 +7,9 @@
 // answer is not offered here — the head's workspace is where that work is done,
 // and the row read "Nobody" until someone was routed a question.
 //
+// The department part is hidden for now (`showDepartmentHead`): Spark's PM does
+// the department work from "View Departments" on the PM's cycle page.
+//
 // Open does NOT log you in as anyone. It hands over your own session, which is why
 // you arrive as yourself with your own permissions. A new tab, not a redirect,
 // because a same-tab hop loses the acting company (the same reason AppSwitcher
@@ -146,10 +149,13 @@ export default function ReportTeamCard({
   cycle,
   departments,
   pmName,
+  showDepartmentHead = false,
 }: {
   cycle: Cycle;
   departments: CycleDepartmentProgress[];
   pmName?: string;
+  /** Lets a department row unfold to show its head and their Open button. */
+  showDepartmentHead?: boolean;
 }) {
   const { actingCompany } = useAuth();
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -165,7 +171,9 @@ export default function ReportTeamCard({
       <div style={{ padding: "14px 16px", borderBottom: "1px solid #ECEEF8" }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: "#1A1D2E" }}>Report team</div>
         <div style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>
-          Open any workspace in a new tab — as yourself, with your own permissions
+          {showDepartmentHead
+            ? "Open any workspace in a new tab — as yourself, with your own permissions"
+            : "Open the project manager workspace in a new tab — as yourself, with your own permissions"}
         </div>
       </div>
 
@@ -216,12 +224,12 @@ export default function ReportTeamCard({
               <th style={th}>Head of department</th>
               <th style={th}>Status</th>
               <th style={th}>Progress</th>
-              <th style={{ ...th, width: 60 }} />
+              {showDepartmentHead && <th style={{ ...th, width: 60 }} />}
             </tr>
           </thead>
           <tbody>
             {departments.map((d) => {
-              const isOpen = expanded === d.department_id;
+              const isOpen = showDepartmentHead && expanded === d.department_id;
               const hodLink = workspaceLink(
                 d.session_id ? `/hod/sessions/${d.session_id}` : null,
                 companyId,
@@ -231,13 +239,17 @@ export default function ReportTeamCard({
                   <tr
                     className="urow"
                     style={{
-                      cursor: "pointer",
+                      cursor: showDepartmentHead ? "pointer" : "default",
                       background: isOpen ? "#FAFBFE" : undefined,
                       // Read by .urow's ::before accent bar.
                       ["--row-accent" as string]:
                         STATUS_ACCENT[d.session_status] ?? STATUS_ACCENT.not_started,
                     }}
-                    onClick={() => setExpanded(isOpen ? null : d.department_id)}
+                    onClick={
+                      showDepartmentHead
+                        ? () => setExpanded(isOpen ? null : d.department_id)
+                        : undefined
+                    }
                   >
                     <td style={td}>
                       <div style={{ fontWeight: 700 }}>{d.department_name}</div>
@@ -261,28 +273,30 @@ export default function ReportTeamCard({
                         </span>
                       </div>
                     </td>
-                    <td style={{ ...td, textAlign: "right" }}>
-                      <span className={`uchev ${isOpen ? "open" : ""}`}>
-                        <svg
-                          viewBox="0 0 12 12"
-                          width="11"
-                          height="11"
-                          fill="none"
-                          style={{
-                            transform: isOpen ? "rotate(90deg)" : "none",
-                            transition: ".15s",
-                          }}
-                        >
-                          <path
-                            d="M4.5 2.5L8 6l-3.5 3.5"
-                            stroke="currentColor"
-                            strokeWidth="1.6"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      </span>
-                    </td>
+                    {showDepartmentHead && (
+                      <td style={{ ...td, textAlign: "right" }}>
+                        <span className={`uchev ${isOpen ? "open" : ""}`}>
+                          <svg
+                            viewBox="0 0 12 12"
+                            width="11"
+                            height="11"
+                            fill="none"
+                            style={{
+                              transform: isOpen ? "rotate(90deg)" : "none",
+                              transition: ".15s",
+                            }}
+                          >
+                            <path
+                              d="M4.5 2.5L8 6l-3.5 3.5"
+                              stroke="currentColor"
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </span>
+                      </td>
+                    )}
                   </tr>
                   {isOpen && (
                     <tr>
