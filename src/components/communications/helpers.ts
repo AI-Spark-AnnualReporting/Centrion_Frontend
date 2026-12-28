@@ -90,3 +90,16 @@ export function emailNotSentMessage(status: EmailDeliveryStatus): string | null 
   }
   return "Email was not sent. Email may be turned off, or the addresses can't receive mail.";
 }
+
+/** Threads about a shared page. With no client open, these are the only ones
+ *  Spark sees: they belong to the person, not to the open company. */
+export function onlySharedPages<T extends { link_path?: string | null }>(threads: T[]): T[] {
+  return threads.filter((thread) => !!thread.link_path);
+}
+
+/** Where a thread opens. A shared page's thread names its company, because
+ *  Spark can be in a thread of a client they don't have open. */
+export function threadPath(thread: { thread_id: string; company_id?: string; link_path?: string | null }): string {
+  const path = `/communications/threads/${encodeURIComponent(thread.thread_id)}`;
+  return thread.link_path && thread.company_id ? `${path}?company=${thread.company_id}` : path;
+}

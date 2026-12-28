@@ -2,7 +2,7 @@ import { EventTime } from '@/components/shared/EventTime';
 import { exactDateTime } from '@/lib/time';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -41,6 +41,7 @@ import {
   initials,
   validateAttachmentFile,
   emailNotSentMessage,
+  onlySharedPages,
 } from '@/components/communications/helpers';
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -92,7 +93,7 @@ const ICON_DISCUSSION = (
   </svg>
 );
 
-function FileTile({ kind }: { kind: ReportKind }) {
+function FileTile({ kind, label = 'PDF' }: { kind: ReportKind; label?: string }) {
   const cfg =
     kind === 'esg'
       ? { bg: 'linear-gradient(150deg,#22C55E,#16A34A)', icon: ICON_LEAF }
@@ -117,7 +118,7 @@ function FileTile({ kind }: { kind: ReportKind }) {
       >
         {cfg.icon}
       </div>
-      <div style={{ fontSize: 8.5, fontWeight: 800, color: '#9BA3C4', letterSpacing: '.6px', marginTop: 4 }}>PDF</div>
+      <div style={{ fontSize: 8.5, fontWeight: 800, color: '#9BA3C4', letterSpacing: '.6px', marginTop: 4 }}>{label}</div>
     </div>
   );
 }
@@ -271,7 +272,7 @@ function ThreadRow({
     }
     setAttaching(true);
     try {
-      await communications.uploadAttachment(thread.thread_id, file);
+      await communications.uploadAttachment(thread.thread_id, file, thread.company_id);
       onAttached();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return;
@@ -294,7 +295,7 @@ function ThreadRow({
         borderBottom: last ? 'none' : '1px solid #F0F1F8',
       }}
     >
-      <FileTile kind={report ? reportKind(report.report_type) : 'discussion'} />
+      <FileTile label={thread.link_path ? 'PAGE' : 'PDF'} kind={report ? reportKind(report.report_type) : 'discussion'} />
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
@@ -366,6 +367,7 @@ function ThreadRow({
           )}
         </div>
         <div style={{ fontSize: 12, color: '#8890AE', marginTop: 3 }}>
+          {thread.link_path && thread.company_name ? `${thread.company_name} · ` : ''}
           Owner: {ownerLabel} · <EventTime value={updated_at} />
         </div>
         <div style={{ fontSize: 12.5, color: '#5A6080', marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -2155,6 +2157,10 @@ function DraftsMenu({ onOpen, refreshKey }: { onOpen: (id: string) => void; refr
 
 export default function CommunicationHubPage() {
   const navigate = useNavigate();
+  // Spark with no client open: only the pages shared with them. Everything else
+  // here (new conversations, drafts, history) belongs to one company.
+  const { user, actingCompany } = useAuth();
+  const sharesOnly = user?.role === 'spark_internal' && !actingCompany;
   // A notification deep-link (/communications/threads/:threadId) routes here.
   const { threadId: routeThreadId } = useParams<{ threadId?: string }>();
   const [tab, setTab] = useState<'communication' | 'history'>('communication');
@@ -2167,6 +2173,10 @@ export default function CommunicationHubPage() {
   const [reopenDraftId, setReopenDraftId] = useState<string | null>(null);
   const [draftsRefresh, setDraftsRefresh] = useState(0);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(routeThreadId ?? null);
+  // The open thread's own company; a link to a shared page's thread carries it.
+  const [searchParams] = useSearchParams();
+  const routeCompanyId = searchParams.get('company');
+  const [activeCompanyId, setActiveCompanyId] = useState<string | null>(routeCompanyId);
   // Reviewer screen, opened from the thread modal's "Open as reviewer".
   const [reviewThreadId, setReviewThreadId] = useState<string | null>(null);
 
@@ -2176,8 +2186,10 @@ export default function CommunicationHubPage() {
 
   // Keep the open thread in sync with the deep-link param.
   useEffect(() => {
-    if (routeThreadId) setActiveThreadId(routeThreadId);
-  }, [routeThreadId]);
+    if (!routeThreadId) return;
+    setActiveThreadId(routeThreadId);
+    setActiveCompanyId(routeCompanyId);
+  }, [routeThreadId, routeCompanyId]);
 
   const fetchThreads = useCallback(async () => {
     setLoading(true);
@@ -2185,7 +2197,7 @@ export default function CommunicationHubPage() {
     try {
       // Rows arrive pre-sorted (updated_at desc) — render in the order received.
       const res = await communications.listThreads();
-      setThreads(res.threads);
+      setThreads(sharesOnly ? onlySharedPages(res.threads) : res.threads);
     } catch (e) {
       // 401 → the request layer already ran the session-expired flow.
       if (e instanceof ApiError && e.status === 401) return;
@@ -2193,7 +2205,7 @@ export default function CommunicationHubPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sharesOnly]);
 
   useEffect(() => {
     void fetchThreads();
@@ -2207,6 +2219,7 @@ export default function CommunicationHubPage() {
       prev.map((t) => (t.thread_id === thread.thread_id ? { ...t, unread_count: 0 } : t)),
     );
     setActiveThreadId(thread.thread_id);
+    setActiveCompanyId(thread.company_id ?? null);
   }, []);
 
   // A reply bumps updated_at (reorders the list) and read clears counts — so
@@ -2223,6 +2236,7 @@ export default function CommunicationHubPage() {
       {activeThreadId && (
         <ThreadViewModal
           threadId={activeThreadId}
+          companyId={activeCompanyId}
           onClose={closeThread}
           onOpenReview={(id) => {
             setActiveThreadId(null);
@@ -2263,6 +2277,7 @@ export default function CommunicationHubPage() {
       {sendExternalTarget && (
         <SendExternalModal
           threadId={sendExternalTarget.thread_id}
+          companyId={sendExternalTarget.company_id}
           defaultSubject={sendExternalTarget.subject?.trim() || 'Discussion'}
           onClose={() => setSendExternalTarget(null)}
           onSent={() => void fetchThreads()}
@@ -2279,10 +2294,12 @@ export default function CommunicationHubPage() {
         <div>
           <h1 style={{ fontSize: 25, fontWeight: 800, color: '#1A1D2E', letterSpacing: '-.4px' }}>Communication Hub</h1>
           <p style={{ fontSize: 13, color: '#7A8199', marginTop: 6, maxWidth: 620 }}>
-            Every report in one place. On each one, brief the team or email investors.
+            {sharesOnly
+              ? 'Pages shared with you, from every company. Open a company to see its other conversations.'
+              : 'Every report in one place. On each one, brief the team or email investors.'}
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+        {!sharesOnly && <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           <DraftsMenu onOpen={(id) => setReopenDraftId(id)} refreshKey={draftsRefresh} />
           <button type="button" className="btn bp" style={{ gap: 7 }} onClick={() => setShowNew(true)}>
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -2290,11 +2307,11 @@ export default function CommunicationHubPage() {
             </svg>
             New conversation
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* Tabs */}
-      <div className="tabs" style={{ marginBottom: 14 }}>
+      {!sharesOnly && <div className="tabs" style={{ marginBottom: 14 }}>
         <button className={`tab ${tab === 'communication' ? 'act' : ''}`} onClick={() => setTab('communication')} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M2 3.2A1.2 1.2 0 0 1 3.2 2h7.6A1.2 1.2 0 0 1 12 3.2v5A1.2 1.2 0 0 1 10.8 9.4H5l-2.6 2.1V3.2z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
@@ -2308,7 +2325,7 @@ export default function CommunicationHubPage() {
           </svg>
           History
         </button>
-      </div>
+      </div>}
 
       {tab === 'communication' ? (
         <>
@@ -2336,7 +2353,9 @@ export default function CommunicationHubPage() {
           ) : threads.length === 0 ? (
             <div className="card" style={{ padding: 48, textAlign: 'center' }}>
               <div style={{ fontSize: 13, color: '#9BA3C4' }}>
-                No conversations yet. Start one with <strong>New conversation</strong>.
+                {sharesOnly
+                  ? 'Nothing has been shared with you yet.'
+                  : <>No conversations yet. Start one with <strong>New conversation</strong>.</>}
               </div>
             </div>
           ) : (

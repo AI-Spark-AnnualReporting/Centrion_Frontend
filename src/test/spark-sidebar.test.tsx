@@ -37,13 +37,6 @@ vi.mock("@/lib/features", () => ({
   isFeatureVisible: () => true,
 }));
 
-// The handoff link is built from a fresh SAR session (async) and the app URL;
-// here it only has to say which page it was asked for.
-const sparkStudioUrl = vi.fn(async (path: string) => `http://sar.test/auth/token?next=${path}`);
-vi.mock("@/lib/appRouting", () => ({
-  sparkStudioUrl: (path: string) => sparkStudioUrl(path),
-}));
-
 // The admin's Annual Report Validator item follows the company's license.
 let licensedModules: string[] = ["annual_report_validator"];
 let licenseStatus = "active";
@@ -194,13 +187,22 @@ describe("sidebar for spark_internal", () => {
       // free — and a company-less click bounces straight back here.
       "Annual Report",
       "AI Copilot",
-      "Communication Hub",
       "Document Bank",
       "Upload Previous Reports",
       "Admin Console",
     ]) {
       expect(screen.queryByText(label)).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("Communication Hub for spark_internal", () => {
+  it.each([null, { id: "cmp_1", name: "Acme" }])("is in the menu once, company open: %j", (actingCompany) => {
+    hiddenFeatures = new Set();
+    mockAuth = { user: SPARK, logout: vi.fn(), leaveCompany, actingCompany };
+    renderSidebar();
+    fireEvent.click(screen.getByText("Communication Hub"));
+    expect(screen.getByTestId("path")).toHaveTextContent("/comms");
   });
 });
 
@@ -286,8 +288,6 @@ describe("sidebar for everyone else", () => {
     fireEvent.click(screen.getByText("Reports Validator"));
     fireEvent.click(await screen.findByText("Annual Report Validator"));
 
-    // Unlike Spark's link, this one stays inside Centriyon.
-    expect(sparkStudioUrl).not.toHaveBeenCalled();
     expect(screen.getByTestId("path")).toHaveTextContent("/annual-report-validator");
   });
 });
@@ -304,26 +304,19 @@ describe("Annual Report Validator link for spark_internal", () => {
     expect(screen.getByText("Annual Report Validator")).toBeInTheDocument();
   });
 
-  it("opens the validator page in the annual reporting app", async () => {
-    mockAuth = { user: SPARK, logout: vi.fn(), leaveCompany, actingCompany: null };
-    const original = window.location;
-    const visited: string[] = [];
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...original, set href(value: string) { visited.push(value); } },
-    });
-    try {
-      renderSidebar();
-      fireEvent.click(screen.getByText("Annual Report Validator"));
-      await waitFor(() =>
-        expect(visited).toEqual(["http://sar.test/auth/token?next=/pm/annual-report-validator"]),
-      );
-    } finally {
-      Object.defineProperty(window, "location", { configurable: true, value: original });
-    }
+  it.each([
+    ["with a client picked", { id: "cmp_1", name: "Acme" }],
+    ["before a client is picked", null],
+  ])("stays inside Centriyon %s", (_label, actingCompany) => {
+    mockAuth = { user: SPARK, logout: vi.fn(), leaveCompany, actingCompany };
+    renderSidebar();
+    fireEvent.click(screen.getByText("Annual Report Validator"));
 
-    expect(sparkStudioUrl).toHaveBeenCalledWith("/pm/annual-report-validator");
-    // Leaving for the other app must not drop the client Spark was working in.
+    expect(screen.getByTestId("path")).toHaveTextContent("/annual-report-validator");
+    // "Annual Report" starts with the same letters; it must not light up too.
+    expect(screen.getByText("Annual Report Validator").closest("button")).toHaveClass("act");
+    expect(screen.queryByText("Annual Report")?.closest("button") ?? document.body).not.toHaveClass("act");
+    // Opening it must not drop the client Spark was working in.
     expect(leaveCompany).not.toHaveBeenCalled();
   });
 });
@@ -362,6 +355,5 @@ describe("Translator link", () => {
     renderSidebar();
     fireEvent.click(screen.getByText("Translator"));
     expect(screen.getByTestId("path")).toHaveTextContent("/translator");
-    expect(sparkStudioUrl).not.toHaveBeenCalledWith("/translator");
   });
 });

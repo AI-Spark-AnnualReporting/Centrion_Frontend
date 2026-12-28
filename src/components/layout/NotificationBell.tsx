@@ -1,3 +1,4 @@
+import { onlySharedPages, threadPath } from '@/components/communications/helpers';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EventTime } from '@/components/shared/EventTime';
@@ -60,6 +61,10 @@ export interface AppNotification {
   unread: boolean;
   /** Route opened when the row is clicked. */
   navigateTo?: string;
+  /** Thread rows: the thread's own company, which Spark may not have open. */
+  companyId?: string;
+  /** "X added you to …": its own `notifications` row, read along with the thread. */
+  notificationId?: string;
   /**
    * In-row button. Its click never opens the notification. Awaited by the
    * generic handler below; a fire-and-forget retry (board_index_failed)
@@ -205,9 +210,40 @@ function buildThreadNotifications(threads: ThreadSummary[]): AppNotification[] {
         meta: plural,
         timestamp: t.updated_at,
         unread: true,
-        navigateTo: `/communications/threads/${t.thread_id}`,
+        navigateTo: threadPath(t),
+        companyId: t.company_id,
       };
     });
+}
+
+// Centriton's label on "X added you to …" (RELATED_TYPE_ADDED in its
+// communication_routes.py). `related_id` is the thread.
+const THREAD_ADDED = 'comm_thread_added';
+
+/** The unread "X added you to …" rows. */
+function unreadAdded(rows: AppNotificationRow[]): AppNotificationRow[] {
+  return rows.filter((r) => r.related_type === THREAD_ADDED && !!r.related_id && !r.is_read);
+}
+
+/** The Hub's part of the bell: threads with new messages, and threads the
+ *  person was just added to. A thread shows once: while "added you" is unread
+ *  it stands for the thread. */
+function buildHubNotifications(threads: ThreadSummary[], rows: AppNotificationRow[]): AppNotification[] {
+  const added = unreadAdded(rows);
+  const addedIds = new Set(added.map((r) => r.related_id));
+  const addedItems = added.map((r) => ({
+    id: `thread:${r.related_id}`,
+    type: 'thread_message' as const,
+    title: r.title,
+    body: r.message ?? undefined,
+    meta: 'Conversation',
+    timestamp: r.created_at,
+    unread: true,
+    navigateTo: r.action_url ?? undefined,
+    companyId: new URLSearchParams(r.action_url?.split('?')[1]).get('company') ?? undefined,
+    notificationId: r.id,
+  }));
+  return [...addedItems, ...buildThreadNotifications(threads.filter((t) => !addedIds.has(t.thread_id)))];
 }
 
 // Rows from the `notifications` table. These were written for months and read by
@@ -225,6 +261,17 @@ function buildSystemNotifications(rows: AppNotificationRow[]): AppNotification[]
       unread: true,
       navigateTo: r.action_url ?? undefined,
     }));
+}
+
+/** Drops the `notifications` rows the Hub's part already shows: "added you"
+ *  rows, and a share whose thread is in the list. One share must not show twice. */
+function withoutListedShares(rows: AppNotificationRow[], threads: ThreadSummary[]): AppNotificationRow[] {
+  const sharedIds = new Set(onlySharedPages(threads).map((t) => t.thread_id));
+  return rows.filter((r) => {
+    if (r.related_type === THREAD_ADDED) return false;
+    const match = /^\/communications\/threads\/([^/?#]+)/.exec(r.action_url ?? '');
+    return !match || !sharedIds.has(match[1]);
+  });
 }
 
 /** Which report a readiness notification is about, read off its deep link. */
@@ -256,12 +303,10 @@ const POLL_MS = 3000;
 const POLL_CAP_MS = 120000;
 
 export function NotificationBell() {
-  // Threads are company-scoped. A Spark session that hasn't picked a company
-  // would render a permanently empty bell and re-poll every 45s for nothing, so
-  // hide it entirely — the same self-hiding contract AppSwitcher and
-  // ActingCompanyChip use. Role-gated, so no other role is affected.
+  // Most of the bell is company-scoped. A Spark session that hasn't picked a
+  // company still gets one feed: the pages shared with them, from any client.
   const { user, actingCompany } = useAuth();
-  const hideForCompanylessSpark = user?.role === 'spark_internal' && !actingCompany;
+  const sharesOnly = user?.role === 'spark_internal' && !actingCompany;
 
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -281,7 +326,7 @@ export function NotificationBell() {
   // effectiveUser), so this also re-enables polling once Spark picks one.
   // Same guard ComplianceRunsContext already applies to its own
   // company-scoped sweep.
-  const enabled = !!user?.company_id;
+  const enabled = !!user?.company_id || sharesOnly;
   const companyId = user?.company_id;
 
   const unreadCount = items.filter((n) => n.unread).length;
@@ -413,6 +458,17 @@ export function NotificationBell() {
 
   const load = useCallback(async () => {
     if (!enabled) return;
+    if (sharesOnly) {
+      const [threads, rows] = await Promise.allSettled([
+        communications.listThreads(),
+        notificationsApi.list(),
+      ]);
+      // Keep what is shown; the next poll tries again.
+      if (threads.status === 'rejected') return;
+      const ownRows = rows.status === 'fulfilled' ? rows.value.notifications : [];
+      setItems(buildHubNotifications(onlySharedPages(threads.value.threads), ownRows));
+      return;
+    }
     // Four independent hosts. Settled, not all — one failing must not blank
     // the others, so they resolve separately and whatever arrived is merged.
     const [threads, rows, notifs, failures] = await Promise.allSettled([
@@ -458,12 +514,10 @@ export function NotificationBell() {
     }
 
     const rest: AppNotification[] = [];
-    if (threads.status === 'fulfilled') {
-      rest.push(...buildThreadNotifications(threads.value.threads));
-    }
-    if (rows.status === 'fulfilled') {
-      rest.push(...buildSystemNotifications(rows.value.notifications));
-    }
+    const listed = threads.status === 'fulfilled' ? threads.value.threads : [];
+    const ownRows = rows.status === 'fulfilled' ? rows.value.notifications : [];
+    rest.push(...buildHubNotifications(listed, ownRows));
+    rest.push(...buildSystemNotifications(withoutListedShares(ownRows, listed)));
     if (notifs.status === 'fulfilled') {
       rest.push(...buildReadinessNotifications(notifs.value.notifications ?? []));
     }
@@ -472,7 +526,7 @@ export function NotificationBell() {
 
     // Something that needs doing outranks something to read.
     setItems([...failureRows, ...rest]);
-  }, [enabled, buildReadinessNotifications, retryIndex, announceIndexed, setRetryingBoth]);
+  }, [enabled, sharesOnly, buildReadinessNotifications, retryIndex, announceIndexed, setRetryingBoth]);
 
   useEffect(() => {
     loadRef.current = load;
@@ -510,7 +564,8 @@ export function NotificationBell() {
 
   const markRead = (n: AppNotification) => {
     if (n.type === 'thread_message') {
-      communications.markThreadRead(n.id.slice('thread:'.length)).catch(() => {});
+      communications.markThreadRead(n.id.slice('thread:'.length), n.companyId).catch(() => {});
+      if (n.notificationId) notificationsApi.markRead(n.notificationId).catch(() => {});
     } else if (n.type === 'system') {
       notificationsApi.markRead(n.id.slice('notif:'.length)).catch(() => {});
     } else if (n.type === 'report_not_ready') {
@@ -560,7 +615,7 @@ export function NotificationBell() {
 
   // After the hooks, never before them — so the bell simply isn't there for a
   // company-less user rather than sitting in the topbar permanently empty.
-  if (!enabled || hideForCompanylessSpark) return null;
+  if (!enabled) return null;
 
   return (
     <div ref={wrapRef} style={{ position: 'relative' }}>

@@ -1,5 +1,5 @@
 import { EventTime } from '@/components/shared/EventTime';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -12,9 +12,11 @@ import {
   type ThreadDetailResponse,
   type ThreadMessage,
   type MessageMention,
+  type MessageQuestion,
 } from '@/lib/api';
 import { MentionComposer, MemberPicker } from './MentionComposer';
 import { AttachedReportCard } from './AttachedReportCard';
+import { SharedPageCard } from './SharedPageCard';
 import { Link } from 'react-router-dom';
 import { canOpenReport, hasSomethingToReview, generationHref, opensModulePage } from '@/lib/reportRoutes';
 import { SendExternalModal } from './SendExternalModal';
@@ -304,6 +306,21 @@ function AttachmentPreviewModal({ attachment, onClose }: { attachment: ThreadAtt
   );
 }
 
+// The box that asks before adding or removing someone.
+const CONFIRM_BOX: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  flexWrap: 'wrap',
+  marginTop: 8,
+  padding: '9px 11px',
+  borderRadius: 8,
+  background: '#FFF7ED',
+  border: '1px solid #FED7AA',
+  fontSize: 12,
+  color: '#9A3412',
+};
+
 // "Sara", "Sara and Omar", "Sara, Omar and Lina" — for the add-member warning.
 function listNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? '';
@@ -404,6 +421,11 @@ function MessageRow({ message, onPreview }: { message: ThreadMessage; onPreview:
           )}
           <span style={{ fontSize: 11.5, color: '#9BA3C4' }}><EventTime value={created_at} /></span>
         </div>
+        {message.question && (
+          <div dir="auto" style={{ fontSize: 12, color: '#5A6080', marginBottom: 5 }}>
+            On question: <strong>{message.question.text}</strong>
+          </div>
+        )}
         {attachment ? (
           <AttachmentChip attachment={attachment} onPreview={onPreview} />
         ) : (
@@ -429,11 +451,14 @@ function MessageRow({ message, onPreview }: { message: ThreadMessage; onPreview:
 
 export function ThreadViewModal({
   threadId,
+  companyId,
   onClose,
   initialPayload,
   onOpenReview,
 }: {
   threadId: string;
+  // The thread's own company: Spark may have another client open.
+  companyId?: string | null;
   onClose: () => void;
   // Share returns the full thread payload — pass it to paint without a refetch.
   // Its presence also means "just shared", which shows the success banner.
@@ -464,16 +489,25 @@ export function ThreadViewModal({
   const [memberBusy, setMemberBusy] = useState(false);
   const [memberError, setMemberError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<ThreadMemberSummary | null>(null);
+  // Whoever joins can read everything said before, so adding asks first too.
+  const [confirmAdd, setConfirmAdd] = useState<CommunicationMember | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewAttachment, setPreviewAttachment] = useState<ThreadAttachment | null>(null);
   const [showSendExternal, setShowSendExternal] = useState(false);
 
+  // A shared page's thread offers Spark staff and the company's PMs; the rest
+  // offer everyone in the company.
+  const loadMembers = (linkPath?: string | null) =>
+    linkPath && user?.role === 'spark_internal'
+      ? communications.shareMembers(companyId)
+      : communications.members();
+
   // Re-pull the thread so a just-logged system message (e.g. from a
   // send-external) shows up without the user having to close/reopen.
   const reloadThread = () => {
     communications
-      .getThread(threadId)
+      .getThread(threadId, companyId)
       .then((detail) => {
         setThread(detail.thread);
         setMessages(detail.messages);
@@ -496,7 +530,7 @@ export function ThreadViewModal({
       setError(null);
     }
 
-    (skipThreadFetch ? Promise.resolve(null) : communications.getThread(threadId))
+    (skipThreadFetch ? Promise.resolve(null) : communications.getThread(threadId, companyId))
       .then(async (detail) => {
         if (cancelled) return;
         if (detail) {
@@ -504,8 +538,7 @@ export function ThreadViewModal({
           setMessages(detail.messages);
         }
         // A members failure shouldn't block the thread from rendering.
-        const membersRes = await communications
-          .members()
+        const membersRes = await loadMembers(detail?.thread.link_path)
           .catch(() => ({ members: [] as CommunicationMember[] }));
         if (cancelled) return;
         setMembers(membersRes.members);
@@ -525,7 +558,7 @@ export function ThreadViewModal({
       });
 
     // Clear the "N new" badge — idempotent, don't block the view on it.
-    communications.markThreadRead(threadId).catch(() => {});
+    communications.markThreadRead(threadId, companyId).catch(() => {});
 
     return () => {
       cancelled = true;
@@ -550,6 +583,13 @@ export function ThreadViewModal({
   const removedAt = thread?.removed_at ?? null;
   const readOnly = !!removedAt;
   const canAddPeople = !!thread?.can_add_members && !readOnly;
+  // A comment on one question of the shared page: a message in this thread.
+  const addComment = async (question: MessageQuestion, text: string) => {
+    const body = { message: text, mentioned_user_ids: [], question };
+    const res = await communications.sendMessage(threadId, body, companyId);
+    setMessages((prev) => [...prev, res.message]);
+  };
+
   // So when they can't add, the "@" picker only offers people already here.
   const runMemberCall = async (call: () => Promise<unknown>) => {
     setMemberBusy(true);
@@ -608,7 +648,7 @@ export function ThreadViewModal({
 
     if (pendingFile) {
       try {
-        const res = await communications.uploadAttachment(threadId, pendingFile);
+        const res = await communications.uploadAttachment(threadId, pendingFile, companyId);
         setMessages((prev) => [...prev, res.message]);
         setPendingFile(null);
       } catch (e) {
@@ -638,7 +678,7 @@ export function ThreadViewModal({
       const res = await communications.sendMessage(threadId, {
         message: text,
         mentioned_user_ids: mentions.map((m) => m.id), // UUIDs, not user_id
-      });
+      }, companyId);
       setMessages((prev) => [...prev, res.message]);
       setMessage('');
       setMentions([]);
@@ -668,8 +708,7 @@ export function ThreadViewModal({
             title: e.message || 'One of the mentioned people is no longer available',
             variant: 'destructive',
           });
-          communications
-            .members()
+          loadMembers(thread?.link_path)
             .then((r) => setMembers(r.members))
             .catch(() => {});
           setSending(false);
@@ -688,6 +727,10 @@ export function ThreadViewModal({
   const report = thread?.report ?? null;
   const isAdHoc = !!thread && !report;
   const title = report ? report.title : (thread?.subject?.trim() || 'Discussion');
+  const sharedFrom = thread?.company_name ? `${thread.company_name} · ` : '';
+  const subtitle = thread?.link_path
+    ? `${sharedFrom}Private thread`
+    : isAdHoc ? 'General discussion' : 'Shared and assigned for review';
   const assignment = thread?.assignment ?? null;
   // Where the report itself lives, when that is where this thread's controls
   // should go: an unapproved report has nothing settled to read in the review
@@ -754,7 +797,7 @@ export function ThreadViewModal({
               {isAdHoc ? title : 'Review thread'}
             </div>
             <div style={{ fontSize: 12.5, color: '#8890AE', marginTop: 1 }}>
-              {isAdHoc ? 'General discussion' : 'Shared and assigned for review'}
+              {subtitle}
             </div>
           </div>
           <button
@@ -842,6 +885,16 @@ export function ThreadViewModal({
                 </div>
               )}
 
+              {thread?.link_path && (
+                <SharedPageCard
+                  threadId={threadId}
+                  title={title}
+                  companyId={thread.company_id}
+                  companyName={thread.company_name}
+                  commenting={{ messages, onAdd: readOnly ? undefined : addComment }}
+                />
+              )}
+
               {threadMembers.length > 0 && (
                 <div
                   style={{
@@ -904,6 +957,7 @@ export function ThreadViewModal({
                               }
                               onClick={() => {
                                 setMemberError(null);
+                                setConfirmAdd(null);
                                 setConfirmRemove(m);
                               }}
                               style={{
@@ -939,7 +993,10 @@ export function ThreadViewModal({
                     <MemberPicker
                       compact
                       options={addableMembers}
-                      onPick={(m) => runMemberCall(() => communications.addThreadMembers(threadId, [m.id]))}
+                      onPick={(m) => {
+                        setConfirmRemove(null);
+                        setConfirmAdd(m);
+                      }}
                       label={
                         memberBusy ? 'Working…' : addableMembers.length === 0 ? 'Everyone is in' : '+ Add people'
                       }
@@ -949,21 +1006,7 @@ export function ThreadViewModal({
               )}
 
               {confirmRemove && (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    flexWrap: 'wrap',
-                    marginTop: 8,
-                    padding: '9px 11px',
-                    borderRadius: 8,
-                    background: '#FFF7ED',
-                    border: '1px solid #FED7AA',
-                    fontSize: 12,
-                    color: '#9A3412',
-                  }}
-                >
+                <div style={CONFIRM_BOX}>
                   <span style={{ flex: 1, minWidth: 180 }}>
                     <strong>{confirmRemove.full_name}</strong> will lose access to this conversation. It takes effect
                     immediately.
@@ -983,10 +1026,39 @@ export function ThreadViewModal({
                     onClick={() => {
                       const id = confirmRemove.id;
                       setConfirmRemove(null);
-                      runMemberCall(() => communications.removeThreadMember(threadId, id));
+                      runMemberCall(() => communications.removeThreadMember(threadId, id, companyId));
                     }}
                   >
                     {memberBusy ? 'Removing…' : 'Remove'}
+                  </button>
+                </div>
+              )}
+
+              {confirmAdd && (
+                <div style={CONFIRM_BOX}>
+                  <span style={{ flex: 1, minWidth: 180 }}>
+                    <strong>{confirmAdd.full_name}</strong> will be able to read the whole conversation, including
+                    everything said before they were added.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={memberBusy}
+                    onClick={() => setConfirmAdd(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn bp"
+                    disabled={memberBusy}
+                    onClick={() => {
+                      const id = confirmAdd.id;
+                      setConfirmAdd(null);
+                      runMemberCall(() => communications.addThreadMembers(threadId, [id], companyId));
+                    }}
+                  >
+                    Add
                   </button>
                 </div>
               )}
@@ -1241,6 +1313,7 @@ export function ThreadViewModal({
       {showSendExternal && thread && (
         <SendExternalModal
           threadId={threadId}
+          companyId={companyId}
           defaultSubject={title}
           onClose={() => setShowSendExternal(false)}
           onSent={reloadThread}

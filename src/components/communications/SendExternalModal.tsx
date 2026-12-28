@@ -51,11 +51,14 @@ function htmlToPlainText(html: string): string {
 
 export function SendExternalModal({
   threadId,
+  companyId,
   defaultSubject,
   onClose,
   onSent,
 }: {
   threadId: string;
+  // The thread's own company: Spark may have another client open.
+  companyId?: string | null;
   defaultSubject: string;
   onClose: () => void;
   onSent: () => void;
@@ -78,7 +81,7 @@ export function SendExternalModal({
   useEffect(() => {
     let cancelled = false;
     companies
-      .getMyCompany()
+      .getMyCompany(companyId)
       .then((c) => {
         if (!cancelled) setCompany(c);
       })
@@ -86,7 +89,7 @@ export function SendExternalModal({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [companyId]);
   const initialCompanyName = user?.company_name ?? 'Your company';
   const companyName = company?.name ?? initialCompanyName;
   const city = company?.headquarter_city ?? null;
@@ -133,7 +136,7 @@ export function SendExternalModal({
   useEffect(() => {
     let cancelled = false;
     communications
-      .getThread(threadId)
+      .getThread(threadId, companyId)
       .then((detail) => {
         if (cancelled) return;
         const text = detail.messages[detail.messages.length - 1]?.body ?? '';
@@ -153,7 +156,7 @@ export function SendExternalModal({
     return () => {
       cancelled = true;
     };
-  }, [threadId]);
+  }, [threadId, companyId]);
 
   const [sending, setSending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -179,7 +182,7 @@ export function SendExternalModal({
         ),
         audience_label: 'Investors',
         body: plainBody ? plainBody : undefined,
-      });
+      }, companyId);
       const notSent = emailNotSentMessage(res.delivery_status);
       if (notSent) {
         toast({ title: notSent, variant: 'destructive' });

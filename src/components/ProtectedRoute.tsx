@@ -10,6 +10,11 @@ const CHANGE_PASSWORD_PATH = "/change-password";
 const ONBOARDING_PATH = "/onboarding";
 export const SPARK_COMPANIES_PATH = "/companies";
 export const TRANSLATOR_PATH = "/translator";
+export const VALIDATOR_PATH = "/annual-report-validator";
+/** The Hub and its threads. */
+function isHubPath(pathname: string): boolean {
+  return pathname === "/comms" || pathname.startsWith("/communications/threads/");
+}
 // Home of the platform owner (`spark_admin`): dashboard + licenses.
 export const SPARK_ADMIN_PATH = "/spark";
 
@@ -59,7 +64,7 @@ export function ProtectedRoute({
   if (!shouldStayInCentriton(user) && !user.must_change_password) {
     // Async (it asks the server for a SAR session first); it guards itself
     // against running once per render.
-    void redirectToApp(user.default_app!);
+    void redirectToApp(user.default_app!, location.pathname);
     return null; // render nothing while the hard redirect happens
   }
 
@@ -108,8 +113,11 @@ export function ProtectedRoute({
     user.role === "spark_internal" &&
     !actingCompany &&
     location.pathname !== SPARK_COMPANIES_PATH &&
-    // The Translator belongs to no client: Spark may use it before picking one.
+    // These two belong to no client: Spark may use them before picking one.
     location.pathname !== TRANSLATOR_PATH &&
+    location.pathname !== VALIDATOR_PATH &&
+    // Pages shared with them come from every client, so the Hub lists those.
+    !isHubPath(location.pathname) &&
     // Same exemption as spark_admin above: the rotation gate sends a new Spark
     // staff member here, and bouncing them to /companies would loop forever.
     !onChangePasswordPage &&

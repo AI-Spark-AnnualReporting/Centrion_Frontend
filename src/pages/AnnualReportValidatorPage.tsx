@@ -1,7 +1,6 @@
 // Annual Report Validator: validate an EXTERNAL annual report, one made
 // outside this system, against its own strategic brief, concept messages and
-// tone. Native to Centriyon (unlike Spark's sidebar entry, which hands off to
-// the SAR app) — same backend endpoints, reached directly via sarValidator.
+// tone. For client admins and Spark; the checks run on the SAR backend.
 //
 // One page, three states (form, running, results/failed) rather than the SAR
 // app's separate form/run pages — nothing here needs to be deep-linkable, and

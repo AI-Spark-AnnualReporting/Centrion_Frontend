@@ -131,9 +131,7 @@ const VerifyCertificatePage = lazy(
   () => import("./pages/VerifyCertificatePage"),
 );
 
-// Annual Report Validator (external reports), Admin's own entry point under
-// Reports Validator — native to Centriyon, unlike Spark's sidebar link, which
-// hands off to the SAR app itself.
+// Annual Report Validator (external reports), for client admins and Spark.
 const TranslatorPage = lazy(() => import("./pages/TranslatorPage"));
 const AnnualReportValidatorPage = lazy(
   () => import("./pages/AnnualReportValidatorPage"),
@@ -277,9 +275,9 @@ const App = () => (
           </Route>
           {/* Role-gated, not feature-gated: no visible_features plumbing exists
               for this yet (see the board_report warning on FeatureKey), so a
-              featureKey here would fail closed for everyone. Spark reaches the
-              same validator through its own hand-off link under Companies. */}
-          <Route element={<ProtectedRoute requiredRole="admin" />}>
+              featureKey here would fail closed for everyone. Spark too, with
+              or without a client picked (see ProtectedRoute's Spark gate). */}
+          <Route element={<ProtectedRoute requiredRole={["admin", "spark_internal"]} />}>
             <Route path="/annual-report-validator" element={<AnnualReportValidatorPage />} />
           </Route>
           {/* Validators -> Translator: client admin and Spark internal (Spark

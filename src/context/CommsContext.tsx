@@ -1,3 +1,4 @@
+import { threadPath } from '@/components/communications/helpers';
 import {
   createContext,
   useCallback,
@@ -68,7 +69,7 @@ export function CommsProvider({ children }: { children: ReactNode }) {
             });
             n.onclick = () => {
               window.focus();
-              window.location.href = `/communications/threads/${encodeURIComponent(thread.thread_id)}`;
+              window.location.href = threadPath(thread);
             };
           }
         }

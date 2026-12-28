@@ -4,7 +4,6 @@ import { useAuth } from '@/context/AuthContext';
 import { useFeatureAccess } from '@/lib/features';
 import type { FeatureKey } from '@/constants/features';
 import { isAdminLevel, type BackendRole } from '@/constants/roles';
-import { sparkStudioUrl } from '@/lib/appRouting';
 import { SECTIONS, SECTION_KEYS } from '@/constants/spark-sections';
 import { sparkPlans } from '@/lib/api';
 import { IS_ON_PREM } from '@/lib/deployment';
@@ -378,14 +377,10 @@ export function Sidebar() {
           </button>
           {/* The Annual Report Validator checks an EXTERNAL report against the
               brief, concept messages and tone uploaded with it - it belongs to
-              no client, so it is offered with or without one picked, and the
-              link carries no company. It lives in the spark_studio app. */}
+              no client, so it is offered with or without one picked. */}
           <button
-            className="sb-item"
-            onClick={async () => {
-              const url = await sparkStudioUrl('/pm/annual-report-validator');
-              if (url) window.location.href = url;
-            }}
+            className={`sb-item ${location.pathname === '/annual-report-validator' ? 'act' : ''}`}
+            onClick={() => handleNav('/annual-report-validator')}
           >
             {icons.doc}
             Annual Report Validator
@@ -401,6 +396,17 @@ export function Sidebar() {
             {icons.doc}
             Translator
           </button>
+          {/* With no client open, the Hub lists only the pages shared with this
+              person. Once one is open, the usual Hub item below takes over. */}
+          {sparkAwaitingCompany && isVisible('communication_hub') && (
+            <button
+              className={`sb-item ${/^\/(comms|communications)(\/|$)/.test(location.pathname) ? 'act' : ''}`}
+              onClick={() => handleNav('/comms')}
+            >
+              {icons.mail}
+              Communication Hub
+            </button>
+          )}
           <div className="sb-div" />
         </div>
       )}
@@ -422,7 +428,7 @@ export function Sidebar() {
       {isSpark && !sparkAwaitingCompany && isVisible('annual_report') && (
         <div>
           <button
-            className={`sb-item ${location.pathname.startsWith('/annual-report') ? 'act' : ''}`}
+            className={`sb-item ${/^\/annual-report(\/|$)/.test(location.pathname) ? 'act' : ''}`}
             onClick={() => handleNav('/annual-report')}
           >
             {icons.doc}

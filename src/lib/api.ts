@@ -613,9 +613,9 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 
 // POST a FormData to a JSON endpoint with auth. Like `request`, but multipart:
 // the browser must set the multipart boundary, so we never set Content-Type.
-async function postForm<T>(path: string, form: FormData): Promise<T> {
+async function postForm<T>(path: string, form: FormData, extraHeaders: Record<string, string> = {}): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
-  const headers: Record<string, string> = { ...defaultRequestHeaders() };
+  const headers: Record<string, string> = { ...defaultRequestHeaders(), ...extraHeaders };
   const token = getAuthToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
@@ -629,6 +629,12 @@ async function postForm<T>(path: string, form: FormData): Promise<T> {
   if (res.status === 401) handleUnauthorized();
   if (!res.ok) throw new ApiError(res.status, res.statusText, parsed, url);
   return parsed as T;
+}
+
+// Headers for a call about a thread's own company. A Spark colleague can be in
+// a thread of a client they don't have open. Ignored for every other role.
+function asCompany(companyId?: string | null): Record<string, string> {
+  return companyId ? { "X-Company-Id": companyId } : {};
 }
 
 // POST a FormData to an endpoint that returns either 202 Accepted (new run) or
@@ -1057,7 +1063,8 @@ export const companies = {
 
   // The caller's own company (resolved from the JWT) — backs the Profile page
   // Company Details card. PATCH accepts a partial of the editable fields.
-  getMyCompany: () => request<Company>("/api/v1/companies/me"),
+  getMyCompany: (companyId?: string | null) =>
+    request<Company>("/api/v1/companies/me", { headers: asCompany(companyId) }),
 
   // The table of contents of the most recent report this company UPLOADED, read off
   // its contents page at onboarding. It lives on the report, not the company — a
@@ -4547,6 +4554,11 @@ export interface ThreadLastMessage {
 // (status pill, review actions) in that case.
 export interface ThreadSummary {
   thread_id: string;
+  company_id?: string;
+  // Spark only, whose list spans companies.
+  company_name?: string | null;
+  // The Annual Reporting page a "Share with Internal Members" thread is about.
+  link_path?: string | null;
   report: ThreadReport | null;
   subject: string | null;
   // Private threads you're not a member of never appear in the list at all.
@@ -4615,6 +4627,8 @@ export interface ThreadMessage {
   body: string;
   mentioned_user_ids: string[];
   mentions: MessageMention[];
+  // The question of a shared page this message comments on; null on the rest.
+  question?: MessageQuestion | null;
   created_at: string;
   // Only present on kind === "attachment" messages.
   attachment?: ThreadAttachment | null;
@@ -4652,6 +4666,10 @@ export interface ThreadMembersResponse {
 
 export interface ThreadDetail {
   thread_id: string;
+  company_id?: string;
+  // Set on share threads only, with link_path.
+  company_name?: string | null;
+  link_path?: string | null;
   report: ThreadReport | null;
   subject: string | null;
   is_private: boolean;
@@ -4686,10 +4704,18 @@ export interface ThreadDetailResponse {
   messages: ThreadMessage[];
 }
 
+/** A question of a shared page, worded as it was when the comment was written. */
+export interface MessageQuestion {
+  id: string;
+  text: string;
+}
+
 export interface SendMessageBody {
   message: string;
   // Members' `id` UUIDs (NOT usr_ `user_id`). Empty array if none.
   mentioned_user_ids: string[];
+  // Makes the message a comment on one question. Shared pages only.
+  question?: MessageQuestion;
 }
 
 export interface SendMessageResponse {
@@ -5113,50 +5139,52 @@ export const communications = {
   // Add people to a private thread. Creator only (403 otherwise); idempotent —
   // re-adding an existing member is a 200 that changes nothing. The
   // "X added Y" system line lands on the next message fetch, not in here.
-  addThreadMembers: (threadId: string, userIds: string[]) =>
+  addThreadMembers: (threadId: string, userIds: string[], companyId?: string | null) =>
     request<ThreadMembersResponse>(
       `/api/v1/communications/threads/${encodeURIComponent(threadId)}/members`,
-      { method: "POST", body: { user_ids: userIds } },
+      { method: "POST", body: { user_ids: userIds }, headers: asCompany(companyId) },
     ),
 
   // Remove one person. `userId` is the users.id UUID, NOT the usr_ `user_id`
   // on ThreadMemberSummary. Creator only · 422 removing yourself, or the last
   // other person, or on a public thread · 404 if you're not in the thread.
-  removeThreadMember: (threadId: string, userId: string) =>
+  removeThreadMember: (threadId: string, userId: string, companyId?: string | null) =>
     request<ThreadMembersResponse>(
       `/api/v1/communications/threads/${encodeURIComponent(threadId)}/members/${encodeURIComponent(userId)}`,
-      { method: "DELETE" },
+      { method: "DELETE", headers: asCompany(companyId) },
     ),
 
-  markThreadRead: (threadId: string) =>
+  markThreadRead: (threadId: string, companyId?: string | null) =>
     request<MarkThreadReadResponse>(
       `/api/v1/communications/threads/${encodeURIComponent(threadId)}/read`,
-      { method: "POST" },
+      { method: "POST", headers: asCompany(companyId) },
     ),
 
   // Thread header + full message list (oldest→newest). 404 → thread gone.
-  getThread: (threadId: string) =>
+  getThread: (threadId: string, companyId?: string | null) =>
     request<ThreadDetailResponse>(
       `/api/v1/communications/threads/${encodeURIComponent(threadId)}/messages`,
+      { headers: asCompany(companyId) },
     ),
 
   // Post a reply. Bumps the thread's updated_at (reorders the list).
-  sendMessage: (threadId: string, body: SendMessageBody) =>
+  sendMessage: (threadId: string, body: SendMessageBody, companyId?: string | null) =>
     request<SendMessageResponse>(
       `/api/v1/communications/threads/${encodeURIComponent(threadId)}/messages`,
-      { method: "POST", body },
+      { method: "POST", body, headers: asCompany(companyId) },
     ),
 
   // Attach a document to a thread. Returns the kind:"attachment" message the
   // backend created for it — append it to the message list the same way as
   // sendMessage's response, no refetch needed. 422 → bad file type / empty /
   // too large. 404 → thread gone / not accessible.
-  uploadAttachment: (threadId: string, file: File) => {
+  uploadAttachment: (threadId: string, file: File, companyId?: string | null) => {
     const form = new FormData();
     form.append("file", file);
     return postForm<UploadAttachmentResponse>(
       `/api/v1/communications/threads/${encodeURIComponent(threadId)}/attachments`,
       form,
+      asCompany(companyId),
     );
   },
 
@@ -5189,6 +5217,14 @@ export const communications = {
       query: reportId ? { report_id: reportId } : undefined,
     }),
 
+  // Who Spark can add to a shared page's thread: Spark staff plus the company's
+  // PMs and admins. 403 for everyone who is not Spark.
+  shareMembers: (companyId?: string | null) =>
+    request<CommunicationMembersResponse>("/api/v1/communications/members", {
+      query: { for_share: true },
+      headers: asCompany(companyId),
+    }),
+
   // Start a thread on a report with a first message + optional mentions.
   startThread: (body: StartThreadBody) =>
     request<StartThreadResponse>("/api/v1/communications/threads", {
@@ -5199,10 +5235,10 @@ export const communications = {
   // Works on any thread (ad-hoc or report-based). 422 → blank subject or no
   // recipients. 404 → thread gone / not in your company. Logs a system
   // message onto the thread — refetch getThread() to show it.
-  sendExternal: (threadId: string, body: SendExternalBody) =>
+  sendExternal: (threadId: string, body: SendExternalBody, companyId?: string | null) =>
     request<SendExternalResponse>(
       `/api/v1/communications/threads/${encodeURIComponent(threadId)}/send-external`,
-      { method: "POST", body },
+      { method: "POST", body, headers: asCompany(companyId) },
     ),
 
   // ── History tab ──────────────────────────────────────────────────────────
@@ -5984,6 +6020,37 @@ function unwrap<T>(raw: unknown, key: string): T {
 // distinguish must live in notification_type / related_type / related_id.
 // ---------------------------------------------------------------------------
 
+/** One block of a shared page: markdown text, or a list of questions. */
+export interface SharedPageSection {
+  title: string | null;
+  tag: string | null;
+  text: string | null;
+  // `answer` is what was typed; with options, only what was written in besides them.
+  items: {
+    // Set when people can comment on this question.
+    id?: string | null;
+    topic: string | null;
+    question: string;
+    options: { text: string; picked: boolean }[];
+    answer: string | null;
+  }[];
+}
+
+export interface SharedPage {
+  title: string;
+  language: string;
+  sections: SharedPageSection[];
+}
+
+export const sharedPages = {
+  // The latest content of the page a thread is about, read only. For the people
+  // in the thread; `companyId` is the thread's own company.
+  get: (threadId: string, companyId?: string | null) =>
+    sarRequest<SharedPage>(`/api/v1/shared-pages/${encodeURIComponent(threadId)}`, {
+      headers: asCompany(companyId),
+    }),
+};
+
 export interface SarNotification {
   id: string;
   notification_type: string;
@@ -6219,22 +6286,27 @@ export const sarUsers = {
 // Annual Report Validator (external reports). Admin's own entry point, native
 // to Centriyon (unlike Spark's, which hands off to the SAR app itself) — same
 // two endpoints, same JWT, reused via sarRequest.
+// The report being checked belongs to no client, so no call names the company
+// Spark has open: its AI use must not be recorded under that client.
 export const sarValidator = {
   start: (form: FormData): Promise<{ job_id: string }> =>
     sarRequest<{ job_id: string }>("/api/v1/pm/validate-upload", {
       method: "POST",
       form,
+      noActingCompany: true,
     }),
 
   poll: (jobId: string): Promise<ValidationJob> =>
     sarRequest<ValidationJob>(
       `/api/v1/pm/validation-jobs/${encodeURIComponent(jobId)}`,
+      { noActingCompany: true },
     ),
 
   // This admin's own past external-report runs, newest first.
   list: async (): Promise<ValidationJobSummary[]> => {
     const raw = await sarRequest<{ jobs: ValidationJobSummary[] }>(
       "/api/v1/pm/validation-jobs",
+      { noActingCompany: true },
     );
     return raw.jobs ?? [];
   },
@@ -6244,7 +6316,7 @@ export const sarValidator = {
   retry: (jobId: string): Promise<{ job_id: string }> =>
     sarRequest<{ job_id: string }>(
       `/api/v1/pm/validation-jobs/${encodeURIComponent(jobId)}/retry`,
-      { method: "POST" },
+      { method: "POST", noActingCompany: true },
     ),
 };
 

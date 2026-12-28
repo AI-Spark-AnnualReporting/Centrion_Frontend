@@ -86,6 +86,12 @@ export async function openSarInNewTab(options: SarLinkOptions): Promise<void> {
   else window.location.href = link;
 }
 
+/** The same thread in SAR's Hub (project managers'), or null for other pages. */
+function sarThreadPath(path: string | null | undefined): string | null {
+  const match = /^\/communications\/threads\/([^/?#]+)/.exec(path ?? "");
+  return match ? `/pm/communication?thread=${match[1]}` : null;
+}
+
 // ProtectedRoute calls redirectToApp while rendering, so it can run several
 // times before the page actually leaves. Without this every render would ask the
 // server for another SAR session.
@@ -94,11 +100,14 @@ let leavingForOtherApp = false;
 // Hard-redirect to the target app's hand-off page. Resolves false (no-op) when
 // the target is this app itself, or the URL/session is missing, so callers can
 // fall through to normal in-app navigation.
-export async function redirectToApp(app: AppKey): Promise<boolean> {
+//
+// `path` is the page that was asked for here. A thread (e.g. from a "shared with
+// you" email) opens in that app's own Hub; any other page has no match there.
+export async function redirectToApp(app: AppKey, path?: string): Promise<boolean> {
   if (app === "centriton_dashboard") return false;
   if (leavingForOtherApp) return true;
   leavingForOtherApp = true;
-  const link = await buildSarHandoffUrl();
+  const link = await buildSarHandoffUrl({ next: sarThreadPath(path) });
   if (!link) {
     leavingForOtherApp = false;
     return false;
@@ -110,12 +119,6 @@ export async function redirectToApp(app: AppKey): Promise<boolean> {
 /** Test helper: forget that a redirect is already under way. */
 export function resetRedirectGuardForTests(): void {
   leavingForOtherApp = false;
-}
-
-// A hand-off link to one page of the spark_studio app, e.g. the Annual Report
-// Validator. `back` is this page, so that app's back button returns here.
-export function sparkStudioUrl(path: string): Promise<string | null> {
-  return buildSarHandoffUrl({ next: path, back: window.location.href });
 }
 
 // Whether this user's default_app keeps them in Centriton. Defaults to

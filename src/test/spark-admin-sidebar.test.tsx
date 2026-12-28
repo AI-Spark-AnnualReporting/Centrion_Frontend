@@ -14,7 +14,6 @@ vi.mock("@/context/AuthContext", () => ({
   }),
 }));
 vi.mock("@/lib/features", () => ({ useFeatureAccess: () => ({ isVisible: () => true, visibleFeatures: [] }), isFeatureVisible: () => true }));
-vi.mock("@/lib/appRouting", () => ({ sparkStudioUrl: (path: string) => path }));
 const list = vi.fn();
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),

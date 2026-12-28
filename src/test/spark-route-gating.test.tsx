@@ -50,7 +50,10 @@ function renderAt(path: string) {
           <Route path="/onboarding" element={<div>WIZARD</div>} />
           <Route path="/change-password" element={<div>CHANGE PASSWORD</div>} />
           <Route path="/annual-report" element={<div>CYCLES</div>} />
+          <Route path="/comms" element={<div>HUB</div>} />
+          <Route path="/communications/threads/:threadId" element={<div>THREAD</div>} />
           <Route path="/translator" element={<div>TRANSLATOR</div>} />
+          <Route path="/annual-report-validator" element={<div>VALIDATOR</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -73,9 +76,22 @@ describe("spark_internal routing", () => {
   });
 
   // The Translator belongs to no client, so Spark may use it before picking one.
+  it.each([["/comms", "HUB"], ["/communications/threads/t1?company=c1", "THREAD"]])(
+    "lets a company-less Spark user open %s, where shared pages are",
+    (path, page) => {
+      renderAt(path);
+      expect(screen.getByText(page)).toBeInTheDocument();
+    },
+  );
+
   it("lets a company-less Spark user open the Translator", () => {
     renderAt("/translator");
     expect(screen.getByText("TRANSLATOR")).toBeInTheDocument();
+  });
+
+  it("lets a company-less Spark user open the Annual Report Validator", () => {
+    renderAt("/annual-report-validator");
+    expect(screen.getByText("VALIDATOR")).toBeInTheDocument();
   });
 
   it("does not trap them on the directory itself", () => {

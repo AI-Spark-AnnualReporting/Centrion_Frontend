@@ -235,6 +235,16 @@ describe("hand-off to the SAR app", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("keeps a thread's address when sending a project manager to the other app", async () => {
+    setAuthToken("access-1");
+    fetchMock.mockResolvedValue(json(200, { refresh_token: "sar-refresh-1" }));
+    const page = { href: "" };
+    vi.stubGlobal("location", page);
+    await redirectToApp("spark_studio", "/communications/threads/t1?company=c1");
+    vi.unstubAllGlobals();
+    expect(new URL(page.href).searchParams.get("next")).toBe("/pm/communication?thread=t1");
+  });
+
   it("asks for only one SAR session however often it is called while leaving", async () => {
     setAuthToken("access-1");
     fetchMock.mockResolvedValue(json(200, { refresh_token: "sar-refresh-1" }));

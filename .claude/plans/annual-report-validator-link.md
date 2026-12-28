@@ -1,5 +1,7 @@
 # Plan: Annual Report Validator — Spark hand-off link, then a native Admin UI
 
+> 2026-12-28: Spark's link no longer leaves Centriyon. See `spark-validator-in-centriyon.md`.
+
 **Status:** Spark link built 2026-10-07, not committed. Admin link + native page built 2026-10-08, not committed. Same day: tone field simplified to free text, running screen switched to Centriyon's own loader, and a "Previous validations" gallery added.
 Sidebar tests pass (32), page tests pass (8), full suite 1090 passed / 10 failed (5 pre-existing/flaky, unrelated — confirmed by running each in isolation and by `git status` showing none of those files touched). `tsc --noEmit` clean, production build succeeds.
 **Branch:** `feat/annual-report-validator` off `pre-staging`
