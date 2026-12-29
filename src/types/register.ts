@@ -17,7 +17,8 @@ export interface RegisterRequest {
   email: string;
   password: string;
   full_name: string;
-  company_id?: string | null;
+  // Saved together with the user: both, or neither.
+  company: { name: string; jurisdiction?: string };
 }
 
 // Registration no longer logs the user in — it only queues a verification
@@ -28,6 +29,7 @@ export interface RegisterResponse {
   message: string;
   email: string;
   user_id: string;
+  company_id: string;
   email_sent: boolean;
   email_message: string;
 }

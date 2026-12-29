@@ -11,14 +11,6 @@ export interface SectorsResponse {
   total: number;
 }
 
-export interface CreateCompanyRequest {
-  name: string;
-  // Sector is captured on a separate onboarding step, not at signup, so it is
-  // optional here and omitted from the request when not provided.
-  sector_id?: string;
-  jurisdiction?: string;
-}
-
 export interface CompanyRecord {
   id: string;
   name: string;
@@ -30,10 +22,6 @@ export interface CompanyRecord {
   created_at: string;
   updated_at: string;
   sector_id: string;
-}
-
-export interface CreateCompanyResponse {
-  company: CompanyRecord;
 }
 
 // One line of the company's own report contents page. `title` is English;

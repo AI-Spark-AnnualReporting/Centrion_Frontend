@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { auth, createCompany, extractProfileAtSignup, register, ApiError, rateLimitDetailOf } from '@/lib/api';
+import { auth, extractProfileAtSignup, register, ApiError, rateLimitDetailOf } from '@/lib/api';
 import { redirectToApp, safeReturnPath, shouldStayInCentriton } from '@/lib/appRouting';
 import type { StepOneState, StepTwoState } from '@/types/register';
 import { StepIndicator } from '@/components/registration/StepIndicator';
@@ -296,36 +296,30 @@ export function SignupPage() {
     setStepTwo(data);
     setLoading(true);
     try {
-      const companyRes = await createCompany({
-        name: data.companyName,
-        jurisdiction: data.jurisdiction || undefined,
-      });
-      const companyId = companyRes.company.id;
-
-      // Kick off background profile extraction from the doc / website (best-effort
-      // — never block account creation on it).
-      try {
-        await extractProfileAtSignup(companyId, data.file ?? null, data.website);
-      } catch {
-        /* extraction is best-effort; onboarding falls back to manual */
-      }
-
+      // One request saves the company and the user together, or neither.
       const res = await register({
         email: stepOne.email,
         password: stepOne.password,
         full_name: stepOne.full_name,
-        company_id: companyId,
+        company: { name: data.companyName.trim(), jurisdiction: data.jurisdiction || undefined },
       });
+
+      // Kick off background profile extraction from the doc / website (best-effort
+      // — the account is saved already).
+      try {
+        await extractProfileAtSignup(res.company_id, data.file ?? null, data.website);
+      } catch {
+        /* extraction is best-effort; onboarding falls back to manual */
+      }
 
       navigate('/verify-email', {
         state: { email: stepOne.email, emailSent: res.email_sent, emailMessage: res.email_message },
       });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        // Email already registered — resubmitting the same unverified email
-        // is fine (backend silently reissues the code), so send them to the
-        // code screen instead of a dead-end error.
-        navigate('/verify-email', { state: { email: stepOne.email } });
+        // A confirmed account has this email, so no code was sent and nothing
+        // was saved. (An unconfirmed one gets a new code instead of a 409.)
+        setError('This email is already registered. Please sign in.');
         return;
       }
       const rateLimit = rateLimitDetailOf(err);
@@ -338,13 +332,7 @@ export function SignupPage() {
         });
         return;
       }
-      if (err instanceof ApiError && err.status === 403) {
-        // Defensive only — unreachable via this flow since companyId always
-        // comes from a company we just created, so it never has members yet.
-        setError(err.message || 'This company already has members. Ask an admin for an invite.');
-      } else {
-        setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
-      }
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }

@@ -64,8 +64,6 @@ import type {
   AnnualReportExtraction,
   Company,
   CompanyBrandUpdate,
-  CreateCompanyRequest,
-  CreateCompanyResponse,
   DepartmentSuggestionsResponse,
   LatestOutlineResponse,
   ReportOutlineDetail,
@@ -6688,9 +6686,8 @@ export async function fetchWithAuth(
 // Spec-named register() — consumed by SignupPage. JSON body only; the backend
 // no longer logs the caller in here, it only creates the unverified account
 // and queues a verification email (see VerifyEmailPage). Throws ApiError, so
-// callers can branch on .status: 409 "Email already registered", 403 "This
-// company already has members" (only reachable if a non-fresh company_id is
-// ever passed in), 422 validation.
+// callers can branch on .status: 409 "Email already registered", 429 a
+// code was sent moments ago, 422 validation. In each case nothing was saved.
 export async function register(
   params: RegisterRequest,
 ): Promise<RegisterResponse> {
@@ -6700,7 +6697,7 @@ export async function register(
       email: params.email,
       password: params.password,
       full_name: params.full_name,
-      company_id: params.company_id ?? null,
+      company: params.company,
     },
     auth: false,
   });
@@ -6768,42 +6765,6 @@ export async function extractProfileAtSignup(
   if (file) form.append("file", file);
   if (url && url.trim()) form.append("url", url.trim());
   await postForm(`/api/v1/companies/${encodeURIComponent(companyId)}/extract-profile`, form);
-}
-
-// Spec-named createCompany() — raw fetch per .claude/specs/2step_register.md.
-// Typed companies.create() namespace remains for future callers.
-export async function createCompany(
-  params: CreateCompanyRequest,
-): Promise<CreateCompanyResponse> {
-  const query = new URLSearchParams({ name: params.name });
-  if (params.sector_id) query.append("sector_id", params.sector_id);
-  if (params.jurisdiction) query.append("jurisdiction", params.jurisdiction);
-
-  let res: Response;
-  try {
-    res = await fetch(
-      `${API_BASE_URL}/api/v1/companies/?${query.toString()}`,
-      {
-        method: "POST",
-        headers: { accept: "application/json", ...defaultRequestHeaders() },
-      },
-    );
-    checkAiCreditsHeader(res);
-  } catch {
-    throw new Error("Unable to connect. Check your connection.");
-  }
-
-  if (res.ok) return (await res.json()) as CreateCompanyResponse;
-
-  if (res.status === 422) {
-    const err = (await res.json().catch(() => null)) as
-      | { detail?: Array<{ msg?: string }> }
-      | null;
-    throw new Error(err?.detail?.[0]?.msg ?? "Validation error");
-  }
-
-  const text = await res.text().catch(() => "");
-  throw new Error(text || "Failed to create company. Please try again.");
 }
 
 // Aggregated barrel for ergonomic imports: `import { api } from "@/lib/api"`.
