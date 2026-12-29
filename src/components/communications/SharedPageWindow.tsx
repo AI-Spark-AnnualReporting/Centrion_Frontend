@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { sharedPages, type SharedPage, type SharedPageSection } from '@/lib/api';
+import { ApiError, sharedPages, type SharedPage, type SharedPageSection } from '@/lib/api';
 import { Check } from 'lucide-react';
 import { QuestionComments, type QuestionCommenting } from './QuestionComments';
 import { MarkdownProse } from '@/components/quarterly/SectionContent';
@@ -23,10 +23,15 @@ export function SharedPageWindow({
 }) {
   const [page, setPage] = useState<SharedPage | null>(null);
   const [failed, setFailed] = useState(false);
+  // Removed from the thread, or the page is gone: trying again can't help.
+  const [noAccess, setNoAccess] = useState(false);
 
   const load = useCallback(() => {
     setFailed(false);
-    sharedPages.get(threadId, companyId).then(setPage).catch(() => setFailed(true));
+    sharedPages.get(threadId, companyId).then(setPage).catch((e) => {
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) setNoAccess(true);
+      else setFailed(true);
+    });
   }, [threadId, companyId]);
 
   useEffect(load, [load]);
@@ -72,7 +77,11 @@ export function SharedPageWindow({
         </div>
 
         <div style={{ overflowY: 'auto', padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 22 }}>
-          {failed ? (
+          {noAccess ? (
+            <p style={{ textAlign: 'center', padding: '40px 0', fontSize: 13, color: '#5A6080' }}>
+              You no longer have access to this page.
+            </p>
+          ) : failed ? (
             <div style={{ textAlign: 'center', padding: '40px 0', fontSize: 13, color: '#B4232A' }}>
               <p style={{ marginBottom: 12 }}>This page couldn't be opened.</p>
               <button type="button" className="btn bs" onClick={load}>

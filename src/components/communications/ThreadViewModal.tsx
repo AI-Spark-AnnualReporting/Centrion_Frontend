@@ -512,7 +512,7 @@ export function ThreadViewModal({
     communications.getThread(threadId, companyId).then(showLatest).catch(() => {});
   };
 
-  const { boxRef, hasNew, goToNewest, beforeNewMessages, followOwnMessage, onScroll } =
+  const { boxRef, hasNew, goToNewest, beforeUpdate, followOwnMessage, onScroll } =
     useThreadScroll(!loading && !error, messages, !justShared);
 
   const addOwnMessage = (own: ThreadMessage) => {
@@ -524,8 +524,8 @@ export function ThreadViewModal({
   const showLatest = (latest: ThreadDetailResponse) => {
     const shownIds = new Set(messages.map((m) => m.id));
     const hasNews = latest.messages.some((m) => !m.sender.is_you && !shownIds.has(m.id));
+    beforeUpdate(hasNews);
     if (hasNews) {
-      beforeNewMessages();
       // Seen here, so the bell needn't list it.
       communications.markThreadRead(threadId, companyId).catch(() => {});
     }
@@ -571,9 +571,9 @@ export function ThreadViewModal({
       .catch((e) => {
         if (cancelled) return;
         if (e instanceof ApiError && e.status === 401) return;
-        if (e instanceof ApiError && e.status === 404) {
-          toast({ title: 'That conversation is no longer available', variant: 'destructive' });
-          onClose(); // parent refreshes the list
+        if (e instanceof ApiError && (e.status === 404 || e.status === 403)) {
+          // Said in the window, so it stays until read. Closing refreshes the list.
+          setError("You don't have access to this conversation, or it no longer exists.");
           return;
         }
         setError('Could not load this conversation. Please try again.');
@@ -818,10 +818,10 @@ export function ThreadViewModal({
                 whiteSpace: 'nowrap',
               }}
             >
-              {isAdHoc ? title : 'Review thread'}
+              {error ? 'Conversation' : isAdHoc ? title : 'Review thread'}
             </div>
             <div style={{ fontSize: 12.5, color: '#8890AE', marginTop: 1 }}>
-              {subtitle}
+              {!error && subtitle}
             </div>
           </div>
           <button
@@ -1027,8 +1027,10 @@ export function ThreadViewModal({
               {confirmRemove && (
                 <div style={CONFIRM_BOX}>
                   <span style={{ flex: 1, minWidth: 180 }}>
-                    <strong>{confirmRemove.full_name}</strong> will lose access to this conversation. It takes effect
-                    immediately.
+                    <strong>{confirmRemove.full_name}</strong>
+                    {thread?.link_path
+                      ? " can still read the older messages, but won't get new ones and can't reply or view the page."
+                      : " can still read the older messages, but won't get new ones and can't reply."}
                   </span>
                   <button
                     type="button"

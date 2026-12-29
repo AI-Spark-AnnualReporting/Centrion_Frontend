@@ -201,4 +201,15 @@ describe("where the thread is scrolled", () => {
     expect(box.scrollTop).toBe(1200);
     expect(screen.queryByRole("button", { name: "New messages" })).not.toBeInTheDocument();
   });
+
+  it("stays put, without the button, when the new line is the person's own", async () => {
+    await openThread();
+    const box = screen.getByTestId("thread-scroll");
+    box.scrollTop = 0; // where people are added and removed
+    answerWith(detail([FIRST, { ...SECOND, sender: { ...SECOND.sender, is_you: true } }]));
+    await pass(TEN_SECONDS);
+    expect(screen.getByText("Please check page 3")).toBeInTheDocument();
+    expect(box.scrollTop).toBe(0);
+    expect(screen.queryByRole("button", { name: "New messages" })).not.toBeInTheDocument();
+  });
 });
