@@ -95,7 +95,9 @@ export function SharedPageWindow({
               There is nothing on this page yet.
             </p>
           ) : (
-            page.sections.map((section, index) => <PageSection key={index} section={section} dir={dir} commenting={commenting} />)
+            page.sections.map((section, index) => (
+              <PageSection key={index} section={section} pageTitle={title} dir={dir} commenting={commenting} />
+            ))
           )}
         </div>
       </div>
@@ -109,10 +111,13 @@ const PILL = { background: '#EDEAFB', color: '#4040C8', borderRadius: 20, paddin
 /** One block: its heading, its text and its questions, whichever it has. */
 function PageSection({
   section,
+  pageTitle,
   dir,
   commenting,
 }: {
   section: SharedPageSection;
+  /** Names a section without a heading, like the brief. */
+  pageTitle: string;
   dir: 'rtl' | 'auto';
   commenting: QuestionCommenting;
 }) {
@@ -124,6 +129,9 @@ function PageSection({
         </h3>
       )}
       {section.text && <MarkdownProse text={section.text} />}
+      {section.id && (
+        <QuestionComments question={{ id: section.id, text: section.title || pageTitle }} commenting={commenting} />
+      )}
       {section.items.length > 0 && (
         <ol style={{ border: '1px solid #E5E7EF', borderRadius: 12 }}>
           {section.items.map((item, index) => (

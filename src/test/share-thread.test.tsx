@@ -230,11 +230,21 @@ describe("commenting on one question", () => {
       { id: null, topic: null, question: "No comments here", options: [], answer: null },
     ] }],
   };
+  const SECTIONS_PAGE = {
+    title: "Report", language: "english",
+    sections: [
+      { id: "section:ceo", title: "CEO's Review", tag: null, text: "Hello", items: [] },
+      { id: "section:brief", title: null, tag: null, text: "Grow", items: [] },
+      { id: null, title: "Old section", tag: null, text: "No code", items: [] },
+    ],
+  };
+  let page: unknown = PAGE;
   let removedAt: string | null = null;
   let refuse = false;
   let sent: unknown[] = [];
 
   beforeEach(() => {
+    page = PAGE;
     removedAt = null;
     refuse = false;
     sent = [];
@@ -242,7 +252,7 @@ describe("commenting on one question", () => {
       const url = String(input);
       let body = answer(url);
       let status = 200;
-      if (url.includes("/shared-pages/")) body = PAGE;
+      if (url.includes("/shared-pages/")) body = page;
       if (url.includes("/messages") && init?.method === "POST") {
         const posted = JSON.parse(String(init.body));
         sent.push(posted);
@@ -289,6 +299,31 @@ describe("commenting on one question", () => {
     expect(sent).toEqual([
       { message: "Because of the IPO", mentioned_user_ids: [], question: { id: "g2", text: "Why now?" } },
     ]);
+  });
+
+  it("comments on a section, and names it in the thread", async () => {
+    page = SECTIONS_PAGE;
+    renderHub(threadPath(SHARED));
+    fireEvent.click(await screen.findByText("View Kickoff Questionnaire"));
+    const dialog = within(await screen.findByRole("dialog", { name: "Kickoff Questionnaire" }));
+    await dialog.findByText("CEO's Review");
+    // The section without an id has no button.
+    const buttons = dialog.getAllByRole("button", { name: "Add comment" });
+    expect(buttons).toHaveLength(2);
+
+    fireEvent.click(buttons[0]);
+    fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Shorter" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Comment" }));
+    await waitFor(() => expect(dialog.queryByRole("textbox")).not.toBeInTheDocument());
+    expect(dialog.getByText("Shorter")).toBeInTheDocument();
+    expect(sent).toEqual([
+      { message: "Shorter", mentioned_user_ids: [], question: { id: "section:ceo", text: "CEO's Review" } },
+    ]);
+    expect(screen.getByText(/^On:/)).toHaveTextContent("On: CEO's Review");
+
+    // The brief has no heading, so it goes by the page's name.
+    fireEvent.click(dialog.getAllByRole("button", { name: "Add comment" })[1]);
+    expect(dialog.getByRole("textbox", { name: "Comment on: Kickoff Questionnaire" })).toBeInTheDocument();
   });
 
   it("keeps the text when saving fails, or on Escape", async () => {

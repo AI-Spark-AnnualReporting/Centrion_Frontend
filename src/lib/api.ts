@@ -4708,7 +4708,8 @@ export interface ThreadDetailResponse {
   messages: ThreadMessage[];
 }
 
-/** A question of a shared page, worded as it was when the comment was written. */
+/** What a comment on a shared page is about, worded as it was then: a question,
+ *  or a section (its id starts with "section:"). */
 export interface MessageQuestion {
   id: string;
   text: string;
@@ -6026,6 +6027,8 @@ function unwrap<T>(raw: unknown, key: string): T {
 
 /** One block of a shared page: markdown text, or a list of questions. */
 export interface SharedPageSection {
+  // Set when people can comment on this section.
+  id?: string | null;
   title: string | null;
   tag: string | null;
   text: string | null;
